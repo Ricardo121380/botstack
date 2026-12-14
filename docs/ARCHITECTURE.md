@@ -1,0 +1,45 @@
+# BotStack architecture
+
+The sidebar answers “what needs a decision?” first. Drill down into evidence in Fleet, inspect schedules in Routines and isolate all changes in Manage. Native components inherit Orca theme tokens, keyboard behavior and sizing. The panel performs no network, shell or filesystem operations.
+
+## Trust pyramid
+
+1. **Boundary Discipline.** The worker resolves local folders by the ID inside a regular bot.json. Display names are never joined to a path. Local and paired rows stay distinct. The only write adapter accepts a closed action vocabulary. MCP does not import it. The frame sends IDs and actions through the typed protocol.
+2. **Encode Lessons in Structure.** No shell interpolation. SQLite opens read-only and enables query_only. Skill changes use known keys, containment checks, private rollback files, atomic replacement and SHA-256 readback. Host capability discovery precedes calls. The default launcher adds no environment variables.
+3. **Prove It Works.** Native scenarios drive the panel. A real worker and separate stdio client exercise both boundaries. Mutation tests require the named assertion, rejecting crashes as proof. See [verification](VERIFICATION.md).
+4. **Guard the Context Window.** Install individual skills only on demand. Byte thresholds do not decide deletions. Feature Map checks report evidence coverage, never invent a test result.
+5. **Human sampling.** Review a single change, observe results, turn repeated misses into probes or policy predicates. Specialist offers retain Orca's owner decision. No automatic publishing, model invocation, pruning or scheduling.
+
+## Six modules
+
+|Component|Data and behavior|Boundary|
+|---|---|---|
+|Cockpit|worker.ts joins CLI, bot homes, open items and work counts. The question event takes precedence over done criteria. Chat, routine workspace and linked-file actions resolve against the snapshot.|Only reachable servers are listed. Remote prose is unknown. Bot home file links require a matching local workspace, a relative path and containment. An orphan has no inferred worktree.|
+|Gardener|core.ts normalizes lines and compares directive polarity, explicit expiry dates, repeated text, possible credentials and private paths. inventory reports per-file UTF-8 sizes and backup candidates. AGENTS.md is a separate active-workspace audit.|Signals are lexical. Unclassified text is a candidate for review. No general deletion API. Never mutate SOUL, managed instructions or bot metadata.|
+|Routines|RRULE without on or once is schedule-only. Gate and item checks are independent. Event plans use the runtime catalog and name hints. Model cost is heuristic. Source, audience and scope require owner review.|No guessed connector subscriptions. Use --item at creation. Only model and effort edits can be applied. No default provider substitution.|
+|Companion|Six schema-declared stdio tools. Node starts from a fixed single-line manifest launcher, regenerated from scripts/launcher.cjs. Development uses a worker entry request. Installed packages use the host's plugin key and content hash. No cwd search or package download.|One active matching package required. Uses standard host data locations. MCP sees pseudonymous IDs, counts and rule locations, never item or memory text. Agent registration and Bot inheritance differ.|
+|Guards|Five callbacks, in-memory policy and bounded per-terminal history. The loop counter uses a hash of consecutive tool inputs within 30 seconds. No tool payload logs. Settings updates reload policy off the decision path. Status side effects are deferred.|Policy is best effort. Human prompts and autosave are outside the hooks. Tool denial requires a blocking agent. SSH/WSL coverage is limited by Orca.|
+|Specialists and health|Three purpose templates use create --offer only. Global checks summarize agent hook states, duplicate MCP names, overlapping plugin hooks and cleanup actions. Tool detail comes from bot tools on demand.|A Bot Chat is required for offers, asks and connector details. The preview includes the offer command for this handoff. No direct creation or cleanup.|
+
+## Data freshness and degradation
+
+The worker listens for workspace.changed and coalesces refreshes. The status bar keeps the worker alive. Orca exposes no Bot-item change event. A 90-second backstop and manual refresh query current data with a one-second shared snapshot. CLI calls are bounded to 6.5 seconds and 8 MiB per response. SQLite uses the live WAL and a short busy timeout. Sources are separate snapshots, so a changing fleet may yield different totals. A missing item store reports an unknown count. Large files over 4 MiB and missing instruction files are marked skipped. Each list initially renders 12 rows. A panel request is subject to Orca's 1 MiB limit.
+
+The heuristic score starts at 100. Deduct 20 for prose above the configured budget, 10 for no local skill, 20 for failed or missing tidy summary, 30 for suspected secrets, 20 for incomplete files and up to 10 for duplicates. Clamp at zero. Historical errors remain visible after recovery. Unknown remote state has no score. MCP login and model price are deliberately excluded.
+
+## Change control
+
+Preview → one in-memory ticket for 60 seconds → explicit Confirm → recompute and compare → consume once → report acknowledgment or refresh. A later preview supersedes the prior ticket. A CLI acknowledgment is not evidence that an open chat picked up a new model. Orca does not expose every default, so external model changes cannot always be detected. App-level concurrent filesystem writers can race a check. Do not run multiple syncing instances.
+
+Skill rollback holds one prior version per bot and skill in the Orca application-data folder under botstack-rollback. It refuses to replace local edits. Backups are private local files, not encrypted. Forget requires an exact non-sensitive line, uses the native fact removal command and can remove multiple matching statements. Its argument may be visible to local process inspection. There is no automatic undo for forget or routing.
+
+## Blinded trial protocol
+
+Prepare a clean, secret-free fixture and one task. Keep the rubric and fixed probes outside it. Supply three approved instruction files in full, domain, minimal order. No live Bot files are copied automatically.
+
+```sh
+node scripts/ablate.mjs generate OUTPUT CLEAN_FIXTURE TASK FULL DOMAIN CORE
+node scripts/ablate.mjs score OUTPUT COMMITMENT SCORES_JSON
+```
+
+Freeze the printed commitment before starting. Keep private.json and siblings inaccessible to workers. Mount **one** opaque directory per fresh isolated run. Use the same model, effort, task and environment. The generator makes nine copies in randomized blocks. It does not create an OS sandbox. Strip notes, paths and author identifiers before a different-family judge sees each diff and artifact. Reverse presentation order on a second pass. Audit opened files and transcripts for leakage. Key the external JSON by run ID with values like `{"score":90,"probesPassed":true,"leakFree":true}`. Every replicate must qualify. From minimal to domain to full, promote a larger arm only for a median gain of at least two points on a 100-point scale. Output is advisory. No user model calls are made.

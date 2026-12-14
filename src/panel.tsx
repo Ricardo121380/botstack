@@ -1,0 +1,534 @@
+import {
+  atom,
+  read,
+  set,
+  plugin,
+  Badge,
+  Box,
+  Button,
+  Callout,
+  CodeView,
+  EmptyState,
+  Grid,
+  Heading,
+  IconButton,
+  Input,
+  RelativeTime,
+  Row,
+  Select,
+  Separator,
+  Stack,
+  Text,
+  type PanelContext,
+} from 'orca'
+import { skills, templates, roles, type Action, type Preview } from './library'
+import type { Board } from './protocol'
+
+const board = atom<Board | null>(null),
+  busy = atom(false),
+  error = atom(''),
+  notice = atom(''),
+  preview = atom<Preview | null>(null)
+const page = atom('Inbox'),
+  query = atom(''),
+  bot = atom(''),
+  routine = atom(''),
+  role = atom('coordinator'),
+  skill = atom('poteto-bot-core'),
+  fact = atom(''),
+  count = atom(12)
+const options = (values: string[]) => values.map((value) => ({ label: value, value }))
+async function run(f: () => Promise<void>) {
+  if (read(busy)) return
+  set(busy, true)
+  set(error, '')
+  set(notice, '')
+  try {
+    await f()
+  } catch (e) {
+    set(error, e instanceof Error ? e.message : 'Request unavailable')
+  } finally {
+    set(busy, false)
+  }
+}
+function reset() {
+  set(preview, null)
+  set(notice, '')
+  set(error, '')
+  set(fact, '')
+}
+function load() {
+  return run(async () => {
+    set(board, await plugin.request('fleet'))
+  })
+}
+export function setup(ctx: PanelContext) {
+  ctx.subscriptions.push(
+    plugin.on('changed', ({ at }) => {
+      if (!read(preview) && !read(fact) && !read(notice) && at !== read(board)?.at) void load()
+    }),
+  )
+  void load()
+}
+function propose(kind: Action['kind'], target: string, value = '') {
+  return run(async () => {
+    set(preview, null)
+    set(preview, await plugin.request('preview', { kind, target, value }))
+  })
+}
+function confirm(ticket: string) {
+  return run(async () => {
+    set(preview, null)
+    set(fact, '')
+    const result = await plugin.request('confirm', { ticket })
+    set(notice, result.message)
+    set(board, await plugin.request('fleet'))
+  })
+}
+function open(kind: 'chat' | 'workspace' | 'file' | 'linked', id: string, index?: number) {
+  return run(async () => {
+    await plugin.request('open', { kind, id, ...(index === undefined ? {} : { index }) })
+  })
+}
+function metric(label: string, n: number | string, tone: 'accent' | 'warning' | 'neutral') {
+  return (
+    <Box background="muted" padding="sm" radius="md" gap="xs">
+      <Text size="xs" muted>
+        {label}
+      </Text>
+      <Heading level={2}>
+        <Text tone={tone}>{String(n)}</Text>
+      </Heading>
+    </Box>
+  )
+}
+const size = (n: number) => (n / 1024).toFixed(1) + ' KiB'
+function content(s: Board) {
+  const p = read(page),
+    q = read(query).trim().toLowerCase(),
+    max = read(count)
+  const match = (...v: string[]) => v.join(' ').toLowerCase().includes(q)
+  const locals = s.fleet.filter((b) => !b.server && b.prose),
+    autos = s.routines.filter((r) => r.bot)
+  const b = locals.find((x) => x.id === read(bot)) ?? locals[0],
+    r = autos.find((x) => x.id === read(routine)) ?? autos[0]
+  if (p === 'Manage')
+    return (
+      <Stack gap="md">
+        <Heading level={3}>Local changes</Heading>
+        <Text muted>Preview first. Confirm once within 60 seconds.</Text>
+        {b && (
+          <Stack gap="sm">
+            <Select
+              label="Bot"
+              value={b.id}
+              options={locals.map((x) => ({ value: x.id, label: x.name }))}
+              onChange={(v) => {
+                reset()
+                set(bot, v)
+              }}
+            />
+            <Select
+              label="Shared skill"
+              value={read(skill)}
+              options={options(Object.keys(skills))}
+              onChange={(v) => {
+                reset()
+                set(skill, v)
+              }}
+            />
+            <Row wrap>
+              <Button onPress={() => propose('sync', b.id, read(skill))}>Preview sync</Button>
+              <Button variant="outline" onPress={() => propose('rollback', b.id, read(skill))}>
+                Roll back
+              </Button>
+            </Row>
+            <Input
+              label="Forget a fact"
+              placeholder="Exact MEMORY.md line"
+              value={read(fact)}
+              onChange={(v) => {
+                set(preview, null)
+                set(fact, v)
+              }}
+            />
+            <Button
+              variant="outline"
+              disabled={!read(fact)}
+              onPress={() => propose('forget', b.id, read(fact))}
+            >
+              Preview forget
+            </Button>
+            <Separator />
+            <Heading level={3}>Routing profiles</Heading>
+            <Text muted>
+              {s.routes.join(' · ') || 'Set model and effort per role in plugin settings.'}
+            </Text>
+            {s.bias.map((x, i) => (
+              <Text key={String(i)} tone="warning">
+                {x}
+              </Text>
+            ))}
+            <Select
+              label="Role"
+              options={options(roles)}
+              value={read(role)}
+              onChange={(v) => {
+                reset()
+                set(role, v)
+              }}
+            />
+            <Button variant="outline" onPress={() => propose('bot', b.id, read(role))}>
+              Preview bot route
+            </Button>
+            {r && (
+              <Stack>
+                <Select
+                  label="Bot routine"
+                  options={autos.map((x) => ({ value: x.id, label: x.name }))}
+                  value={r.id}
+                  onChange={(v) => {
+                    reset()
+                    set(routine, v)
+                  }}
+                />
+                <Button variant="outline" onPress={() => propose('routine', r.id, read(role))}>
+                  Preview routine route
+                </Button>
+              </Stack>
+            )}
+          </Stack>
+        )}
+        <Separator />
+        <Heading level={3}>Offer a specialist</Heading>
+        <Text muted>
+          Requires Bot Chat. Only the owner can accept. If unavailable, use the preview command in Bot
+          Chat.
+        </Text>
+        <Row wrap gap="xs">
+          {Object.keys(templates).map((t) => (
+            <Button key={t} variant="outline" size="sm" onPress={() => propose('offer', t)}>
+              {t}
+            </Button>
+          ))}
+        </Row>
+        <Separator />
+        <Heading level={3}>Host health</Heading>
+        <Text>
+          {s.stats.before} calls · {s.stats.after} completions · {s.stats.loops} repeats ·{' '}
+          {s.stats.blocks} blocked · {s.stats.warnings} warnings
+        </Text>
+        <Text muted>{String(s.stats.last || 'No guard alerts')}</Text>
+        <Button
+          variant="outline"
+          onPress={() => run(async () => set(notice, (await plugin.request('health')).text))}
+        >
+          Inspect hooks, MCP and cleanup
+        </Button>
+      </Stack>
+    )
+  const inbox = s.inbox.filter((i) => match(i.name, i.title, i.status, i.decision)),
+    fleet = s.fleet.filter((x) => match(x.name, x.agent, x.model, x.server, x.latest)),
+    routines = s.routines.filter((x) => match(x.name, x.model, ...x.flags))
+  const total = p === 'Inbox' ? inbox.length : p === 'Fleet' ? fleet.length : routines.length
+  return (
+    <Stack gap="md">
+      <Input
+        label="Filter"
+        type="search"
+        labelHidden
+        placeholder={'Filter ' + p.toLowerCase() + '…'}
+        value={read(query)}
+        onChange={(v) => {
+          set(query, v)
+          set(count, 12)
+        }}
+      />
+      {p === 'Inbox' && (
+        <Stack gap="md">
+          {(s.pending ?? []).slice(0, 8).map((x, i) => (
+            <Callout key={String(i)} title="Pending ask" tone="warning">
+              {x}
+            </Callout>
+          ))}
+          {inbox.slice(0, max).map((i) => (
+            <Stack key={i.id} gap="sm">
+              <Row justify="between" wrap>
+                <Row gap="xs">
+                  <Badge
+                    tone={
+                      i.status === 'needs_you'
+                        ? 'warning'
+                        : i.status === 'working'
+                          ? 'success'
+                          : 'neutral'
+                    }
+                  >
+                    {i.status === 'needs_you'
+                      ? 'Decision'
+                      : i.status === 'working'
+                        ? 'Working'
+                        : 'Waiting'}
+                  </Badge>
+                  <Text weight="medium">{i.name}</Text>
+                  <Text muted size="xs">
+                    #{i.number}
+                  </Text>
+                </Row>
+                <RelativeTime at={i.at} muted />
+              </Row>
+              <Text weight="semibold">{i.title}</Text>
+              {i.decision && <Text muted>{i.decision}</Text>}
+              <Row wrap>
+                {i.chat && (
+                  <Button
+                    icon="open-external"
+                    size="sm"
+                    variant="ghost"
+                    onPress={() => open('chat', i.id)}
+                  >
+                    Open chat
+                  </Button>
+                )}
+                {i.refs.slice(0, 4).map((_, index) => (
+                  <Button
+                    key={String(index)}
+                    size="sm"
+                    variant="ghost"
+                    onPress={() => open('linked', i.id, index)}
+                  >
+                    File {index + 1}
+                  </Button>
+                ))}
+                {s.routines.some((x) => x.id === i.automation && x.workspace) && (
+                  <Button size="sm" variant="ghost" onPress={() => open('workspace', i.id)}>
+                    Workspace
+                  </Button>
+                )}
+              </Row>
+              <Separator />
+            </Stack>
+          ))}
+          {s.pending === null && (
+            <Text muted size="xs">
+              Asks require a Bot Chat context.
+            </Text>
+          )}
+        </Stack>
+      )}
+      {p === 'Fleet' && (
+        <Stack gap="md">
+          {s.workspace && (
+            <Stack>
+              <Text>
+                AGENTS.md · {size(s.workspace.bytes)} · {s.workspace.counts.duplicate} duplicates
+              </Text>
+              <Text muted>{s.workspace.findings.join(' · ')}</Text>
+              <Button size="sm" onPress={() => open('file', s.workspace!.id)}>
+                Open instructions
+              </Button>
+            </Stack>
+          )}
+          {fleet.slice(0, max).map((x) => (
+            <Stack key={x.server + x.id} gap="sm">
+              <Row justify="between" wrap>
+                <Heading level={3}>{x.name}</Heading>
+                <Badge tone={x.score === null ? 'neutral' : x.score < 85 ? 'warning' : 'success'}>
+                  {x.score === null ? 'Unscored' : x.score + ' / 100'}
+                </Badge>
+              </Row>
+              <Text>
+                {x.server || 'Local'} · {x.paused === null ? 'Unknown' : x.paused ? 'Paused' : 'Enabled'}{' '}
+                · {x.chats ?? '—'} chats
+              </Text>
+              <Text muted>
+                {x.agent} · {x.model || 'Model unknown'} · {x.effort || 'Effort unknown'}
+              </Text>
+              {x.prose && (
+                <Stack gap="xs">
+                  <Text tone={x.prose.over ? 'warning' : 'neutral'}>
+                    {size(x.prose.bytes)} / {size(s.budget)} · {x.prose.skills} skills ·{' '}
+                    {x.prose.backups} backups
+                  </Text>
+                  <Text>
+                    Tidy · {x.latest} · {x.errors ?? '—'} past errors
+                  </Text>
+                  <Text muted>
+                    {x.prose.counts.duplicate} duplicates · {x.prose.counts.mechanical} rules ·{' '}
+                    {x.prose.counts.judgment} judgment candidates · {x.prose.skipped} missing
+                  </Text>
+                  {x.prose.findings.length > 0 && (
+                    <Text muted size="sm">
+                      {x.prose.findings.slice(0, 4).join(' · ')}
+                    </Text>
+                  )}
+                  <Row wrap>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onPress={() =>
+                        set(
+                          notice,
+                          JSON.stringify(
+                            { files: x.prose?.files, counts: x.prose?.counts, plan: x.prose?.findings },
+                            null,
+                            2,
+                          ).slice(0, 15000),
+                        )
+                      }
+                    >
+                      Audit detail
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onPress={() =>
+                        run(async () =>
+                          set(
+                            notice,
+                            x.name + '\n' + (await plugin.request('activity', { bot: x.id })).text,
+                          ),
+                        )
+                      }
+                    >
+                      Tools &amp; recent chats
+                    </Button>
+                  </Row>
+                </Stack>
+              )}
+              <Separator />
+            </Stack>
+          ))}
+        </Stack>
+      )}
+      {p === 'Routines' && (
+        <Stack>
+          {routines.slice(0, max).map((x) => (
+            <Stack key={x.id} gap="sm">
+              <Heading level={3}>{x.name}</Heading>
+              <Text muted>
+                {s.fleet.find((b) => !b.server && b.id === x.bot)?.name || 'Workspace routine'}
+              </Text>
+              <Text>
+                {x.enabled ? 'Enabled' : 'Paused'} · {x.model || 'Default'} {x.effort}
+              </Text>
+              <Text tone={x.schedule && !x.gate ? 'warning' : 'neutral'}>
+                {x.gate ? 'Precheck · ' : ''}
+                {x.flags.join(' · ') || 'No flags'}
+              </Text>
+              {x.plans.map((t) => (
+                <Text key={t} muted>
+                  {t}
+                </Text>
+              ))}
+              {x.workspace && (
+                <Button size="sm" variant="ghost" onPress={() => open('workspace', x.id)}>
+                  Open workspace
+                </Button>
+              )}
+              <Separator />
+            </Stack>
+          ))}
+        </Stack>
+      )}
+      {!total && (
+        <EmptyState
+          title={
+            q
+              ? 'No matches'
+              : s.missing.includes('bot-items') && p === 'Inbox'
+                ? 'Item store unavailable'
+                : 'Nothing to show'
+          }
+          icon="search"
+        />
+      )}
+      {total > max && (
+        <Button variant="outline" onPress={() => set(count, max + 12)}>
+          Show more
+        </Button>
+      )}
+    </Stack>
+  )
+}
+export default function Panel() {
+  const s = read(board),
+    ticket = read(preview)
+  return (
+    <Stack gap="md">
+      <Row justify="between">
+        <Heading>BotStack</Heading>
+        <Row gap="xs">
+          {read(busy) ? <Text muted>Reading…</Text> : s && <RelativeTime at={s.at} muted />}
+          <IconButton
+            icon="refresh"
+            label="Refresh"
+            variant="ghost"
+            disabled={read(busy)}
+            onPress={load}
+          />
+        </Row>
+      </Row>
+      {s && (
+        <Grid columns={3} gap="sm">
+          {metric('Decisions', s.needs ?? '—', 'warning')}
+          {metric('Bots', s.fleet.length, 'accent')}
+          {metric('Over budget', s.over, 'neutral')}
+        </Grid>
+      )}
+      <Row gap="xs" wrap>
+        {['Inbox', 'Fleet', 'Routines', 'Manage'].map((x) => (
+          <Button
+            key={x}
+            size="sm"
+            variant={read(page) === x ? 'solid' : 'ghost'}
+            onPress={() => {
+              reset()
+              set(page, x)
+              set(query, '')
+              set(count, 12)
+            }}
+          >
+            {x}
+          </Button>
+        ))}
+      </Row>
+      {read(error) && (
+        <Callout tone="danger" title="Request failed">
+          {read(error)}
+        </Callout>
+      )}
+      {s && (s.unreachable > 0 || s.missing.some((x) => x !== 'bot asks')) && (
+        <Callout tone="warning" title="Partial snapshot">
+          {s.missing.join(', ')} · {s.unreachable} unreachable
+        </Callout>
+      )}
+      {read(notice) && (
+        <Stack>
+          <CodeView wrap code={read(notice)} />
+          <Button size="sm" onPress={reset}>
+            Dismiss
+          </Button>
+        </Stack>
+      )}
+      {ticket ? (
+        <Stack>
+          <Heading level={3}>Review change</Heading>
+          <CodeView wrap code={ticket.diff} />
+          <Row>
+            <Button disabled={read(busy)} onPress={() => confirm(ticket.ticket)}>
+              Confirm
+            </Button>
+            <Button variant="outline" onPress={reset}>
+              Cancel
+            </Button>
+          </Row>
+        </Stack>
+      ) : s ? (
+        content(s)
+      ) : (
+        <Text muted>{read(busy) ? 'Loading fleet…' : 'Refresh to retry.'}</Text>
+      )}
+    </Stack>
+  )
+}

@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "ES2023",
+    "module": "NodeNext",
+    "allowImportingTsExtensions": true,
+    "types": ["node"]
+  },
+  "include": [
+    "src/core.ts",
+    "src/local.ts",
+    "src/actions.ts",
+    "src/mcp.ts",
+    "src/guards.ts",
+    "src/library.ts"
+  ]
+}

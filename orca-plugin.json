@@ -1,0 +1,182 @@
+{
+  "manifestVersion": 2,
+  "id": "botstack",
+  "name": "BotStack",
+  "version": "0.1.0",
+  "description": "Fleet health, decision inbox, guarded changes and local verification tools for Orca Bots.",
+  "engines": {
+    "orca": ">=1.4.300"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "botstack",
+        "title": "BotStack",
+        "icon": "blocks",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "events": [
+      {
+        "on": "workspace.changed"
+      }
+    ],
+    "commands": [
+      {
+        "id": "botstack.open",
+        "title": "Open BotStack"
+      }
+    ],
+    "hooks": [
+      {
+        "event": "agent.prompt.before",
+        "onError": "pass"
+      },
+      {
+        "event": "agent.launch.before",
+        "onError": "pass"
+      },
+      {
+        "event": "agent.tool.before",
+        "onError": "pass"
+      },
+      {
+        "event": "agent.tool.after",
+        "onError": "pass"
+      },
+      {
+        "event": "editor.save.before",
+        "onError": "pass"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "health",
+        "text": "BotStack",
+        "icon": "bot",
+        "alignment": "left",
+        "command": "botstack.open"
+      }
+    ],
+    "mcpServers": [
+      {
+        "name": "botstack",
+        "command": "node",
+        "args": [
+          "-e",
+          "const {execFileSync}=require('node:child_process'),{join,isAbsolute}=require('node:path'),{homedir}=require('node:os'),{pathToFileURL}=require('node:url');const list=JSON.parse(execFileSync(process.env.ORCA_CLI_COMMAND||'orca',['plugin','list','--environment','local','--json'],{timeout:8000})).result.plugins;const found=list.filter(p=>['local.botstack','129812278.botstack','ricardo121380.botstack'].includes(p.pluginKey.toLowerCase())&&['running','idle'].includes(p.status)&&(p.repository==='https://github.com/Ricardo121380/botstack'));if(found.length!==1)throw Error('Expected one active BotStack plugin');const p=found[0], base=process.platform==='darwin'?join(homedir(),'Library','Application Support','orca'):join(process.env.APPDATA||process.env.XDG_CONFIG_HOME||join(homedir(),'.config'),'orca');const root=p.isDev?JSON.parse(execFileSync(process.env.ORCA_CLI_COMMAND||'orca',['plugin','dev','request',p.pluginKey,'entry','--data','{}','--environment','local','--json'],{timeout:8000})).result.result.root:join(base,'plugins',p.pluginKey,p.source.contentHash);if(!isAbsolute(root))throw Error('No absolute plugin root');import(pathToFileURL(join(root,'src','mcp.ts')).href)"
+        ]
+      }
+    ],
+    "settings": [
+      {
+        "key": "promptGuard",
+        "title": "Check automatic prompts",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "contract",
+        "title": "Prefix orchestration and launch prompts",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "launchTrace",
+        "title": "Attach trace and route environment",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "toolBefore",
+        "title": "Inspect tool inputs",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "toolAfter",
+        "title": "Count completed tool calls",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "protectTests",
+        "title": "Protect test writes",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "destructive",
+        "title": "Guard destructive commands",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "saveGuard",
+        "title": "Check explicit instruction saves",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "strict",
+        "title": "Deny on policy errors, prose warnings and repeated calls",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "blockedText",
+        "title": "Blocked prompt phrases · one literal per line",
+        "type": "string",
+        "default": "",
+        "multiline": true
+      },
+      {
+        "key": "loopLimit",
+        "title": "Repeated calls within 30 seconds",
+        "type": "integer",
+        "minimum": 2,
+        "maximum": 100,
+        "default": 5
+      },
+      {
+        "key": "byteLimit",
+        "title": "Prose budget in bytes",
+        "type": "integer",
+        "minimum": 256,
+        "maximum": 1000000,
+        "default": 32768
+      },
+      {
+        "key": "profiles",
+        "title": "Routing profiles",
+        "description": "JSON keyed by coordinator, deep, parallel and judge. Each value needs model and effort.",
+        "type": "string",
+        "default": "{}",
+        "multiline": true
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "settings:own"
+    }
+  ],
+  "license": "MIT",
+  "icon": "icon.png",
+  "author": {
+    "name": "Ricardo121380",
+    "url": "https://github.com/Ricardo121380"
+  },
+  "homepage": "https://github.com/Ricardo121380/botstack",
+  "repository": "https://github.com/Ricardo121380/botstack"
+}
