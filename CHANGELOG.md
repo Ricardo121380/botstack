@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 · 2026-12-14
+
+- Added Adoption with recorded skill reads, MCP calls, failures, coverage and 1, 7 or 30 day views.
+- Added a fixed-horizon p95 checker, cross-condition checks and a reproducible early-rejection counterexample.
+- Refined trigger descriptions and role kits. Handoffs now call out shared-file ownership, integration and rollback.
+- Added explicit three-arm trials, two-order cross-family judging, local history and an offline regression replay. No repeated model jobs or changes to host capabilities.
+- Measured a quality gain on the revised synthetic comparison. Companion token use exceeded the rollout budget. Expansion remains selective.
+
 ## 0.2.0 · 2026-12-14
 
 - Added Plan with nine English and Chinese workflows, 24 selectively applied principles and explicit playbook overrides.

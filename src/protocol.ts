@@ -1,3 +1,6 @@
+import type { Adoption, WindowDays } from './adoption.ts'
+import type { History } from './history.ts'
+import type { Benchmark, benchmark } from './benchmark.ts'
 import type { Team, coordinate } from './team.ts'
 import type { Switch } from './actions.ts'
 import type { route, verify } from './core.ts'
@@ -11,6 +14,9 @@ export type Board = Snapshot & {
 }
 declare module 'orca' {
   interface PluginRequests {
+    adoption: { input: { days: WindowDays }; output: Adoption }
+    quality: { output: History }
+    benchmark: { input: Benchmark; output: ReturnType<typeof benchmark> }
     policy: { output: Record<Switch, boolean> }
     team: { input: Team; output: ReturnType<typeof coordinate> }
     workflow: {

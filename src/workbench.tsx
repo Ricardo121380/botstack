@@ -45,7 +45,25 @@ async function inspect() {
       set(result, response.rewrite)
     } else {
       const payload = JSON.parse(read(input))
-      if (read(mode) === 'Evidence') {
+      if (read(mode) === 'p95') {
+        const v = await plugin.request('benchmark', payload)
+        set(
+          result,
+          [
+            v.verdict + ' · nearest rank',
+            'Baseline ' +
+              (v.baseline.p95 ?? '—') +
+              ' · candidate ' +
+              (v.candidate.p95 ?? '—') +
+              ' ' +
+              v.unit,
+            'Target ' + (v.target ?? '—') + ' · remaining ' + v.remaining,
+            'Failures ' + v.baseline.failures + ' → ' + v.candidate.failures,
+            ...v.problems,
+            v.note,
+          ].join('\n'),
+        )
+      } else if (read(mode) === 'Evidence') {
         if (!Array.isArray(payload?.map)) throw Error('Supply a Feature Map array under map.')
         const verdict = await plugin.request('evidence', {
           map: payload.map,
@@ -91,7 +109,7 @@ export function workbench(s: Board) {
         </Badge>
       </Row>
       <Row gap="xs" wrap>
-        {['Route', 'Evidence', 'Team'].map((k) => (
+        {['Route', 'Evidence', 'p95', 'Team'].map((k) => (
           <Button
             key={k}
             size="sm"
@@ -167,10 +185,41 @@ export function workbench(s: Board) {
       ) : (
         <Stack gap="sm">
           <Text muted>
-            {current === 'Evidence'
-              ? 'Paste the proof JSON from scripts/prove.mjs or a Feature Map. This checks supplied evidence only.'
-              : 'Paste a coordinate_work request with goal and shards. Include results to review progress. No workers are launched.'}
+            {current === 'p95'
+              ? 'Freeze the sample count. Include every duration and use null for failures. Partial p95 cannot decide the result.'
+              : current === 'Evidence'
+                ? 'Paste the proof JSON from scripts/prove.mjs or a Feature Map. This checks supplied evidence only.'
+                : 'Paste a coordinate_work request with goal and shards. Include results to review progress. No workers are launched.'}
           </Text>
+          {current === 'p95' && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={read(busy)}
+              onPress={() => {
+                clear()
+                const series = {
+                  device: 'fixture',
+                  endpoint: 'interactive',
+                  mode: 'cold',
+                  unit: 'ms',
+                  statistic: 'p95',
+                  samples: Array(50).fill(2500),
+                }
+                set(
+                  input,
+                  JSON.stringify({
+                    attempts: 50,
+                    reductionPct: 20,
+                    baseline: series,
+                    candidate: { ...series, samples: [...Array(18).fill(1900), 2100, 2100] },
+                  }),
+                )
+              }}
+            >
+              Use a partial run
+            </Button>
+          )}
           <Textarea
             rows={7}
             value={read(input)}
@@ -183,7 +232,11 @@ export function workbench(s: Board) {
             }}
           />
           <Button disabled={!read(input).trim() || read(busy)} onPress={inspect}>
-            {current === 'Evidence' ? 'Check evidence' : 'Plan and review'}
+            {current === 'p95'
+              ? 'Compare p95'
+              : current === 'Evidence'
+                ? 'Check evidence'
+                : 'Plan and review'}
           </Button>
         </Stack>
       )}

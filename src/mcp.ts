@@ -1,7 +1,17 @@
+import { benchmark, type Benchmark } from './benchmark.ts'
 import { createInterface } from 'node:readline'
 import { route, sharpen, verify, family } from './core.ts'
-import { snapshot, diagnostics, digest, judges, toolsFor, homes, roots, inventory } from './local.ts'
-import { goal, evidence, team } from './schemas.ts'
+import {
+  snapshot,
+  diagnostics,
+  digest,
+  judges,
+  toolsFor,
+  homes,
+  roots,
+  inventory,
+} from './local.ts'
+import { goal, evidence, team, benchmarkSchema } from './schemas.ts'
 import { coordinate, type Team } from './team.ts'
 const tool = (
   name: string,
@@ -14,7 +24,13 @@ const tool = (
   inputSchema: { type: 'object', properties, required, additionalProperties: false },
   annotations: { readOnlyHint: true, destructiveHint: false },
 })
+const planningOnly = process.argv.includes('--planning-only')
 const tools = [
+  tool(
+    'check_benchmark',
+    'Compare fixed-horizon p95 raw timings and failures. Use null per failed attempt. No test execution or approval.',
+    benchmarkSchema,
+  ),
   tool(
     'pstack_route',
     'Route a goal through nine workflows. Optional explicit playbook. Preserve read-only scope.',
@@ -42,14 +58,20 @@ const tools = [
   tool('audit_bot_prose', 'Audit a local alias returned by bot_fleet_ops. No memory text.', {
     bot: { type: 'string' },
   }),
-  tool('bot_ketchup', 'Count decisions by pseudonymous owner and item number. Open panel for text.', {}),
+  tool(
+    'bot_ketchup',
+    'Count decisions by pseudonymous owner and item number. Open panel for text.',
+    {},
+  ),
   tool(
     'bot_fleet_ops',
     'Local and paired topology, tool health and judge alternatives. Optional bot alias for MCP detail.',
     { bot: { type: 'string' }, author: { type: 'string' } },
     [],
   ),
-]
+].filter(
+  (t) => !planningOnly || !['bot_ketchup', 'bot_fleet_ops', 'audit_bot_prose'].includes(t.name),
+)
 const alias = (id: string) => 'bot-' + digest(id).slice(0, 12)
 async function call(name: string, a: Record<string, unknown>) {
   const spec = tools.find((t) => t.name === name)
@@ -62,6 +84,7 @@ async function call(name: string, a: Record<string, unknown>) {
     spec.inputSchema.required.some((k) => !Object.hasOwn(a, k))
   )
     throw Error('Invalid tool or arguments')
+  if (name === 'check_benchmark') return benchmark(a as Benchmark)
   if (name === 'coordinate_work') return coordinate(a as Team)
   if (name === 'verify_empirically') {
     if (!Array.isArray(a.map)) throw Error('Invalid map')
@@ -70,7 +93,8 @@ async function call(name: string, a: Record<string, unknown>) {
   for (const v of Object.values(a))
     if (typeof v !== 'string' || !v.trim() || v.length > 4000) throw Error('Invalid argument')
   if (name === 'pstack_route') return route(String(a.goal), a.playbook as string | undefined)
-  if (name === 'reframe_and_sharpen') return sharpen(String(a.goal), a.playbook as string | undefined)
+  if (name === 'reframe_and_sharpen')
+    return sharpen(String(a.goal), a.playbook as string | undefined)
   if (name === 'audit_bot_prose') {
     const h = homes(roots()).find((b) => alias(b.id) === a.bot)
     if (!h) throw Error('Unknown local alias')
@@ -144,7 +168,7 @@ for await (const line of createInterface({ input: process.stdin, crlfDelay: Infi
       result: {
         protocolVersion: versions.includes(p.protocolVersion) ? p.protocolVersion : versions[0],
         capabilities: { tools: {} },
-        serverInfo: { name: 'botstack', version: '0.2.0' },
+        serverInfo: { name: 'botstack', version: '0.3.0' },
       },
     })
   } else if (req.method === 'ping') send({ ...base, result: {} })

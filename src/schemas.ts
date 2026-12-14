@@ -25,7 +25,9 @@ const observation = object({
   testAfter: string,
   artifact: string,
 })
-const row = object({ ...Object.fromEntries(checks.map((k) => [k, string])), observation }, [...checks])
+const row = object({ ...Object.fromEntries(checks.map((k) => [k, string])), observation }, [
+  ...checks,
+])
 const map = { type: 'array', maxItems: 64, items: row }
 export const goal = {
   goal: { ...string, maxLength: 4000 },
@@ -75,4 +77,22 @@ export const team = {
     reversed: { type: 'boolean' },
     artifact: string,
   }),
+}
+const series = object({
+  device: { ...string, maxLength: 120 },
+  endpoint: { ...string, maxLength: 120 },
+  mode: { type: 'string', enum: ['cold', 'warm'] },
+  unit: { type: 'string', enum: ['ms', 's'] },
+  statistic: { type: 'string', enum: ['p95'] },
+  samples: {
+    type: 'array',
+    maxItems: 10000,
+    items: { anyOf: [{ type: 'number', exclusiveMinimum: 0, maximum: 1e12 }, { type: 'null' }] },
+  },
+})
+export const benchmarkSchema = {
+  attempts: { type: 'integer', minimum: 20, maximum: 10000 },
+  reductionPct: { type: 'number', minimum: 0, exclusiveMaximum: 100 },
+  baseline: series,
+  candidate: series,
 }

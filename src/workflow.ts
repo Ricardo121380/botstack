@@ -4,7 +4,10 @@ export const principles = {
   boundary: ['Boundary Discipline', 'Validate external data where it enters.'],
   lever: ['Build the Lever', 'Make repeated work a rerunnable check.'],
   structure: ['Encode Lessons in Structure', 'Move recurring corrections into a guard.'],
-  alternatives: ['Exhaust the Design Space', 'Compare alternatives against one acceptance criterion.'],
+  alternatives: [
+    'Exhaust the Design Space',
+    'Compare alternatives against one acceptance criterion.',
+  ],
   experience: ['Experience First', 'Exercise the user-visible path.'],
   number: ['Explain the Number', 'State the threshold and noise floor before measurement.'],
   root: ['Fix Root Causes', 'Find the first incorrect transition.'],
@@ -12,13 +15,19 @@ export const principles = {
   context: ['Guard the Context Window', 'Share only evidence needed by the next role.'],
   lazy: ['Laziness Protocol', 'Keep each decision in one place.'],
   idempotent: ['Make Operations Idempotent', 'A retry must converge without duplicate effects.'],
-  migrate: ['Migrate Callers Then Delete Legacy APIs', 'Switch consumers before removing a contract.'],
+  migrate: [
+    'Migrate Callers Then Delete Legacy APIs',
+    'Switch consumers before removing a contract.',
+  ],
   load: ['Minimize Reader Load', 'Reduce the steps needed to understand behavior.'],
   domain: ['Model the Domain', 'Represent valid states explicitly.'],
   unblock: ['Never Block on the Human', 'Continue independent authorized tasks while blocked.'],
   outcome: ['Outcome-Oriented Execution', 'Name the verifiable end state.'],
   prove: ['Prove It Works', 'Read back the actual outcome.'],
-  redesign: ['Redesign from First Principles', 'Compare with a design built around this requirement.'],
+  redesign: [
+    'Redesign from First Principles',
+    'Compare with a design built around this requirement.',
+  ],
   isolate: ['Separate Before Serializing Shared State', 'Isolate writers before scheduling them.'],
   units: ['Sequence Verifiable Units', 'Verify each dependency before proceeding.'],
   subtract: ['Subtract Before You Add', 'Remove redundant work before tuning it.'],
@@ -63,7 +72,8 @@ const books = {
     skills: ['empirical-verify'],
   },
   'perf-issue': {
-    match: /latency|slow|speed|benchmark|throughput|性能|延迟|加速|吞吐|变慢|卡顿|耗时/i,
+    match:
+      /latency|slow|speed|benchmark|throughput|p95|cold[ -]start|冷启动|性能|延迟|加速|吞吐|变慢|卡顿|耗时/i,
     steps: [
       'Freeze paired baseline',
       'Trace the limiting path',
@@ -115,7 +125,8 @@ const books = {
     skills: ['reframe-sharpen'],
   },
   swarm: {
-    match: /multi.agent|parallel|swarm|多\s*(?:agent|智能体|代理)|并行|分片|协同/i,
+    match:
+      /multi.agent|parallel|swarm|多\s*(?:agent|智能体|代理)|并行|分片|协同|多人|任务拆分|交接/i,
     steps: [
       'Check dependencies and shared writes',
       'Assign isolated scopes',
@@ -159,7 +170,7 @@ export const playbooks = Object.keys(books) as Playbook[]
 export const verificationOnly =
   /(?:\bverify[ -]only\b|\bverification[ -]only\b|\[verify\]|仅验证|只做验证|仅验收|测试只读)/i
 const inspection =
-  /read[ -]?only|do not (?:edit|modify|change)|inspect only|只读|不要(?:改|动|执行|操作)|仅(?:审查|检查|调(?:研|查))|先给.{0,4}方案/i
+  /read[ -]?only|do not (?:edit|modify|change)|inspect only|plan only|只做规划|仅分析|只分析|不改文件|只读|不要(?:改|动|执行|操作)|仅(?:审查|检查|调(?:研|查))|先给.{0,4}方案/i
 export function route(goal: string, override?: string) {
   if (typeof goal !== 'string' || !goal.trim() || goal.length > 4000)
     throw Error('Provide a goal of 1–4000 characters')
@@ -170,10 +181,16 @@ export function route(goal: string, override?: string) {
   const book: Book = books[playbook]
   const readOnly = inspection.test(goal)
   const verifyOnly = verificationOnly.test(goal)
-  const gated = /deploy|publish|migration|delete|生产|删除|迁移|发布|部署/i.test(goal)
+  const gated = /deploy|publish|migration|delete|发版|上线|release|生产|删除|迁移|发布|部署/i.test(
+    goal,
+  )
   const scope = readOnly ? 'read-only' : gated ? 'review external effects' : 'preserve scope'
   const steps = readOnly
-    ? ['Inspect permitted inputs', 'Identify a falsifier', 'Report findings and proposed changes only']
+    ? [
+        'Inspect permitted inputs',
+        'Identify a falsifier',
+        'Report findings and proposed changes only',
+      ]
     : verifyOnly
       ? [
           'Freeze the existing probes',
@@ -201,7 +218,14 @@ export function route(goal: string, override?: string) {
     secondary: matches.filter((k) => k !== playbook),
     principles: book.rules.map((k) => principles[k][0]),
     guidance: book.rules.map((k) => principles[k][1]),
-    skills: book.skills,
+    skills: [...new Set([...book.skills, ...(gated ? ['empirical-verify'] : [])])],
+    suggestedTools: [
+      ...(playbook === 'perf-issue' ? ['check_benchmark'] : []),
+      ...(matches.includes('swarm') || playbook === 'swarm' ? ['coordinate_work'] : []),
+      ...(gated || verifyOnly || /验收|测试|regression|acceptance/i.test(goal)
+        ? ['verify_empirically']
+        : []),
+    ],
   }
 }
 export function sharpen(goal: string, override?: string) {
@@ -250,6 +274,13 @@ export function contractFor(prompt: string) {
       p.scope === 'read-only'
         ? 'Cite evidence and limits.'
         : 'Prove empirically with a failing control where applicable.',
+      ...(p.suggestedTools.length
+        ? [
+            'When applicable and available, check with ' +
+              p.suggestedTools.join(', ') +
+              '. Never fabricate missing inputs.',
+          ]
+        : []),
       'Keep the report concise.',
     ].join(' ') + '\n'
   )

@@ -1,3 +1,4 @@
+import { insights, refreshInsights } from './insights'
 import { workbench } from './workbench'
 import {
   atom,
@@ -22,7 +23,7 @@ import {
   Text,
   type PanelContext,
 } from 'orca'
-import { skills, templates, roles, type Action, type Preview } from './library'
+import { kits, skills, templates, roles, type Action, type Preview } from './library'
 import type { Board } from './protocol'
 
 const board = atom<Board | null>(null),
@@ -35,6 +36,7 @@ const page = atom('section', 'Inbox', { persist: 'plugin' }),
   bot = atom(''),
   routine = atom(''),
   role = atom('coordinator'),
+  kit = atom('all'),
   skill = atom('poteto-bot-core'),
   fact = atom(''),
   count = atom(12)
@@ -70,6 +72,7 @@ export function setup(ctx: PanelContext) {
     }),
   )
   void load()
+  if (read(page) === 'Adoption') void refreshInsights()
 }
 function propose(kind: Action['kind'], target: string, value = '') {
   return run(async () => {
@@ -113,6 +116,7 @@ function content(s: Board) {
     autos = s.routines.filter((r) => r.bot)
   const b = locals.find((x) => x.id === read(bot)) ?? locals[0],
     r = autos.find((x) => x.id === read(routine)) ?? autos[0]
+  if (p === 'Adoption') return insights(s)
   if (p === 'Plan') return workbench(s)
   if (p === 'Manage')
     return (
@@ -120,7 +124,9 @@ function content(s: Board) {
         {s.policy && (
           <Stack gap="sm">
             <Heading level={3}>Automatic prompts</Heading>
-            <Text muted>Terminal launches and orchestration only. Personal prompts stay unchanged.</Text>
+            <Text muted>
+              Terminal launches and orchestration only. Personal prompts stay unchanged.
+            </Text>
             {(['contract', 'launchTrace', 'protectVerification'] as const).map((key) => (
               <Row key={key} justify="between" wrap>
                 <Text>
@@ -167,9 +173,23 @@ function content(s: Board) {
               </Button>
             </Row>
             <Select
+              label="Role kit"
+              options={options(['all', ...Object.keys(kits)])}
+              value={read(kit)}
+              onChange={(v) => {
+                reset()
+                set(kit, v)
+                set(skill, v === 'all' ? 'poteto-bot-core' : kits[v as keyof typeof kits][0])
+              }}
+            />
+            <Select
               label="Shared skill"
               value={read(skill)}
-              options={options(Object.keys(skills))}
+              options={options(
+                read(kit) === 'all'
+                  ? Object.keys(skills)
+                  : [...kits[read(kit) as keyof typeof kits]],
+              )}
               onChange={(v) => {
                 reset()
                 set(skill, v)
@@ -240,8 +260,8 @@ function content(s: Board) {
         <Separator />
         <Heading level={3}>Offer a specialist</Heading>
         <Text muted>
-          Requires Bot Chat. Only the owner can accept. If unavailable, use the preview command in Bot
-          Chat.
+          Requires Bot Chat. Only the owner can accept. If unavailable, use the preview command in
+          Bot Chat.
         </Text>
         <Row wrap gap="xs">
           {Object.keys(templates).map((t) => (
@@ -376,8 +396,9 @@ function content(s: Board) {
                 </Badge>
               </Row>
               <Text>
-                {x.server || 'Local'} · {x.paused === null ? 'Unknown' : x.paused ? 'Paused' : 'Enabled'}{' '}
-                · {x.chats ?? '—'} chats
+                {x.server || 'Local'} ·{' '}
+                {x.paused === null ? 'Unknown' : x.paused ? 'Paused' : 'Enabled'} · {x.chats ?? '—'}{' '}
+                chats
               </Text>
               <Text muted>
                 {x.agent} · {x.model || 'Model unknown'} · {x.effort || 'Effort unknown'}
@@ -408,7 +429,11 @@ function content(s: Board) {
                         set(
                           notice,
                           JSON.stringify(
-                            { files: x.prose?.files, counts: x.prose?.counts, plan: x.prose?.findings },
+                            {
+                              files: x.prose?.files,
+                              counts: x.prose?.counts,
+                              plan: x.prose?.findings,
+                            },
                             null,
                             2,
                           ).slice(0, 15000),
@@ -497,25 +522,29 @@ export default function Panel() {
       <Row justify="between">
         <Heading>BotStack</Heading>
         <Row gap="xs">
-          {read(busy) ? <Text muted>Reading…</Text> : s && <RelativeTime at={s.at} muted />}
+          {read(busy) ? (
+            <Text muted>Reading…</Text>
+          ) : (
+            s && read(page) !== 'Adoption' && <RelativeTime at={s.at} muted />
+          )}
           <IconButton
             icon="refresh"
             label="Refresh"
             variant="ghost"
             disabled={read(busy)}
-            onPress={load}
+            onPress={() => (read(page) === 'Adoption' && s ? refreshInsights() : load())}
           />
         </Row>
       </Row>
-      {s && (
+      {s && read(page) !== 'Adoption' && (
         <Grid columns={3} gap="sm">
           {metric('Decisions', s.needs ?? '—', 'warning')}
           {metric('Bots', s.fleet.length, 'accent')}
           {metric('Over budget', s.over, 'neutral')}
         </Grid>
       )}
-      <Row gap="xs" wrap>
-        {['Inbox', 'Fleet', 'Plan', 'Routines', 'Manage'].map((x) => (
+      <Grid columns={3} gap="xs">
+        {['Inbox', 'Fleet', 'Plan', 'Adoption', 'Routines', 'Manage'].map((x) => (
           <Button
             key={x}
             size="sm"
@@ -523,6 +552,7 @@ export default function Panel() {
             onPress={() => {
               reset()
               set(page, x)
+              if (x === 'Adoption') return refreshInsights()
               set(query, '')
               set(count, 12)
             }}
@@ -530,7 +560,7 @@ export default function Panel() {
             {x}
           </Button>
         ))}
-      </Row>
+      </Grid>
       {read(error) && (
         <Callout tone="danger" title="Request failed">
           {read(error)}

@@ -1,3 +1,6 @@
+import { adoption, type Adoption, type WindowDays } from './adoption.ts'
+import { history } from './history.ts'
+import { benchmark } from './benchmark.ts'
 import { verificationOnly } from './workflow.ts'
 import { coordinate } from './team.ts'
 import type { OrcaWorkerApi } from 'orca/worker'
@@ -57,11 +60,25 @@ export default async function activate(orca: OrcaWorkerApi) {
     },
   })
   const policy = () =>
-    Object.fromEntries(switches.map((k) => [k, config[k]])) as Record<(typeof switches)[number], boolean>
+    Object.fromEntries(switches.map((k) => [k, config[k]])) as Record<
+      (typeof switches)[number],
+      boolean
+    >
   orca.panels.handle('policy', async () => {
     await configure()
     return policy()
   })
+  const scans = new Map<WindowDays, Promise<Adoption>>()
+  orca.panels.handle('adoption', ({ days }) => {
+    let scan = scans.get(days)
+    if (!scan) {
+      scan = adoption(days).finally(() => scans.delete(days))
+      scans.set(days, scan)
+    }
+    return scan
+  })
+  orca.panels.handle('quality', () => history(root.data))
+  orca.panels.handle('benchmark', benchmark)
   orca.panels.handle('team', (input) => coordinate(input))
   orca.panels.handle('workflow', ({ goal, playbook }) => ({
     plan: route(goal, playbook),
@@ -116,7 +133,10 @@ export default async function activate(orca: OrcaWorkerApi) {
       if (e.terminalId) verification(e.terminalId, false)
       if (config.launchTrace) {
         stats.traces++
-        return next({ ...e, env: { ...e.env, BOTSTACK_TRACE: randomUUID(), BOTSTACK_ROUTE: e.agent } })
+        return next({
+          ...e,
+          env: { ...e.env, BOTSTACK_TRACE: randomUUID(), BOTSTACK_ROUTE: e.agent },
+        })
       }
     }),
   )
@@ -205,12 +225,16 @@ export default async function activate(orca: OrcaWorkerApi) {
       const profiles = JSON.parse(config.profiles)
       for (const role of roles) {
         const p = profiles[role]
-        if (p?.model && p?.effort) routes.push(role + ' · ' + safe(p.model) + ' / ' + safe(p.effort))
+        if (p?.model && p?.effort)
+          routes.push(role + ' · ' + safe(p.model) + ' / ' + safe(p.effort))
       }
       const judge = profiles.judge?.model
       if (judge) {
         for (const role of roles.slice(0, 3))
-          if (profiles[role]?.model && compare(profiles[role].model, judge) !== 'different families')
+          if (
+            profiles[role]?.model &&
+            compare(profiles[role].model, judge) !== 'different families'
+          )
             bias.push(role + ' vs judge · ' + compare(profiles[role].model, judge))
         for (const r of s.routines)
           if (r.model && compare(r.model, judge) === 'same family')
@@ -301,7 +325,8 @@ export default async function activate(orca: OrcaWorkerApi) {
         (w) => w.path === home.dir && (!w.hostId || w.hostId === 'local'),
       )
       const path = linkedFile(home.dir, i.refs[index])
-      if (workspace && path) return orca.host.call('editor.open', { workspaceId: workspace.id, path })
+      if (workspace && path)
+        return orca.host.call('editor.open', { workspaceId: workspace.id, path })
     }
     if (
       kind === 'file' &&
@@ -310,7 +335,10 @@ export default async function activate(orca: OrcaWorkerApi) {
       active.id === id &&
       orca.host.has('editor.open')
     )
-      return orca.host.call('editor.open', { workspaceId: id, path: join(active.path, 'AGENTS.md') })
+      return orca.host.call('editor.open', {
+        workspaceId: id,
+        path: join(active.path, 'AGENTS.md'),
+      })
     const r = last?.routines.find((r) => r.id === (i?.automation || id))
     if (kind === 'workspace' && r?.workspace && orca.host.has('workspace.open'))
       return orca.host.call('workspace.open', { workspaceId: r.workspace })

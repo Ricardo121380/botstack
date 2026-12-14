@@ -40,13 +40,24 @@ function normalize(scope: string) {
     scope.length > 160 ||
     scope.includes('\\') ||
     scope.includes(':') ||
-    scope.split('/').some((x) => !x || x.trim() !== x || x === '.' || x === '..' || /[?*\0]/.test(x))
+    scope
+      .split('/')
+      .some((x) => !x || x.trim() !== x || x === '.' || x === '..' || /[?*\0]/.test(x))
   )
     throw Error('Use an explicit relative scope')
   return scope.normalize('NFC').toLowerCase()
 }
 export function coordinate(input: Team) {
-  const { goal, shards, constraints = [], results = [], judge, limit = 3, integrated, review } = input
+  const {
+    goal,
+    shards,
+    constraints = [],
+    results = [],
+    judge,
+    limit = 3,
+    integrated,
+    review,
+  } = input
   if (
     !label(goal) ||
     !Array.isArray(shards) ||
@@ -77,7 +88,8 @@ export function coordinate(input: Team) {
       s.task.length > 500 ||
       (s.model !== undefined && !label(s.model)) ||
       (s.readOnly !== undefined && typeof s.readOnly !== 'boolean') ||
-      (s.after !== undefined && (!Array.isArray(s.after) || s.after.some((k) => typeof k !== 'string')))
+      (s.after !== undefined &&
+        (!Array.isArray(s.after) || s.after.some((k) => typeof k !== 'string')))
     )
       throw Error('Invalid or duplicate shard')
     ids.add(s.id)
@@ -93,7 +105,8 @@ export function coordinate(input: Team) {
       if (done.has(s.id) || s.after?.some((id) => !done.has(id))) continue
       if (
         wave.some(
-          (id) => (writers.has(id) || writers.has(s.id)) && overlap(scopes.get(id)!, scopes.get(s.id)!),
+          (id) =>
+            (writers.has(id) || writers.has(s.id)) && overlap(scopes.get(id)!, scopes.get(s.id)!),
         )
       )
         continue
@@ -232,6 +245,11 @@ export function coordinate(input: Team) {
         'Use an authorized different-family model. Withhold author names, branch labels and worker notes.',
     },
     integration: ready ? { problems: merge.problems, fresh } : null,
+    handoff: [
+      'Assign one integrator per shared path. Keep parallel writes isolated.',
+      'Replay the original target and failure budget independently on the integrated result.',
+      'Stop on regression or three unchanged progress reports. Restore the last known good version.',
+    ],
     dispatched: false,
   }
 }

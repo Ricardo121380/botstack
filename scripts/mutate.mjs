@@ -5,8 +5,29 @@ import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 const tmp = mkdtempSync(join(tmpdir(), 'botstack-mutants-'))
 try {
-  for (const dir of ['src', 'test']) cpSync(dir, join(tmp, dir), { recursive: true })
+  for (const dir of ['src', 'test', 'scripts']) cpSync(dir, join(tmp, dir), { recursive: true })
   for (const [name, file, pattern, replacement, suite = 'core'] of [
+    [
+      'partial p95 is inconclusive',
+      'benchmark.ts',
+      /candidate.attempts === attempts && candidate.p95/,
+      'candidate.attempts <= attempts && candidate.p95',
+      'adoption',
+    ],
+    [
+      'quality rejects same-family or repeated judge sessions',
+      'quality.ts',
+      /a.session === b.session/,
+      'false',
+      'adoption',
+    ],
+    [
+      'reads are not executions',
+      'adoption.ts',
+      /if \(!tool \|\| !tools.includes\(tool\)\) continue/,
+      'if (!tool || !tools.includes(tool) || e.state === "failed") continue',
+      'adoption',
+    ],
     ['credential negative control', 'guards.ts', /if\s*\(leak.test\(text\)\)/, 'if (false)'],
     [
       'empty-map negative control',
@@ -36,7 +57,12 @@ try {
     function check() {
       return spawnSync(
         process.execPath,
-        ['--test', '--test-reporter=tap', '--test-name-pattern=' + name, 'test/' + suite + '.test.mjs'],
+        [
+          '--test',
+          '--test-reporter=tap',
+          '--test-name-pattern=' + name,
+          'test/' + suite + '.test.mjs',
+        ],
         { cwd: tmp, encoding: 'utf8' },
       )
     }

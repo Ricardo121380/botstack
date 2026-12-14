@@ -66,7 +66,9 @@ test('core tools require evidence and avoid self judging', () => {
 })
 
 test('strict policy refuses repeat, observe-only input never blocks', async () => {
-  const w = await mountWorker(worker, { host: mockHost({ settings: { strict: true, loopLimit: 2 } }) })
+  const w = await mountWorker(worker, {
+    host: mockHost({ settings: { strict: true, loopLimit: 2 } }),
+  })
   try {
     const t = { agent: 'claude', workspaceId: null, terminalId: 'fake', tool: 'Read', input: {} }
     assert.equal((await w.hooks.fire('agent.tool.before', t)).kind, 'continue')
@@ -126,6 +128,37 @@ test('worker confirms policy settings, generates contracts and scopes test prote
     })
     assert.equal(team.dispatched, false)
     assert.deepEqual(w.refusals, [])
+  } finally {
+    await w.deactivate()
+  }
+})
+
+test('worker refuses invalid history window and premature performance rejection', async () => {
+  const w = await mountWorker(worker, { host: mockHost({}) })
+  try {
+    const series = {
+      device: 'demo',
+      endpoint: 'interactive',
+      statistic: 'p95' as const,
+      unit: 'ms' as const,
+      mode: 'cold' as const,
+      samples: Array(50).fill(2500),
+    }
+    const r = await w.request('benchmark', {
+      attempts: 50,
+      reductionPct: 20,
+      baseline: series,
+      candidate: { ...series, samples: Array(20).fill(2100) },
+    })
+    assert.equal(r.verdict, 'unverified')
+    assert.equal(r.remaining, 30)
+    let refused = false
+    try {
+      await w.request('adoption', { days: 4 as 7 })
+    } catch {
+      refused = true
+    }
+    assert.ok(refused)
   } finally {
     await w.deactivate()
   }

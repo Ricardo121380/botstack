@@ -5,7 +5,9 @@
     "target": "ES2023",
     "module": "NodeNext",
     "allowImportingTsExtensions": true,
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
   "include": [
     "src/core.ts",
@@ -13,6 +15,9 @@
     "src/actions.ts",
     "src/mcp.ts",
     "src/guards.ts",
-    "src/library.ts"
+    "src/library.ts",
+    "src/quality.ts",
+    "src/history.ts",
+    "src/adoption.ts"
   ]
 }

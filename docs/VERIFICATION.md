@@ -1,4 +1,33 @@
-# Verification · v0.2.0
+# Verification · v0.3.0
+
+[measured] On 2026-12-14 the release candidate ran on macOS with Orca 1.4.308, Host API 1.10 and Node 25.9.0. These are release-candidate results. Version-specific results follow below.
+
+|Boundary|Measured outcome|
+|---|---|
+|Package|Both TypeScript configurations, manifest check, native validate, test, check and inspect exited 0. No validation or render warnings. Host grants matched v0.2.0.|
+|Tests|35 portable and 48 total native tests. No skips. Seven mutation controls each produced 0 → 1 → 0 and the intended assertion failure. New mutations allowed premature rejection, accepted a reused judge session or hid failed calls.|
+|Panel|Seven scenarios rendered. Eight replay screenshots covered four screens in both themes. A 310-pixel Usage view wrapped without clipping. All nine frames settled with no host error. Screenshots are synthetic.|
+|Worker|Native dev requests exercised Usage for 1, 7 and 30 days, recorded quality history, five benchmark cases and prior checks. Artificial hook dispatch produced 11 continues and three denials. An observe-only tool recorded a would-block. Workspace change reached the worker. Synthetic counters cleared by restarting this plugin only.|
+|Real MCP|A fresh stdio client used the declared launcher and called all eight tools. Another used the command registered by the pilot from the actual working directory. Both reported v0.3.0.|
+|Pilot|An unprompted choice of the new percentile tool was verified in a fresh Bot Chat using a synthetic question and generic permission for read-only analysis. The recorded output digest matched. Usage increased from three to four reads and from six to seven calls. Some older chats exceeded the query cap.|
+|Selective rollout|Five individually confirmed skill changes across three local bots, with matching reads from both linked skill locations. No extra MCP grants. Compared managed instruction, bot configuration and memory digests and all seven routine definitions before and after rollout. No differences. Model uptake was verified for the pilot only.|
+
+### Empirical cost and quality
+
+Two preregistered comparisons used the same three synthetic tasks and thresholds. Antigravity CLI 1.5.30 started a separate ACP process per answer and judge pass. Gemini 4 Neon at medium authored all 18 answers. Claude Sonnet 5.5 at medium graded two opposite presentation orders per comparison. All 22 formal sessions were distinct. No private bot content was supplied to either judge. The comparison covers isolated agents with matching skills and tools, separate from the native pilot turn.
+
+|Version of the intervention|Baseline score / tokens|Skills score / tokens|Skills + MCP score / tokens|Companion calls|Rollout decision|
+|---|---:|---:|---:|---:|---|
+|First|80.0 / 22,752|90.0 / 45,397|83.3 / 86,091|6 in 3 tasks|Review gain and cost|
+|Revised|83.3 / 23,300|76.7 / 44,381|100.0 / 84,413|3 in 3 tasks|Review cost|
+
+Scores are two-pass means out of 100. Token figures are rounded means of ACP-reported total tokens per answer, including tool interactions. These are usage counts, not invoice amounts. The four judge passes used 152,908 additional reported tokens. The formal runs used 1,071,906 reported tokens in total, excluding capability probes and native chat. The revised tool arm averaged 3.62 times baseline, exceeding the registered 1.5 limit. The rollout gate correctly exited 2. No general fleet-wide enablement is recommended.
+
+[measured] In the first round, the handoff case lost credit for ownership, stop conditions and integrated replay. The revision narrowed overlapping skill triggers, selected one relevant check and added explicit integration and recovery instructions. The revised scoring used the original cases again. Both revised judge responses arrived as one JSON object per line. Normalizing the container preserved all 90 individual marks. The shipped parser also reads those raw lines directly. The live commitments predate the parser hardening. The public [anonymous rows](trials.json) and `node scripts/replay.mjs` reproduce the arithmetic without private transcripts.
+
+[inferred] Skill selection and tool use worked in these cases. The small, reused suite, one judge family and varying baseline preclude a general effectiveness claim. Reversing order tests one source of bias. The two scores are repeated measurements by the same judge model. Review new held-out tasks before expanding. See [the full protocol](ADOPTION.md).
+
+## Historical verification · v0.2.0
 
 [measured] macOS, Orca 1.4.308, Host API 1.10 and Node 25.9.0. Tests use synthetic environments for mutations. The separately authorized pilot was activated once after isolated write-path checks.
 

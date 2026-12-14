@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "botstack",
   "name": "BotStack",
-  "version": "0.2.0",
-  "description": "Route work, inspect evidence and coordinate independent reviews across Orca Bots.",
+  "version": "0.3.0",
+  "description": "Measure BotStack use, check performance evidence and compare blind reviews across Orca Bots.",
   "engines": {
     "orca": ">=1.4.300"
   },
