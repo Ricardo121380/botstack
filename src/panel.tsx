@@ -1,3 +1,4 @@
+import { workbench } from './workbench'
 import {
   atom,
   read,
@@ -29,7 +30,7 @@ const board = atom<Board | null>(null),
   error = atom(''),
   notice = atom(''),
   preview = atom<Preview | null>(null)
-const page = atom('Inbox'),
+const page = atom('section', 'Inbox', { persist: 'plugin' }),
   query = atom(''),
   bot = atom(''),
   routine = atom(''),
@@ -112,9 +113,38 @@ function content(s: Board) {
     autos = s.routines.filter((r) => r.bot)
   const b = locals.find((x) => x.id === read(bot)) ?? locals[0],
     r = autos.find((x) => x.id === read(routine)) ?? autos[0]
+  if (p === 'Plan') return workbench(s)
   if (p === 'Manage')
     return (
       <Stack gap="md">
+        {s.policy && (
+          <Stack gap="sm">
+            <Heading level={3}>Automatic prompts</Heading>
+            <Text muted>Terminal launches and orchestration only. Personal prompts stay unchanged.</Text>
+            {(['contract', 'launchTrace', 'protectVerification'] as const).map((key) => (
+              <Row key={key} justify="between" wrap>
+                <Text>
+                  {key === 'contract'
+                    ? 'Task contract'
+                    : key === 'launchTrace'
+                      ? 'Launch trace'
+                      : 'Verification test guard'}
+                </Text>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onPress={() => propose('policy', key, String(!s.policy![key]))}
+                >
+                  {s.policy![key] ? 'Disable' : 'Enable'}
+                </Button>
+              </Row>
+            ))}
+            <Text muted size="xs">
+              {s.stats.contracts ?? 0} injected · {s.stats.traces ?? 0} traced this worker
+            </Text>
+            <Separator />
+          </Stack>
+        )}
         <Heading level={3}>Local changes</Heading>
         <Text muted>Preview first. Confirm once within 60 seconds.</Text>
         {b && (
@@ -128,6 +158,14 @@ function content(s: Board) {
                 set(bot, v)
               }}
             />
+            <Row gap="xs" wrap>
+              <Button size="sm" variant="outline" onPress={() => propose('attach', b.id)}>
+                Attach MCP
+              </Button>
+              <Button size="sm" variant="ghost" onPress={() => propose('detach', b.id)}>
+                Detach MCP
+              </Button>
+            </Row>
             <Select
               label="Shared skill"
               value={read(skill)}
@@ -477,7 +515,7 @@ export default function Panel() {
         </Grid>
       )}
       <Row gap="xs" wrap>
-        {['Inbox', 'Fleet', 'Routines', 'Manage'].map((x) => (
+        {['Inbox', 'Fleet', 'Plan', 'Routines', 'Manage'].map((x) => (
           <Button
             key={x}
             size="sm"

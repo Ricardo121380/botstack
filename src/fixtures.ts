@@ -57,6 +57,18 @@ export function demo(): Board {
     workspace: null,
     routes: [],
     bias: [],
+    policy: {
+      contract: true,
+      launchTrace: true,
+      protectVerification: true,
+      promptGuard: true,
+      toolBefore: true,
+      toolAfter: true,
+      destructive: true,
+      saveGuard: true,
+      strict: false,
+      protectTests: false,
+    },
     stats: { before: 0, after: 0, blocks: 0, loops: 0, warnings: 0 },
   }
 }

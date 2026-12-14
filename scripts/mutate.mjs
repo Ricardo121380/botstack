@@ -6,9 +6,28 @@ import assert from 'node:assert/strict'
 const tmp = mkdtempSync(join(tmpdir(), 'botstack-mutants-'))
 try {
   for (const dir of ['src', 'test']) cpSync(dir, join(tmp, dir), { recursive: true })
-  for (const [name, file, pattern, replacement] of [
+  for (const [name, file, pattern, replacement, suite = 'core'] of [
     ['credential negative control', 'guards.ts', /if\s*\(leak.test\(text\)\)/, 'if (false)'],
-    ['empty-map negative control', 'core.ts', /rows.length\s*>\s*0\s*&&\s*!gaps.length/, '!gaps.length'],
+    [
+      'empty-map negative control',
+      'evidence.ts',
+      /rows.length\s*>\s*0\s*&&\s*!gaps.length/,
+      '!gaps.length',
+    ],
+    [
+      'evidence rejects changed probes',
+      'evidence.ts',
+      /v.testBefore\s*!==\s*v.testAfter/,
+      'false',
+      'workflow',
+    ],
+    [
+      'independent review requires fresh integrated evidence',
+      'team.ts',
+      /warnings.length\s*===\s*0/,
+      'true',
+      'workflow',
+    ],
   ]) {
     const path = join(tmp, 'src', file),
       clean = readFileSync(path, 'utf8'),
@@ -17,7 +36,7 @@ try {
     function check() {
       return spawnSync(
         process.execPath,
-        ['--test', '--test-reporter=tap', '--test-name-pattern=' + name, 'test/core.test.mjs'],
+        ['--test', '--test-reporter=tap', '--test-name-pattern=' + name, 'test/' + suite + '.test.mjs'],
         { cwd: tmp, encoding: 'utf8' },
       )
     }

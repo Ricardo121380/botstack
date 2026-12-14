@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "botstack",
   "name": "BotStack",
-  "version": "0.1.0",
-  "description": "Fleet health, decision inbox, guarded changes and local verification tools for Orca Bots.",
+  "version": "0.2.0",
+  "description": "Route work, inspect evidence and coordinate independent reviews across Orca Bots.",
   "engines": {
     "orca": ">=1.4.300"
   },
@@ -129,7 +129,7 @@
       },
       {
         "key": "blockedText",
-        "title": "Blocked prompt phrases · one literal per line",
+        "title": "Blocked prompt phrases \u00b7 one literal per line",
         "type": "string",
         "default": "",
         "multiline": true
@@ -157,6 +157,13 @@
         "type": "string",
         "default": "{}",
         "multiline": true
+      },
+      {
+        "key": "protectVerification",
+        "title": "Protect tests during explicit verification-only tasks",
+        "description": "Only for identified terminals. Ends on next automatic prompt or after 30 minutes.",
+        "type": "boolean",
+        "default": true
       }
     ]
   },

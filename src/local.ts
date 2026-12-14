@@ -312,6 +312,13 @@ export async function diagnostics(run: Runner = cli) {
 export async function toolsFor(name: string, run: Runner = cli) {
   const t = await run(['bot', 'tools', '--bot', name])
   return {
+    botstack: t.problems?.botstack
+      ? 'issue'
+      : t.own.some((x: { name: string }) => x.name === 'botstack')
+        ? 'own'
+        : t.inherited.some((x: { name: string }) => x.name === 'botstack')
+          ? 'inherited'
+          : 'unconfirmed',
     own: t.own.length,
     inherited: t.inherited.length,
     host: t.hostMcpServers,

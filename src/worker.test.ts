@@ -86,3 +86,47 @@ test('strict policy refuses repeat, observe-only input never blocks', async () =
     await w.deactivate()
   }
 })
+
+test('worker confirms policy settings, generates contracts and scopes test protection', async () => {
+  const host = mockHost({ settings: { contract: false, protectVerification: true } })
+  const w = await mountWorker(worker, { host })
+  try {
+    const p = await w.request('preview', { kind: 'policy', target: 'contract', value: 'true' })
+    assert.equal(host.data().settings.contract, false)
+    await w.request('confirm', { ticket: p.ticket })
+    assert.equal((await w.request('policy')).contract, true)
+    const event = {
+      agent: 'claude',
+      terminalId: 'validation',
+      inputKind: 'orchestration' as const,
+      prompt: '仅验证加载变慢',
+    }
+    const d = await w.hooks.fire('agent.prompt.before', event)
+    assert.ok(d.kind === 'continue' && d.event.prompt.includes('perf-issue'))
+    const edit = {
+      agent: 'claude',
+      terminalId: 'validation',
+      workspaceId: null,
+      tool: 'Edit',
+      input: { file_path: 'tests/api.ts' },
+    }
+    assert.equal((await w.hooks.fire('agent.tool.before', edit)).kind, 'deny')
+    assert.equal(
+      (await w.hooks.fire('agent.tool.before', { ...edit, terminalId: 'development' })).kind,
+      'continue',
+    )
+    await w.hooks.fire('agent.prompt.before', { ...event, prompt: 'Implement the change' })
+    assert.equal((await w.hooks.fire('agent.tool.before', edit)).kind, 'continue')
+    const plan = await w.request('workflow', { goal: '只读调研最新机制' })
+    assert.equal(plan.plan.scope, 'read-only')
+    assert.equal((await w.request('evidence', { map: [] })).verdict, 'unverified')
+    const team = await w.request('team', {
+      goal: 'compare',
+      shards: [{ id: 'one', task: 'Inspect', scope: 'src', readOnly: true }],
+    })
+    assert.equal(team.dispatched, false)
+    assert.deepEqual(w.refusals, [])
+  } finally {
+    await w.deactivate()
+  }
+})

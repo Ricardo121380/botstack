@@ -1,12 +1,23 @@
+import type { Team, coordinate } from './team.ts'
+import type { Switch } from './actions.ts'
+import type { route, verify } from './core.ts'
 import type { Action, Preview } from './library.ts'
 import type { Snapshot } from './local.ts'
 export type Board = Snapshot & {
+  policy?: Record<Switch, boolean>
   stats: Record<string, string | number>
   routes: string[]
   bias: string[]
 }
 declare module 'orca' {
   interface PluginRequests {
+    policy: { output: Record<Switch, boolean> }
+    team: { input: Team; output: ReturnType<typeof coordinate> }
+    workflow: {
+      input: { goal: string; playbook?: string }
+      output: { plan: ReturnType<typeof route>; rewrite: string }
+    }
+    evidence: { input: { map: unknown[]; claim?: string }; output: ReturnType<typeof verify> }
     fleet: { output: Board }
     health: { output: { text: string } }
     activity: { input: { bot: string }; output: { text: string } }

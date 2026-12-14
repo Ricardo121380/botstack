@@ -27,3 +27,11 @@
 |agent hooks status, workspace cleanup preview, plugin list|Read-only reports expose managed state, evaluation actions and plugin contributions. No cleanup or credential operations required.|
 
 [inferred] Fix the lone ungated wake first, then compare the two largest contexts under controlled tasks. Investigate missing tidy summaries before deleting any history. A schedule, a stale marker or a family match is a review signal, never proof of waste, obsolescence or bias.
+
+## 0.2.0 follow-up
+
+[measured] Read the [24 principle leaves](https://github.com/cursor/plugins/tree/0a7e681e52d45436846fd182ca728e7d5b5f7435/pstack/skills), selected playbooks, arena, swarm, reframe and sharpen. [inferred] A small domain-specific rule set and a common router can keep automatic prompts short. This is an independent adaptation, with nine workflows and no upstream runtime dependency.
+
+[measured] [Orca bot tools CLI](https://github.com/stablyai/orca/blob/2e04c8783ff8580d1b36f8b4520fe55544fef31e/src/cli/bots/bot-tools.ts) supports individual add and removal. [Own skills](https://github.com/stablyai/orca/blob/2e04c8783ff8580d1b36f8b4520fe55544fef31e/src/main/bots/bot-own-skills.ts) exposes a shared home directory through agent-specific links. [ACP launch](https://github.com/stablyai/orca/blob/2e04c8783ff8580d1b36f8b4520fe55544fef31e/src/main/bots/bot-tools-acp.ts) binds MCP at session setup. The [host checker](https://github.com/stablyai/orca/blob/2e04c8783ff8580d1b36f8b4520fe55544fef31e/src/main/bots/bot-tools-host.ts) can return no problems when an agent lacks a native CLI check. [inferred] Verify the read-back command separately. A live model turn and a working stdio server are distinct evidence.
+
+[measured] One consented pilot with no assigned routine, open item or existing tool received an own server and two skills. Its host inheritance switch stayed off. A fresh stdio connection listed seven tools. An already open client still listed six. No paid model turn was requested.

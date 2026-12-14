@@ -1,15 +1,15 @@
 export const skills = {
   'poteto-bot-core': [
     'Scope a task and pass a verifiable contract to workers.',
-    'State outcome, constraints and the smallest observable change. Give each worker the same constraints, one isolated target, and a stop condition. Require a real artifact before reporting done.',
+    'For a nontrivial task, use pstack_route with the original goal if available. Restate the outcome and scope. Use coordinate_work for independent shards only when delegation is authorized. Give each worker the same constraints, one isolated target, and a stop condition. Keep writes isolated, retain the chosen provider and reject repeated non-progress. Report actual evidence and unresolved decisions.',
   ],
   'reframe-sharpen': [
     'Clarify an ambiguous request without execution.',
-    'Identify two competing interpretations and the evidence separating them. Map a domain term to the original wording. Return one deeper prompt with an objective check and unchanged authority.',
+    'Use reframe_and_sharpen if available. Identify two competing interpretations and the evidence separating them. Map a domain term to the original wording. Return one deeper prompt with an objective check and unchanged authority.',
   ],
   'empirical-verify': [
     'Exercise a feature and expose vacuous checks.',
-    'Map feature to path, driver, expected result, evidence and failing control. Launch, check readiness, drive, preserve evidence, clean up and document helpers. Reject zero observations.',
+    'Use verify_empirically when available. Map feature to path, driver, expected result, artifact and named failing control. Preserve the probe digest and demonstrate pass, assertion failure and restoration. Separate build, runtime, deployment and acceptance. Launch, check readiness, drive, preserve evidence, clean up and document helpers. Reject zero observations.',
   ],
   'prose-diet': [
     'Audit instructions before retaining more text.',
@@ -34,7 +34,7 @@ export const templates = {
 }
 export const roles = ['coordinator', 'deep', 'parallel', 'judge']
 export type Action = {
-  kind: 'sync' | 'rollback' | 'forget' | 'offer' | 'bot' | 'routine'
+  kind: 'policy' | 'attach' | 'detach' | 'sync' | 'rollback' | 'forget' | 'offer' | 'bot' | 'routine'
   target: string
   value: string
 }

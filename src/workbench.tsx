@@ -1,0 +1,198 @@
+import {
+  atom,
+  read,
+  set,
+  plugin,
+  Stack,
+  Text,
+  Heading,
+  Button,
+  Textarea,
+  Row,
+  Select,
+  CodeView,
+  Badge,
+  Box,
+  Separator,
+  Callout,
+} from 'orca'
+import { route, playbooks } from './workflow'
+import type { Board } from './protocol'
+const example = 'Reduce search latency while preserving result order.'
+const goal = atom(''),
+  choice = atom('auto'),
+  mode = atom('Route'),
+  input = atom(''),
+  error = atom(''),
+  result = atom(''),
+  busy = atom(false)
+const options = (keys: string[]) => keys.map((value) => ({ value, label: value }))
+function clear() {
+  set(result, '')
+  set(error, '')
+}
+async function inspect() {
+  if (read(busy)) return
+  clear()
+  set(busy, true)
+  try {
+    if (read(mode) === 'Route') {
+      const book = read(choice)
+      const response = await plugin.request('workflow', {
+        goal: read(goal),
+        ...(book === 'auto' ? {} : { playbook: book }),
+      })
+      set(result, response.rewrite)
+    } else {
+      const payload = JSON.parse(read(input))
+      if (read(mode) === 'Evidence') {
+        if (!Array.isArray(payload?.map)) throw Error('Supply a Feature Map array under map.')
+        const verdict = await plugin.request('evidence', {
+          map: payload.map,
+          claim: payload.claim ?? 'runtime',
+        })
+        set(
+          result,
+          [
+            verdict.verdict + ' · ' + verdict.claim,
+            ...verdict.problems,
+            ...verdict.gaps.map((g) => 'Row ' + g.row + ' missing ' + g.missing.join(', ')),
+          ].join('\n'),
+        )
+      } else {
+        const team = await plugin.request('team', payload)
+        set(result, JSON.stringify(team, null, 2).slice(0, 15500))
+      }
+    }
+  } catch (e) {
+    set(
+      error,
+      e instanceof SyntaxError
+        ? 'Enter valid JSON. No commands are executed.'
+        : e instanceof Error
+          ? e.message
+          : 'Check the inputs.',
+    )
+  } finally {
+    set(busy, false)
+  }
+}
+export function workbench(s: Board) {
+  const value = read(goal),
+    book = read(choice),
+    current = read(mode)
+  const plan = route(value.trim() ? value : example, book === 'auto' ? undefined : book)
+  return (
+    <Stack gap="md">
+      <Row justify="between" wrap>
+        <Heading level={3}>Workflow</Heading>
+        <Badge tone={s.policy?.contract ? 'success' : 'neutral'}>
+          {s.policy?.contract ? 'Auto contract on' : 'Manual preview'}
+        </Badge>
+      </Row>
+      <Row gap="xs" wrap>
+        {['Route', 'Evidence', 'Team'].map((k) => (
+          <Button
+            key={k}
+            size="sm"
+            disabled={read(busy)}
+            variant={k === current ? 'outline' : 'ghost'}
+            onPress={() => {
+              set(mode, k)
+              clear()
+              set(input, '')
+            }}
+          >
+            {k}
+          </Button>
+        ))}
+      </Row>
+      {current === 'Route' ? (
+        <Stack gap="sm">
+          <Textarea
+            label="Goal"
+            rows={3}
+            maxLength={4000}
+            value={value}
+            disabled={read(busy)}
+            placeholder="What should change? What must stay true?"
+            onChange={(v) => {
+              set(goal, v)
+              clear()
+            }}
+          />
+          <Select
+            label="Playbook"
+            options={options(['auto', ...playbooks])}
+            disabled={read(busy)}
+            value={book}
+            onChange={(v) => {
+              set(choice, v)
+              clear()
+            }}
+          />
+          {!value.trim() && (
+            <Row wrap justify="between">
+              <Text muted size="xs">
+                Example · search latency
+              </Text>
+              <Button size="sm" variant="ghost" onPress={() => set(goal, example)}>
+                Use example
+              </Button>
+            </Row>
+          )}
+          {plan && (
+            <Box gap="sm" background="muted" radius="md" padding="md">
+              <Row wrap>
+                <Text weight="semibold">{plan.playbook}</Text>
+                <Badge tone={plan.tier === 'high' ? 'warning' : 'accent'}>{plan.scope}</Badge>
+              </Row>
+              {plan.steps.map((step, i) => (
+                <Text key={step}>
+                  {i + 1}. {step}
+                </Text>
+              ))}
+              <Separator />
+              <Text weight="semibold">Return evidence</Text>
+              <Text>{plan.evidence}</Text>
+              <Text muted size="xs">
+                {plan.principles.join(' · ')}
+              </Text>
+            </Box>
+          )}
+          <Button disabled={read(busy) || !value.trim()} onPress={inspect}>
+            Rewrite goal
+          </Button>
+        </Stack>
+      ) : (
+        <Stack gap="sm">
+          <Text muted>
+            {current === 'Evidence'
+              ? 'Paste the proof JSON from scripts/prove.mjs or a Feature Map. This checks supplied evidence only.'
+              : 'Paste a coordinate_work request with goal and shards. Include results to review progress. No workers are launched.'}
+          </Text>
+          <Textarea
+            rows={7}
+            value={read(input)}
+            label="Request JSON"
+            disabled={read(busy)}
+            maxLength={15000}
+            onChange={(v) => {
+              clear()
+              set(input, v)
+            }}
+          />
+          <Button disabled={!read(input).trim() || read(busy)} onPress={inspect}>
+            {current === 'Evidence' ? 'Check evidence' : 'Plan and review'}
+          </Button>
+        </Stack>
+      )}
+      {read(error) && (
+        <Callout tone="warning" title="Check input">
+          {read(error)}
+        </Callout>
+      )}
+      {read(result) && <CodeView code={read(result)} wrap />}
+    </Stack>
+  )
+}

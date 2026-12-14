@@ -224,7 +224,7 @@ test('isolated MCP process rejects malformed input and runs three tools', () => 
     .split('\n')
     .map((s) => JSON.parse(s))
   assert.equal(lines[0].error.code, -32700)
-  assert.equal(lines[2].result.tools.length, 6)
+  assert.equal(lines[2].result.tools.length, 7)
   assert.equal(JSON.parse(lines[3].result.content[0].text).playbook, 'bug-fix')
   assert.equal(JSON.parse(lines[4].result.content[0].text).complete, false)
   assert.equal(JSON.parse(lines[5].result.content[0].text).executed, false)
@@ -298,4 +298,53 @@ test('installed launcher resolves pinned package outside cwd with a mock local C
     encoding: 'utf8',
   })
   assert.equal(JSON.parse(out).result.serverInfo.name, 'botstack')
+})
+
+test('policy changes and bot-specific MCP attachment use one-time change-bound previews', async (t) => {
+  const { root } = fixture(t)
+  let current = false,
+    own = [],
+    inherited = []
+  const applied = []
+  const policy = {
+    get: async () => current,
+    set: async (k, v) => {
+      applied.push(k)
+      current = v
+    },
+  }
+  const run = async (argv) => {
+    if (argv[2] === 'add') {
+      applied.push('attach')
+      own = [{ name: 'botstack', detail: argv[3].replaceAll('"', ''), remote: false }]
+    }
+    if (argv[2] === 'rm') {
+      applied.push('detach')
+      own = []
+    }
+    return { own, inherited, hostMcpServers: false, problems: {} }
+  }
+  const c = controller(root, run, () => '{}', policy)
+  const p = await c.preview({ kind: 'policy', target: 'contract', value: 'true' })
+  assert.equal(current, false)
+  await c.confirm(p.ticket)
+  assert.equal(current, true)
+  await assert.rejects(c.preview({ kind: 'policy', target: 'profiles', value: 'true' }))
+  const attach = { kind: 'attach', target: 'b', value: '' }
+  const stale = await c.preview(attach)
+  assert.equal(own.length, 0)
+  inherited = [{ name: 'botstack' }]
+  await assert.rejects(c.confirm(stale.ticket))
+  inherited = []
+  await c.confirm((await c.preview(attach)).ticket)
+  assert.equal(own.length, 1)
+  assert.match(own[0].detail, /mcp\.ts$/)
+  await assert.rejects(c.preview(attach))
+  const detach = { ...attach, kind: 'detach' }
+  const previous = own
+  own = [{ name: 'botstack', detail: 'unrelated' }]
+  await assert.rejects(c.preview(detach))
+  own = previous
+  await c.confirm((await c.preview(detach)).ticket)
+  assert.deepEqual(applied, ['contract', 'attach', 'detach'])
 })

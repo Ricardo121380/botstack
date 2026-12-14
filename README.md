@@ -1,6 +1,6 @@
 # BotStack
 
-A native decision inbox, fleet inspector and policy worker for Orca Bot. No hosted backend, model subscription or background AI calls.
+Native task routing, evidence checks, team planning and a decision inbox for Orca Bot. No hosted backend, model subscription or background AI calls.
 
 <p><img src="docs/screenshots/dark.png" width="46%" alt="Dark BotStack decision inbox with synthetic reviews"> <img src="docs/screenshots/light.png" width="46%" alt="Light BotStack decision inbox with the same sample data"></p>
 
@@ -14,7 +14,15 @@ Use Orca 1.4.300 or newer, a current Node 24+ on PATH for stdio, and the Orca CL
 orca plugin install Ricardo121380/botstack
 ```
 
-Review the trusted-worker grant and follow Orca's fingerprint prompt. For a fixed version append `@v0.1.0`. Open **BotStack** in the right sidebar, status bar or command palette. Avoid loading the development and installed copies together. Confirm host registration with `orca mcp list --json`. Check each existing bot with `orca bot tools --bot NAME --json` before expecting inherited tools.
+Review the trusted-worker grant and follow Orca's fingerprint prompt. For a fixed version append `@v0.2.0`. Open **BotStack** in the right sidebar, status bar or command palette. Avoid loading the development and installed copies together. Confirm host registration with `orca mcp list --json`. Check each existing bot with `orca bot tools --bot NAME --json` before expecting inherited tools.
+
+## New in 0.2.0
+
+**Plan** routes English and Chinese goals across nine playbooks, checks runtime evidence and separates independent work from shared writes. [Follow the activation, proof and collaboration guide](docs/WORKFLOWS.md).
+
+<p><img src="docs/screenshots/plan-dark.png" width="46%" alt="Workflow preview in dark mode"> <img src="docs/screenshots/plan-light.png" width="46%" alt="Workflow preview in light mode"></p>
+
+New installations leave prompt injection and tracing off. Manage can enable them without changing models. Existing agent sessions may retain a previous MCP connection. Check a fresh session for seven tools.
 
 ## What you can do
 
@@ -22,8 +30,9 @@ Review the trusted-worker grant and follow Orca's fingerprint prompt. For a fixe
 |---|---|
 |Inbox|Filter pending decisions, waits and ongoing work. Inspect the question and jump to a chat or verified link.|
 |Fleet|Review local and paired agents, observed defaults, chat counts, prose costs, tidy history, on-demand MCP and recent chats. Unknown fields stay unknown.|
+|Plan|Preview a workflow, sharpen a goal, review a proof receipt or plan isolated worker assignments.|
 |Routines|Find schedules without gates or item links. Preview connector events and review high-effort inspection jobs.|
-|Manage|Preview a skill sync or rollback, forget a reviewed fact, select a role profile, offer a specialist or inspect global health.|
+|Manage|Preview local policy changes, attach or detach a single companion, preview a skill sync or rollback, forget a reviewed fact, select a role profile, offer a specialist or inspect global health.|
 |Guards|Check explicit saves, observe tools, detect repeat loops and optionally guard test files, prefix automatic prompts or attach trace IDs.|
 |Companion|Route work, sharpen requests, audit evidence, measure prose and summarize the fleet over local MCP.|
 
@@ -58,10 +67,10 @@ Model-family detection uses known model names. Aliases may be unverified. Bot de
 
 |Grant or surface|Actual use|
 |---|---|
-|trusted-worker|Runs Node with your account's OS access. Reads Bot files, active instructions, local item/work databases and Orca CLI reports. Uses explicit previews for edits.|
+|trusted-worker|Runs Node with your account's OS access. Reads Bot files, active instructions, local item/work databases and Orca CLI reports. Uses explicit previews for edits, including per-bot MCP registration.|
 |workspace:read|Resolve active workspace, workspace events and verified file targets.|
 |workspace:write|Open workspaces and editor tabs. This grant also permits broader host actions that BotStack does not invoke.|
-|settings:own|Read plugin settings. No secrets, history, terminal send or agent launch grant.|
+|settings:own|Read settings and write reviewed boolean guard changes. No secrets, history, terminal send or agent launch grant.|
 |Hooks|May receive prompts, commands, tool inputs and editor text. Keeps counters and transient hashes only for tool telemetry.|
 |MCP|Local process. Exposes aggregate cross-bot metadata to agents granted this server. No write tools. Treat metadata as sensitive when using external agents.|
 
@@ -73,7 +82,8 @@ The panel uses native controls with no network code. CLI queries may contact pai
 |---|---|
 |pstack_route|goal → tier, playbook and acceptance steps|
 |reframe_and_sharpen|goal → domain vocabulary and a rewritten prompt, without execution|
-|verify_empirically|map → missing fields, six verification stages and seven benchmark questions|
+|verify_empirically|map and optional claim → stage-specific gaps, negative controls, consistency verdict and seven benchmark questions|
+|coordinate_work|goal and shards → conflict-aware waves, briefs, stop decisions, evidence and independent review checks|
 |bot_fleet_ops|optional author model and bot alias → pseudonymous topology, gates and judge families|
 |audit_bot_prose|bot alias from fleet → byte counts and line-level recommendations|
 |bot_ketchup|no arguments → status, item numbers and timestamps without private titles|

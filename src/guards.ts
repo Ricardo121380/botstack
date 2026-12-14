@@ -1,3 +1,4 @@
+import { contractFor, prefix } from './workflow.ts'
 import { digest } from './local.ts'
 import { leak, limit } from './core.ts'
 export const defaults = {
@@ -6,6 +7,7 @@ export const defaults = {
   blockedText: '',
   launchTrace: false,
   toolBefore: true,
+  protectVerification: true,
   toolAfter: true,
   protectTests: false,
   destructive: true,
@@ -16,8 +18,6 @@ export const defaults = {
   profiles: '{}',
 }
 export type Settings = typeof defaults
-export const header =
-  '[BotStack] State the goal first. Pass constraints to workers. Prove empirically with a failing control. Remove filler.\n'
 export function promptDecision(prompt: string, kind: string, s: Settings) {
   if (!s.promptGuard) return {}
   const patterns = s.blockedText
@@ -29,8 +29,13 @@ export function promptDecision(prompt: string, kind: string, s: Settings) {
     const lower = prompt.toLowerCase()
     if (patterns.some((x) => lower.includes(x))) return { deny: 'Blocked by local prompt policy' }
   }
-  if (s.contract && ['launch', 'orchestration'].includes(kind) && !prompt.startsWith(header))
-    return { prompt: header + prompt }
+  if (
+    s.contract &&
+    ['launch', 'orchestration'].includes(kind) &&
+    prompt.trim() &&
+    !prompt.startsWith(prefix + ' ')
+  )
+    return { prompt: contractFor(prompt) + prompt }
   return {}
 }
 export function saveDecision(path: string, text: string, s: Settings) {
@@ -53,13 +58,31 @@ export function saveDecision(path: string, text: string, s: Settings) {
 }
 export function monitor() {
   const recent = new Map<string, { key: string; count: number; at: number }>()
-  const stats = { before: 0, after: 0, loops: 0, blocks: 0, warnings: 0, wouldBlock: 0, last: '' }
+  const protectedTerminals = new Map<string, number>()
+  function verification(id: string, active: boolean, now = Date.now()) {
+    if (active) protectedTerminals.set(id, now + 30 * 60 * 1000)
+    else protectedTerminals.delete(id)
+    if (protectedTerminals.size > 256) protectedTerminals.delete(protectedTerminals.keys().next().value!)
+  }
+  const stats = {
+    contracts: 0,
+    traces: 0,
+    before: 0,
+    after: 0,
+    loops: 0,
+    blocks: 0,
+    warnings: 0,
+    wouldBlock: 0,
+    last: '',
+  }
   function before(
     e: { agent: string; terminalId?: string; workspaceId: string | null; tool: string; input: unknown },
     s: Settings,
     now = Date.now(),
   ) {
     if (!s.toolBefore) return {}
+    if (e.terminalId && (protectedTerminals.get(e.terminalId) ?? 0) <= now)
+      protectedTerminals.delete(e.terminalId)
     stats.before++
     const raw = JSON.stringify(e.input) ?? '',
       key = digest(e.tool + raw),
@@ -76,6 +99,7 @@ export function monitor() {
     }
     const input = e.input as Record<string, unknown> | null
     const cmd = String(input?.command ?? '')
+    const path = String(input?.file_path ?? input?.path ?? input?.filePath ?? '')
     const shell = /bash|shell|exec|terminal/i.test(e.tool)
     if (
       s.destructive &&
@@ -86,10 +110,11 @@ export function monitor() {
     )
       problem = 'Destructive command'
     if (
-      s.protectTests &&
+      (s.protectTests ||
+        (s.protectVerification && !!e.terminalId && protectedTerminals.has(e.terminalId))) &&
       (/edit|write|patch|delete/i.test(e.tool) ||
         (shell && /(?:>|sed\s+-i|rm |mv |cp |tee )/.test(cmd))) &&
-      /(?:\btests?\/|__tests__|[.](?:spec|test)[.])/i.test(raw)
+      /(?:\btests?[\\/]|__tests__|[.](?:spec|test)[.])/i.test(shell ? cmd : path || raw)
     )
       problem = 'Test files are protected'
     if (problem) {
@@ -99,5 +124,5 @@ export function monitor() {
     }
     return {}
   }
-  return { stats, before }
+  return { stats, before, verification }
 }

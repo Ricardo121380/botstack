@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, lstatSync, renameSync, writeFileSync, unlinkSync } from 'node:fs'
 import { homes, regular, digest, type Roots, type Runner, within } from './local.ts'
@@ -79,7 +80,24 @@ export function routeArgs(kind: 'bot' | 'routine', name: string, model: string, 
     effort,
   ]
 }
-export function controller(root: Roots, run: Runner, profiles: () => string) {
+export const switches = [
+  'contract',
+  'launchTrace',
+  'protectVerification',
+  'promptGuard',
+  'toolBefore',
+  'toolAfter',
+  'destructive',
+  'saveGuard',
+  'strict',
+  'protectTests',
+] as const
+export type Switch = (typeof switches)[number]
+type Policy = {
+  get: (key: Switch) => Promise<boolean>
+  set: (key: Switch, value: boolean) => Promise<void>
+}
+export function controller(root: Roots, run: Runner, profiles: () => string, policy?: Policy) {
   async function plan(a: Action) {
     if (!a || typeof a.target !== 'string' || typeof a.value !== 'string' || a.value.length > 2000)
       throw Error('Invalid request')
@@ -91,6 +109,22 @@ export function controller(root: Roots, run: Runner, profiles: () => string) {
         await run(argv)
       },
     })
+    if (kind === 'policy') {
+      if (!policy || !switches.includes(target as Switch) || !['true', 'false'].includes(value))
+        throw Error('Unsupported policy')
+      const key = target as Switch,
+        prior = await policy.get(key),
+        enabled = value === 'true'
+      if (prior === enabled) throw Error('Already configured')
+      return {
+        stamp: digest(JSON.stringify([key, prior, enabled])),
+        diff: 'BotStack · ' + key + '\n− ' + prior + '\n+ ' + enabled,
+        apply: async () => {
+          await policy.set(key, enabled)
+          if ((await policy.get(key)) !== enabled) throw Error('Setting readback failed')
+        },
+      }
+    }
     if (kind === 'offer') {
       if (!Object.hasOwn(templates, target)) throw Error('Unknown template')
       const purpose = templates[target as keyof typeof templates]
@@ -108,6 +142,43 @@ export function controller(root: Roots, run: Runner, profiles: () => string) {
     const b = candidates[0]
     if (kind !== 'routine' && (candidates.length !== 1 || !b.name || b.name.startsWith('-')))
       throw Error('Select a local bot')
+    if (kind === 'attach' || kind === 'detach') {
+      const file = fileURLToPath(new URL('./mcp.ts', import.meta.url))
+      if (/["\r\n]/.test(file)) throw Error('Unsupported server path')
+      const detail = 'node ' + file
+      const readTools = () => run(['bot', 'tools', '--bot', b.name])
+      const t = await readTools()
+      const own = t.own.find((x: { name: string }) => x.name === 'botstack')
+      const adding = kind === 'attach'
+      if (
+        adding &&
+        (own ||
+          t.inherited.some((x: { name: string }) => x.name === 'botstack') ||
+          t.hostMcpServers !== false)
+      )
+        throw Error('Check inherited tools or existing name first')
+      if (!adding && (!own || own.remote || own.detail !== detail))
+        throw Error('Only this local companion may be detached')
+      const argv = adding
+        ? ['bot', 'tools', 'add', /\s/.test(file) ? 'node "' + file + '"' : detail, '--name', 'botstack']
+        : ['bot', 'tools', 'rm', 'botstack']
+      return {
+        stamp: digest(JSON.stringify([target, b.name, argv, own?.detail, t.hostMcpServers])),
+        diff:
+          b.name +
+          ' · own MCP server\n' +
+          (adding ? '+ ' : '− ') +
+          detail +
+          '\nOther servers and inheritance unchanged. Local metadata becomes available to this bot when attached.',
+        apply: async () => {
+          await run([...argv, '--bot', b.name])
+          const observed = await readTools(),
+            entry = observed.own.find((x: { name: string }) => x.name === 'botstack')
+          if (adding ? !entry || entry.detail !== detail || observed.problems?.botstack : !!entry)
+            throw Error('Check current MCP registration before retrying')
+        },
+      }
+    }
     if (kind === 'sync' || kind === 'rollback') return skillPlan(root, b, value, kind === 'rollback')
     if (kind === 'forget') {
       const memory = regular(join(b.dir, 'MEMORY.md'))

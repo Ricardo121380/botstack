@@ -55,3 +55,23 @@ test('empty routing state and health actions do not fabricate approval', async (
   assert.deepEqual(view.errors, [])
   await view.unmount()
 })
+
+test('Plan routes a bilingual goal and rejects malformed evidence', async () => {
+  const view = await mount(panel, { host: mockHost({ requests: { fleet: demo() } }) })
+  try {
+    await view.press({ text: 'Plan' })
+    await view.type({ label: 'Goal' }, '修复崩溃')
+    assert.ok(view.find({ text: 'bug-fix' }))
+    await view.select({ label: 'Playbook' }, 'research')
+    assert.ok(view.find({ text: 'research' }))
+    await view.press({ text: 'Evidence' })
+    await view.type({ label: 'Request JSON' }, 'broken')
+    await view.press({ text: 'Check evidence' })
+    assert.ok(view.find({ text: /Enter valid JSON/ }))
+    await view.press({ text: 'Team' })
+    assert.ok(view.find({ text: 'Plan and review' }))
+    assert.deepEqual(view.errors, [])
+  } finally {
+    await view.unmount()
+  }
+})

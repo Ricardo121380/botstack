@@ -32,14 +32,24 @@ try {
     capabilities: {},
     clientInfo: { name: 'smoke', version: '1' },
   })
+  assert.equal(init.serverInfo.version, '0.2.0')
   console.log(init.serverInfo, init.protocolVersion)
   child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
   const { tools } = await rpc('tools/list', {})
-  assert.equal(tools.length, 6)
+  assert.equal(tools.length, 7)
   console.log('tools', tools.length)
   assert.equal((await call('pstack_route', { goal: 'fix latency' })).playbook, 'perf-issue')
   assert.equal((await call('reframe_and_sharpen', { goal: 'inspect a bot' })).executed, false)
   assert.equal((await call('verify_empirically', { map: [] })).complete, false)
+  const plan = await call('coordinate_work', {
+    goal: 'Implement two components',
+    shards: [
+      { id: 'a', scope: 'app/a', task: 'Build view' },
+      { id: 'b', scope: 'app/b', task: 'Build data' },
+    ],
+  })
+  assert.equal(plan.parallel, true)
+  assert.equal(plan.dispatched, false)
   const f = await call('bot_fleet_ops'),
     k = await call('bot_ketchup')
   const local = f.fleet.filter((b) => !b.paired)

@@ -1,7 +1,8 @@
 import { createInterface } from 'node:readline'
 import { route, sharpen, verify, family } from './core.ts'
 import { snapshot, diagnostics, digest, judges, toolsFor, homes, roots, inventory } from './local.ts'
-const goal = { goal: { type: 'string', minLength: 1, maxLength: 4000 } }
+import { goal, evidence, team } from './schemas.ts'
+import { coordinate, type Team } from './team.ts'
 const tool = (
   name: string,
   description: string,
@@ -14,22 +15,30 @@ const tool = (
   annotations: { readOnlyHint: true, destructiveHint: false },
 })
 const tools = [
-  tool('pstack_route', 'Restate goal and select a playbook and evidence steps.', goal),
-  tool('reframe_and_sharpen', 'Deepen a prompt without executing it.', goal),
-  tool('verify_empirically', 'Check Feature Map coverage. Does not run supplied commands.', {
-    map: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: Object.fromEntries(
-          ['feature', 'path', 'drive', 'expected', 'evidence', 'negative'].map((k) => [
-            k,
-            { type: 'string' },
-          ]),
-        ),
-      },
-    },
-  }),
+  tool(
+    'pstack_route',
+    'Route a goal through nine workflows. Optional explicit playbook. Preserve read-only scope.',
+    goal,
+    ['goal'],
+  ),
+  tool(
+    'reframe_and_sharpen',
+    'Rewrite using task-specific terminology and acceptance evidence without executing.',
+    goal,
+    ['goal'],
+  ),
+  tool(
+    'verify_empirically',
+    'Check stage, observed result, pinned probes and failure controls. Submitted data is not live proof.',
+    evidence,
+    ['map'],
+  ),
+  tool(
+    'coordinate_work',
+    'Plan isolated waves or reconcile worker results. No dispatch or model calls.',
+    team,
+    ['goal', 'shards'],
+  ),
   tool('audit_bot_prose', 'Audit a local alias returned by bot_fleet_ops. No memory text.', {
     bot: { type: 'string' },
   }),
@@ -53,12 +62,15 @@ async function call(name: string, a: Record<string, unknown>) {
     spec.inputSchema.required.some((k) => !Object.hasOwn(a, k))
   )
     throw Error('Invalid tool or arguments')
-  for (const [k, v] of Object.entries(a))
-    if (k === 'map' ? !Array.isArray(v) : typeof v !== 'string' || !v.trim() || v.length > 4000)
-      throw Error('Invalid argument')
-  if (name === 'pstack_route') return route(String(a.goal))
-  if (name === 'reframe_and_sharpen') return sharpen(String(a.goal))
-  if (name === 'verify_empirically') return verify(a.map)
+  if (name === 'coordinate_work') return coordinate(a as Team)
+  if (name === 'verify_empirically') {
+    if (!Array.isArray(a.map)) throw Error('Invalid map')
+    return verify(a.map, a.claim as string | undefined)
+  }
+  for (const v of Object.values(a))
+    if (typeof v !== 'string' || !v.trim() || v.length > 4000) throw Error('Invalid argument')
+  if (name === 'pstack_route') return route(String(a.goal), a.playbook as string | undefined)
+  if (name === 'reframe_and_sharpen') return sharpen(String(a.goal), a.playbook as string | undefined)
   if (name === 'audit_bot_prose') {
     const h = homes(roots()).find((b) => alias(b.id) === a.bot)
     if (!h) throw Error('Unknown local alias')
@@ -132,7 +144,7 @@ for await (const line of createInterface({ input: process.stdin, crlfDelay: Infi
       result: {
         protocolVersion: versions.includes(p.protocolVersion) ? p.protocolVersion : versions[0],
         capabilities: { tools: {} },
-        serverInfo: { name: 'botstack', version: '0.1.0' },
+        serverInfo: { name: 'botstack', version: '0.2.0' },
       },
     })
   } else if (req.method === 'ping') send({ ...base, result: {} })

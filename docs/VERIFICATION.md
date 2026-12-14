@@ -1,4 +1,23 @@
-# Verification · v0.1.0
+# Verification · v0.2.0
+
+[measured] macOS, Orca 1.4.308, Host API 1.10 and Node 25.9.0. Tests use synthetic environments for mutations. The separately authorized pilot was activated once after isolated write-path checks.
+
+|Check|Observed result|
+|---|---|
+|Native plugin|31/31 tests including panel and worker interactions. Four check scenarios passed. No validation warnings.|
+|Portable suite|22 tests including bilingual routing, nested Node probes, role conflicts, evidence reuse, rollout safeguards and read-only access.|
+|Mutation testing|Each named check produced 0 → 1 → 0 with ERR_ASSERTION. Mutants bypassed credential rejection, empty map rejection, digest comparison or family independence.|
+|Prompt and launch|Native settings readback after reload confirmed contract and tracing enabled. Launch retained a synthetic environment value. An orchestration prompt kept the original read-only text. Reapplying the prefix was idempotent. Driving input stayed unchanged.|
+|Runtime hooks|14 synthetic events returned 11 continues and three denials. Test editing was refused during verification and passed on the next ordinary task. A nonblocking agent recorded a would-block. Other denials covered a destructive fixture and synthetic credential. No destructive command was run.|
+|Evidence|The pinned bilingual probe generated three TAP traces with exits 0, 1 and 0. The worker accepted the runtime evidence for consistency and blocked deployment and acceptance claims made with the same observations.|
+|Coordination|Two independent shards scheduled together, dependent check later. Three identical progress reports stopped one shard in the plan. The other independent shard remained eligible. Same-family and unknown judge pairings produced warnings. No agent was dispatched.|
+|Visual QA|Orca shot applied both themes with settled frames and zero errors. Inbox 390 × 852, Plan 390 × 787. Only synthetic replay data appears in the repository.|
+|MCP and pilot|Fresh manifest stdio process called all seven tools. Replayed the exact pilot command from its bot directory and checked discovery, routing, proof stages, coordination and tool origin. Both selected skills matched the packaged bytes through two native agent links. Host inheritance stayed off.|
+|Scope|During the pilot comparison the other six local tool and skill inventories were unchanged. Managed bot configuration, instruction and memory hashes and the seven automation definitions matched baseline. Only a new client connection advertised the seventh tool. No model invocation, paid review or Bot Chat response is claimed.|
+
+Use [the workflow guide](WORKFLOWS.md) for setup and reproduction. Earlier results below apply to their release only.
+
+## Historical verification · v0.1.0
 
 [measured] macOS, Orca 1.4.308, Host API 1.10, system Node 25.9.0. These are release-candidate observations. The independent CI job runs the portable subset on Node 24.
 

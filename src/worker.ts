@@ -1,3 +1,5 @@
+import { verificationOnly } from './workflow.ts'
+import { coordinate } from './team.ts'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
@@ -13,8 +15,8 @@ import {
   type Snapshot,
   type Workspace,
 } from './local.ts'
-import { controller } from './actions.ts'
-import { compare, safe } from './core.ts'
+import { controller, switches } from './actions.ts'
+import { route, sharpen, verify, compare, safe } from './core.ts'
 import { roles } from './library.ts'
 import { defaults, monitor, promptDecision, saveDecision } from './guards.ts'
 import type { Board } from './protocol.ts'
@@ -27,7 +29,7 @@ export function deactivate() {
 }
 export default async function activate(orca: OrcaWorkerApi) {
   const root = roots(),
-    { stats, before } = monitor()
+    { stats, before, verification } = monitor()
   let config = { ...defaults },
     events = 0,
     last: Snapshot | undefined,
@@ -43,7 +45,29 @@ export default async function activate(orca: OrcaWorkerApi) {
       stats.warnings++
     })
   })
-  const actions = controller(root, cli, () => config.profiles)
+  const actions = controller(root, cli, () => config.profiles, {
+    get: async (key) => {
+      await configure()
+      return config[key]
+    },
+    set: async (key, value) => {
+      if (!orca.host.has('settings.set')) throw Error('Settings unavailable')
+      await orca.host.call('settings.set', { key, value })
+      await configure()
+    },
+  })
+  const policy = () =>
+    Object.fromEntries(switches.map((k) => [k, config[k]])) as Record<(typeof switches)[number], boolean>
+  orca.panels.handle('policy', async () => {
+    await configure()
+    return policy()
+  })
+  orca.panels.handle('team', (input) => coordinate(input))
+  orca.panels.handle('workflow', ({ goal, playbook }) => ({
+    plan: route(goal, playbook),
+    rewrite: sharpen(goal, playbook).prompt,
+  }))
+  orca.panels.handle('evidence', ({ map, claim }) => verify(map, claim))
   const status = () => {
     if (!orca.host.has('statusBar.update')) return
     const text =
@@ -80,13 +104,20 @@ export default async function activate(orca: OrcaWorkerApi) {
     decide(() => {
       const d = promptDecision(e.prompt, e.inputKind, config)
       if (d.deny) return deny(d.deny)
-      if (d.prompt) return next({ ...e, prompt: d.prompt })
+      verification(e.terminalId, verificationOnly.test(e.prompt))
+      if (d.prompt) {
+        stats.contracts++
+        return next({ ...e, prompt: d.prompt })
+      }
     }),
   )
   orca.hooks.on('agent.launch.before', (e, next) =>
     decide(() => {
-      if (config.launchTrace)
+      if (e.terminalId) verification(e.terminalId, false)
+      if (config.launchTrace) {
+        stats.traces++
         return next({ ...e, env: { ...e.env, BOTSTACK_TRACE: randomUUID(), BOTSTACK_ROUTE: e.agent } })
+      }
     }),
   )
   orca.hooks.on('agent.tool.before', (e) =>
@@ -188,7 +219,7 @@ export default async function activate(orca: OrcaWorkerApi) {
     } catch {
       bias.push('Invalid routing profile JSON')
     }
-    return { ...s, stats: { ...stats }, routes, bias }
+    return { ...s, policy: policy(), stats: { ...stats }, routes, bias }
   })
   orca.panels.handle('health', async () => {
     const d = await diagnostics()
@@ -226,7 +257,9 @@ export default async function activate(orca: OrcaWorkerApi) {
             ' inherited / ' +
             t.issues +
             ' issues · host ' +
-            (t.host ? 'on' : 'off')
+            (t.host ? 'on' : 'off') +
+            ' · BotStack ' +
+            t.botstack
           : 'MCP unavailable') +
         '\nConnectors · check in Bot Chat\n' +
         (recent?.join('\n') || 'No visible activity'),
@@ -243,6 +276,7 @@ export default async function activate(orca: OrcaWorkerApi) {
   orca.panels.handle('confirm', async ({ ticket }) => {
     try {
       const r = await actions.confirm(ticket)
+      last = undefined
       schedule()
       return r
     } catch {
