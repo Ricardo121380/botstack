@@ -33,6 +33,12 @@ The worker isolates the journal adapter from hook decisions. It queries local bo
 
 The benchmark checker operates on paired fixed-horizon raw series. The independent evaluation runner operates outside the host, with no launch or dispatch handler. The panel reads local numerical receipts. The public scorer replays synthetic grade vectors in CI, including trials that correctly fail the rollout budget. See [coverage, limits and gates](ADOPTION.md).
 
+## Cost boundaries
+
+`brief.ts` compiles a bounded additive header from the existing router. A per-request marker or opt-in switch selects it on eligible automatic prompts. Prompt denial takes precedence. The worker counts byte differences without storing text. No provider is contacted by preview. `preflight.ts` projects the same benchmark, verification and coordination functions into compact JSON without an agent turn.
+
+`adoption.ts` projects time, estimate kind and input count from bounded root-turn metadata. It separates tool definitions from calls. The isolated ACP adapter supplies actual trial usage. `budget.ts` reuses the matched-pair, unique-session, answer-binding and reversal checks while maintaining a distinct advisory gate. `ledger.ts` records a numerical receipt in a separate namespace, so the historical companion recommendation remains unchanged. [Protocol and limitations](BUDGET.md).
+
 ## Data freshness and degradation
 
 The worker listens for workspace.changed and coalesces refreshes. The status bar keeps the worker alive. Orca exposes no Bot-item change event. A 90-second backstop and manual refresh query current data with a one-second shared snapshot. CLI calls are bounded to 6.5 seconds and 8 MiB per response. SQLite uses the live WAL and a short busy timeout. Sources are separate snapshots, so a changing fleet may yield different totals. A missing item store reports an unknown count. Large files over 4 MiB and missing instruction files are marked skipped. Each list initially renders 12 rows. A panel request is subject to Orca's 1 MiB limit.

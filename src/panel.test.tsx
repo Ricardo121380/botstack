@@ -1,6 +1,6 @@
 import { assert, mockHost, mount, test } from 'orca/testing'
 import * as panel from './panel'
-import { demo, empty, sampleUsage, sampleQuality } from './fixtures'
+import { demo, empty, sampleUsage, sampleQuality, sampleBudget } from './fixtures'
 test('filters decisions and switches to fleet', async () => {
   const view = await mount(panel, { host: mockHost({ requests: { fleet: demo() } }) })
   assert.ok(view.find({ text: 'Approve the release candidate' }))
@@ -121,6 +121,67 @@ test('p95 example is explicit and malformed JSON is rejected without a call', as
     await v.type({ label: 'Request JSON' }, 'bad')
     await v.press({ text: 'Compare p95' })
     assert.ok(v.find({ text: /Enter valid JSON/ }))
+  } finally {
+    await v.unmount()
+  }
+})
+
+test('Budget separates a blinded result from measured files and context estimates', async () => {
+  const v = await mount(panel, {
+    host: mockHost({
+      requests: { fleet: demo(), adoption: sampleUsage(), budget: sampleBudget() },
+    }),
+  })
+  try {
+    await v.press({ text: 'Adoption' })
+    assert.ok(v.find({ text: /Estimated input context/ }))
+    await v.press({ text: 'Budget' })
+    assert.ok(v.find({ text: 'Token budget' }))
+    assert.ok(v.find({ text: /46.1% fewer tokens/ }))
+    assert.ok(v.find({ text: 'Single-task regression' }))
+    assert.ok(v.find({ text: 'Local prose' }))
+    assert.deepEqual(v.errors, [])
+  } finally {
+    await v.unmount()
+  }
+})
+test('Budget never reports savings with no trustworthy receipt', async () => {
+  const v = await mount(panel, {
+    host: mockHost({
+      requests: { fleet: demo(), adoption: sampleUsage(), budget: { ignored: 1, latest: null } },
+    }),
+  })
+  try {
+    await v.press({ text: 'Adoption' })
+    await v.press({ text: 'Budget' })
+    assert.ok(v.find({ text: /invalid receipts skipped/ }))
+    assert.ok(v.find({ text: /No budget trial recorded/ }))
+    assert.equal(v.find({ text: /tokens vs full/ }), null)
+    assert.deepEqual(v.errors, [])
+  } finally {
+    await v.unmount()
+  }
+})
+test('Plan only computes lean preview on explicit request', async () => {
+  let calls = 0
+  const v = await mount(panel, {
+    host: mockHost({
+      requests: {
+        fleet: demo(),
+        brief: () => {
+          calls++
+          return { mode: 'lean', header: 'Read only. ', bytes: 11, standardBytes: 261 }
+        },
+      },
+    }),
+  })
+  try {
+    await v.press({ text: 'Plan' })
+    await v.type({ label: 'Goal' }, 'Analysis only. Compare these records.')
+    assert.equal(calls, 0)
+    await v.press({ text: 'Preview lean advice' })
+    assert.equal(calls, 1)
+    assert.deepEqual(v.errors, [])
   } finally {
     await v.unmount()
   }

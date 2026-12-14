@@ -67,6 +67,7 @@ export function demo(): Board {
     bias: [],
     policy: {
       contract: true,
+      leanAdvice: false,
       launchTrace: true,
       protectVerification: true,
       promptGuard: true,
@@ -95,11 +96,13 @@ export function sampleUsage(): Adoption {
       {
         id: '0',
         chats: 12,
+        context: { samples: 18, median: 22600, peak: 45200 },
         skipped: 0,
         status: 'ok',
         usage: {
           reads: { 'empirical-verify': 6, 'poteto-bot-core': 3 },
           counts: { verify_empirically: 12, pstack_route: 4, check_benchmark: 2 },
+          schemaReads: 14,
           totalReads: 9,
           success: 18,
           failed: 0,
@@ -117,6 +120,7 @@ export function sampleUsage(): Adoption {
         usage: {
           reads: { 'empirical-verify': 5 },
           counts: { verify_empirically: 8 },
+          schemaReads: 8,
           totalReads: 5,
           success: 7,
           failed: 1,
@@ -134,6 +138,7 @@ export function sampleUsage(): Adoption {
         usage: {
           reads: {},
           counts: {},
+          schemaReads: 0,
           totalReads: 0,
           success: 0,
           failed: 0,
@@ -195,5 +200,62 @@ export function sampleQuality(): History {
         decision: 'review',
       },
     ],
+  }
+}
+
+import type { Ledger } from './ledger'
+// Anonymous aggregates from the public synthetic fixture. No local trial is installed.
+export function sampleBudget(): Ledger {
+  return {
+    ignored: 0,
+    latest: {
+      protocol: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      author: 'Google',
+      judge: 'Anthropic',
+      groups: [
+        {
+          arm: 'baseline',
+          n: 6,
+          mean: 66.7,
+          orderGap: 6.7,
+          tokens: 23473,
+          calls: 0,
+          reads: 0,
+          used: 0,
+          total: 140838,
+          schemas: 0,
+        },
+        {
+          arm: 'lean',
+          n: 6,
+          mean: 70,
+          orderGap: 0,
+          tokens: 23224,
+          calls: 0,
+          reads: 0,
+          used: 0,
+          total: 139344,
+          schemas: 0,
+        },
+        {
+          arm: 'full',
+          n: 6,
+          mean: 80,
+          orderGap: 6.7,
+          tokens: 43100,
+          calls: 3,
+          reads: 3,
+          used: 2,
+          total: 258600,
+          schemas: 3,
+        },
+      ],
+      saving: 46.1,
+      reasons: ['Single-task regression', 'Quality below target'],
+      decision: 'review',
+      at: 0,
+      suite: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      losses: 3,
+    },
   }
 }

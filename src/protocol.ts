@@ -1,4 +1,6 @@
 import type { Adoption, WindowDays } from './adoption.ts'
+import type { Ledger } from './ledger.ts'
+import type { brief } from './brief.ts'
 import type { History } from './history.ts'
 import type { Benchmark, benchmark } from './benchmark.ts'
 import type { Team, coordinate } from './team.ts'
@@ -16,6 +18,8 @@ declare module 'orca' {
   interface PluginRequests {
     adoption: { input: { days: WindowDays }; output: Adoption }
     quality: { output: History }
+    budget: { output: Ledger }
+    brief: { input: { goal: string }; output: ReturnType<typeof brief> }
     benchmark: { input: Benchmark; output: ReturnType<typeof benchmark> }
     policy: { output: Record<Switch, boolean> }
     team: { input: Team; output: ReturnType<typeof coordinate> }

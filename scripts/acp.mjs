@@ -105,7 +105,7 @@ export async function session({
     await request('initialize', {
       protocolVersion: 1,
       clientCapabilities: {},
-      clientInfo: { name: 'local-evaluation', version: '0.3.0' },
+      clientInfo: { name: 'local-evaluation', version: '0.4.0' },
     })
     const initial = await request('session/new', {
       cwd,
@@ -159,6 +159,15 @@ export async function session({
       reply: reply.trim(),
       events,
       tokens: r.usage?.totalTokens ?? null,
+      usage: Object.fromEntries(
+        [
+          'inputTokens',
+          'outputTokens',
+          'cachedReadTokens',
+          'cachedWriteTokens',
+          'thoughtTokens',
+        ].map((key) => [key, r.usage?.[key] ?? null]),
+      ),
     }
   } finally {
     clearTimeout(deadline)

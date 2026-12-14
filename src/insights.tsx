@@ -19,9 +19,11 @@ import {
 } from 'orca'
 import type { Board } from './protocol'
 import type { Adoption, WindowDays } from './adoption'
+import type { Ledger } from './ledger'
 import type { History } from './history'
 const data = atom<Adoption | null>(null),
   history = atom<History | null>(null),
+  costs = atom<Ledger | null>(null),
   loading = atom(false),
   problem = atom(''),
   days = atom<WindowDays>(7),
@@ -34,6 +36,7 @@ export async function refreshInsights() {
   set(problem, '')
   try {
     if (read(mode) === 'Usage') set(data, await plugin.request('adoption', { days: read(days) }))
+    else if (read(mode) === 'Budget') set(costs, await plugin.request('budget'))
     else set(history, await plugin.request('quality'))
   } catch {
     set(problem, 'Could not refresh. Check the local data source and retry.')
@@ -113,6 +116,113 @@ function scorecard(s: History) {
           </Collapsible>
         </Stack>
       )}
+    </Stack>
+  )
+}
+function budgetCard(s: Board, report: Ledger) {
+  const v = report.latest
+  const local = s.fleet.filter((b) => !b.server && b.prose)
+  const bytes = local.reduce((sum, b) => sum + b.prose!.bytes, 0)
+  const flagged = local.filter((b) => b.prose!.over).sort((a, b) => b.prose!.bytes - a.prose!.bytes)
+  return (
+    <Stack gap="md">
+      {report.ignored > 0 && (
+        <Callout tone="warning" title="Check the ledger">
+          {report.ignored} invalid receipts skipped. The gate requires review.
+        </Callout>
+      )}
+      {v ? (
+        <Stack gap="sm">
+          <Row justify="between" wrap>
+            <Heading level={3}>Token budget</Heading>
+            <Badge tone={report.ignored || v.reasons.length ? 'warning' : 'success'}>
+              {report.ignored || v.reasons.length ? 'Review' : 'Candidate'}
+            </Badge>
+          </Row>
+          <Box background="muted" radius="md" padding="md" gap="xs">
+            <Text weight="semibold">
+              {v.saving === null
+                ? 'Usage unavailable'
+                : v.saving === 0
+                  ? 'Same token count as full'
+                  : Math.abs(v.saving) +
+                    '% ' +
+                    (v.saving < 0 ? 'more' : 'fewer') +
+                    ' tokens vs full'}
+            </Text>
+            <Text muted size="sm">
+              {v.groups[1].n} matched tasks · {v.author} → {v.judge}
+            </Text>
+            <Text muted size="sm">
+              Two orders · Lower score on {v.losses} of {v.groups[1].n} tasks
+            </Text>
+          </Box>
+          {v.groups.map((g, i) => (
+            <Stack gap="xs" key={g.arm}>
+              <Row wrap justify="between">
+                <Text weight="semibold">{['No assets', 'Lean advice', 'Skills + MCP'][i]}</Text>
+                <Text>{g.mean} / 100</Text>
+              </Row>
+              <Text>
+                {g.tokens === null
+                  ? 'Usage unavailable'
+                  : Math.round(g.tokens).toLocaleString() + ' tokens / answer'}
+              </Text>
+              <Text muted size="sm">
+                Skill reads {g.reads} · Schema reads {g.schemas} · Calls {g.calls}
+              </Text>
+              <Separator />
+            </Stack>
+          ))}
+          {v.reasons.map((r) => (
+            <Text tone="warning" key={r}>
+              {r}
+            </Text>
+          ))}
+          <Text size="xs" muted>
+            Isolated trial · author totals only. Target ≥20% savings with quality checks. No live
+            billing data.
+          </Text>
+        </Stack>
+      ) : (
+        <EmptyState
+          icon="bar-chart-3"
+          title="No budget trial recorded"
+          description="Run the opt-in holdout and record the result. See docs/BUDGET.md."
+        />
+      )}
+      <Stack gap="xs">
+        <Heading level={3}>Automatic prompts</Heading>
+        <Text>
+          {s.stats.lean ?? 0} lean · {s.stats.avoided ?? 0} header bytes avoided
+        </Text>
+        <Text size="xs" muted>
+          Current worker only. Preview in Plan. Enable for new launches in Manage.
+        </Text>
+      </Stack>
+      <Stack gap="xs">
+        <Heading level={3}>Local prose</Heading>
+        <Text>
+          {local.length
+            ? bytes.toLocaleString() +
+              ' bytes · ' +
+              local.length +
+              ' measured · ' +
+              flagged.length +
+              ' over budget'
+            : 'No local measurements'}
+        </Text>
+        {flagged.slice(0, 4).map((b) => (
+          <Row wrap key={b.id} justify="between">
+            <Text>{b.name}</Text>
+            <Text tone="warning">{b.prose!.bytes.toLocaleString()} B</Text>
+          </Row>
+        ))}
+        <Text muted size="xs">
+          Files on disk. Review duplicates and expiry in Fleet before pruning. No changes applied
+          here.
+        </Text>
+      </Stack>
     </Stack>
   )
 }
@@ -203,7 +313,7 @@ function usage(s: Board, report: Adoption) {
             {u ? (
               <Stack gap="xs">
                 <Text>
-                  {u.totalReads} skill reads · {u.calls} calls ·{' '}
+                  {u.totalReads} skill reads · {u.schemaReads} schema reads · {u.calls} calls ·{' '}
                   {u.failureRate === null ? '—' : u.failureRate + '%'} failed
                 </Text>
                 <Row wrap justify="between">
@@ -218,6 +328,17 @@ function usage(s: Board, report: Adoption) {
                     </Text>
                   )}
                 </Row>
+                <Text size="xs" muted>
+                  {r.context
+                    ? 'Estimated input context · median ' +
+                      r.context.median.toLocaleString() +
+                      ' · peak ' +
+                      r.context.peak.toLocaleString() +
+                      ' · ' +
+                      r.context.samples +
+                      ' samples'
+                    : 'No context estimates'}
+                </Text>
                 {u.calls + u.totalReads > 0 && (
                   <Collapsible title="Activity details">
                     <Text muted size="sm">
@@ -248,8 +369,9 @@ function usage(s: Board, report: Adoption) {
         </Button>
       )}
       <Text muted size="xs">
-        Completed skill reads and recorded BotStack calls only. Missing events are possible. Failed
-        % excludes unresolved calls. A blocked verdict can be a successful tool call.
+        Context estimates are snapshots, never billed totals. Read and call counts cover BotStack
+        only. Missing events are possible. Failed % excludes unresolved calls. A blocked verdict can
+        be a successful tool call.
       </Text>
     </Stack>
   )
@@ -258,12 +380,13 @@ export function insights(s: Board) {
   const busy = read(loading),
     which = read(mode),
     report = read(data),
+    bill = read(costs),
     scores = read(history)
   return (
     <Stack gap="sm">
       <Row wrap gap="xs" justify="between">
         <Row gap="xs">
-          {['Usage', 'Quality'].map((k) => (
+          {['Usage', 'Budget', 'Quality'].map((k) => (
             <Button
               key={k}
               size="sm"
@@ -305,7 +428,9 @@ export function insights(s: Board) {
       {busy && <Text muted>Reading local activity…</Text>}
       {which === 'Usage'
         ? report && report.days === read(days) && usage(s, report)
-        : scores && scorecard(scores)}
+        : which === 'Budget'
+          ? bill && budgetCard(s, bill)
+          : scores && scorecard(scores)}
       {!busy && (read(problem) || (report?.offline && which === 'Usage')) && (
         <Button variant="outline" onPress={refreshInsights}>
           Retry

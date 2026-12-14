@@ -8,6 +8,20 @@ try {
   for (const dir of ['src', 'test', 'scripts']) cpSync(dir, join(tmp, dir), { recursive: true })
   for (const [name, file, pattern, replacement, suite = 'core'] of [
     [
+      'budget stops before the next request at the exact cap',
+      'budget.ts',
+      /total >= cap/,
+      'total > cap',
+      'budget',
+    ],
+    [
+      'single-task loss blocks a cheap arm even with a high aggregate',
+      'budget.ts',
+      /p.lean > thresholds.maxTaskLoss/,
+      'p.lean > 100',
+      'budget',
+    ],
+    [
       'partial p95 is inconclusive',
       'benchmark.ts',
       /candidate.attempts === attempts && candidate.p95/,

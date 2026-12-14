@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "botstack",
   "name": "BotStack",
-  "version": "0.3.0",
-  "description": "Measure BotStack use, check performance evidence and compare blind reviews across Orca Bots.",
+  "version": "0.4.0",
+  "description": "Track token budgets, compare blind reviews and check evidence across Orca Bots.",
   "engines": {
     "orca": ">=1.4.300"
   },
@@ -82,6 +82,12 @@
       {
         "key": "contract",
         "title": "Prefix orchestration and launch prompts",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "leanAdvice",
+        "title": "Shorten task contracts for self-contained advice",
         "type": "boolean",
         "default": false
       },

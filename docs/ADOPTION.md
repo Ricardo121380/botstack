@@ -29,6 +29,10 @@ Use **Manage → Role kit** to filter the library. Apply each skill separately a
 
 Use the smallest applicable subset. Open a fresh chat for a controlled check. For a clean baseline avoid telling the bot what tool to call. Only enable the full companion on bots permitted to inspect aggregate fleet metadata. Use **Roll back** for the most recent skill change. A prior skill or a changed backup must match its digest. Detach an owned MCP entry before moving a versioned installation.
 
+## Context and cost
+
+Open **Adoption → Budget** for the optional advisory experiment. See [Token budgets](BUDGET.md) for snapshot semantics, caps, eligibility and the offline checker. The separate Quality tab continues to score the original skill and companion treatments.
+
 ## Check p95 without early rejection
 
 Open **Plan → p95 → Use a partial run** or call `check_benchmark`. Submit raw observations. Every failed attempt occupies a slot as `null`. Positive finite durations use the same unit in both arms. The series must match device, endpoint, cold or warm mode and statistic. Freeze the planned number of attempts before collecting data. The 20–10,000 input range is a product constraint, not a statistical power guarantee.

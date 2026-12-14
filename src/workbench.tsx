@@ -31,6 +31,25 @@ function clear() {
   set(result, '')
   set(error, '')
 }
+async function previewBrief() {
+  if (read(busy)) return
+  clear()
+  set(busy, true)
+  try {
+    const r = await plugin.request('brief', { goal: read(goal) })
+    set(
+      result,
+      [
+        r.mode + ' · ' + r.bytes + ' B header · ' + r.standardBytes + ' B standard',
+        r.header + read(goal),
+      ].join('\n'),
+    )
+  } catch {
+    set(error, 'Could not preview the automatic header.')
+  } finally {
+    set(busy, false)
+  }
+}
 async function inspect() {
   if (read(busy)) return
   clear()
@@ -181,9 +200,23 @@ export function workbench(s: Board) {
           <Button disabled={read(busy) || !value.trim()} onPress={inspect}>
             Rewrite goal
           </Button>
+          <Button
+            variant="outline"
+            disabled={read(busy) || !value.trim() || book !== 'auto'}
+            onPress={previewBrief}
+          >
+            Preview lean advice
+          </Button>
+          <Text size="xs" muted>
+            Choose auto for a preview. Lean advice is for analysis of supplied material. Tool
+            requests keep the standard header.
+          </Text>
         </Stack>
       ) : (
         <Stack gap="sm">
+          <Text muted size="xs">
+            Local check · no model or network request
+          </Text>
           <Text muted>
             {current === 'p95'
               ? 'Freeze the sample count. Include every duration and use null for failures. Partial p95 cannot decide the result.'

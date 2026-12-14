@@ -1,4 +1,6 @@
 import { adoption, type Adoption, type WindowDays } from './adoption.ts'
+import { brief } from './brief.ts'
+import { ledger } from './ledger.ts'
 import { history } from './history.ts'
 import { benchmark } from './benchmark.ts'
 import { verificationOnly } from './workflow.ts'
@@ -77,6 +79,8 @@ export default async function activate(orca: OrcaWorkerApi) {
     }
     return scan
   })
+  orca.panels.handle('brief', ({ goal }) => brief(goal))
+  orca.panels.handle('budget', () => ledger(root.data))
   orca.panels.handle('quality', () => history(root.data))
   orca.panels.handle('benchmark', benchmark)
   orca.panels.handle('team', (input) => coordinate(input))
@@ -124,6 +128,10 @@ export default async function activate(orca: OrcaWorkerApi) {
       verification(e.terminalId, verificationOnly.test(e.prompt))
       if (d.prompt) {
         stats.contracts++
+        if (d.lean) {
+          stats.lean++
+          stats.avoided += d.avoided ?? 0
+        }
         return next({ ...e, prompt: d.prompt })
       }
     }),

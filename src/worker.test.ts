@@ -163,3 +163,35 @@ test('worker refuses invalid history window and premature performance rejection'
     await w.deactivate()
   }
 })
+
+test('lean preview matches enabled hooks, leaves personal prompts alone and honors guard precedence', async () => {
+  const host = mockHost({ settings: { contract: true, blockedText: 'deny-phrase' } })
+  const w = await mountWorker(worker, { host })
+  try {
+    const goal = '仅分析以下字段迁移方案'
+    const preview = await w.request('brief', { goal })
+    assert.equal(preview.mode, 'lean')
+    assert.ok(preview.bytes < preview.standardBytes)
+    const e = {
+      agent: 'claude',
+      terminalId: 'budget-demo',
+      inputKind: 'launch' as const,
+      prompt: goal,
+    }
+    const before = await w.hooks.fire('agent.prompt.before', e)
+    assert.ok(before.kind === 'continue' && before.event.prompt !== preview.header + goal)
+    const p = await w.request('preview', { kind: 'policy', target: 'leanAdvice', value: 'true' })
+    assert.equal((await w.request('policy')).leanAdvice, false)
+    await w.request('confirm', { ticket: p.ticket })
+    const enabled = await w.hooks.fire('agent.prompt.before', e)
+    assert.ok(enabled.kind === 'continue' && enabled.event.prompt === preview.header + goal)
+    const own = await w.hooks.fire('agent.prompt.before', { ...e, inputKind: 'driving' })
+    assert.ok(own.kind === 'continue' && own.event.prompt === goal)
+    assert.equal(
+      (await w.hooks.fire('agent.prompt.before', { ...e, prompt: goal + ' deny-phrase' })).kind,
+      'deny',
+    )
+  } finally {
+    await w.deactivate()
+  }
+})

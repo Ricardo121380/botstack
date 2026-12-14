@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 · 2026-12-14
+
+- Added separate token-budget and context views, including recognized tool definition reads, skill reads and calls.
+- Added opt-in advisory headers, a preview and an offline JSON checker for performance, evidence and team plans.
+- Added six matched cases, a cumulative between-turn budget, reversed grading, an append-only local ledger and public numerical replay.
+- Kept lean advice off by default. The comparison saved 46.1% of author tokens against full tooling but failed the quality requirements. Existing grants, bot files, model choices and automation definitions stay unchanged.
+
 ## 0.3.0 · 2026-12-14
 
 - Added Adoption with recorded skill reads, MCP calls, failures, coverage and 1, 7 or 30 day views.

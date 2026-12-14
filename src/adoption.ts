@@ -25,7 +25,8 @@ export type UsageEvent = {
 export function summarize(events: UsageEvent[], since: number, now: number) {
   const counts: Record<string, number> = {},
     reads: Record<string, number> = {}
-  let success = 0,
+  let schemaReads = 0,
+    success = 0,
     failed = 0,
     pending = 0,
     last = 0
@@ -41,6 +42,15 @@ export function summarize(events: UsageEvent[], since: number, now: number) {
       !e.error
     )
       reads[key] = (reads[key] ?? 0) + 1
+    const schema = path.match(/(?:^|\/)mcp\/botstack(?:_[a-f0-9]{8})?\/([a-z_]+)\.json$/i)?.[1]
+    if (
+      schema &&
+      tools.includes(schema) &&
+      /^(?:read_file|Read|view_file|read)$/i.test(e.name) &&
+      e.state === 'completed' &&
+      !e.error
+    )
+      schemaReads++
     const direct = String(e.name).match(/^mcp__botstack(?:_[a-f0-9]{8})?__([a-z_]+)$/i)
     const tool =
       direct?.[1] ??
@@ -59,6 +69,7 @@ export function summarize(events: UsageEvent[], since: number, now: number) {
   return {
     reads,
     counts,
+    schemaReads,
     totalReads: Object.values(reads).reduce((x, y) => x + y, 0),
     success,
     failed,
@@ -68,7 +79,28 @@ export function summarize(events: UsageEvent[], since: number, now: number) {
     failureRate: finished ? Math.round((1000 * failed) / finished) / 10 : null,
   }
 }
+type Turn = { at: number; kind: string; input: number }
+export function contextEstimates(items: Turn[], since: number, now: number) {
+  // A context snapshot can include earlier turns. Never add snapshots together as spend.
+  const valid = items.filter(
+    (x) =>
+      Number.isSafeInteger(x.at) &&
+      x.at >= since &&
+      x.at <= now &&
+      x.kind === 'estimate' &&
+      Number.isSafeInteger(x.input) &&
+      x.input > 0,
+  )
+  if (!valid.length) return null
+  const sorted = valid.map((x) => x.input).sort((a, b) => a - b)
+  return {
+    samples: sorted.length,
+    median: sorted[Math.ceil(sorted.length / 2) - 1],
+    peak: sorted.at(-1)!,
+  }
+}
 type Row = {
+  context?: ReturnType<typeof contextEstimates>
   id: string
   status: 'ok' | 'partial' | 'unavailable'
   chats: number
@@ -78,6 +110,15 @@ type Row = {
 export type Adoption = { days: WindowDays; at: number; rows: Row[]; offline: boolean }
 type Chat = { id: string; lastActivityAt: number }
 // Project only recognized tool metadata. No prompts, outputs, CLI command text or message bodies leave the adapter.
+const contextSql = `WITH recent AS (
+  SELECT CASE WHEN json_valid(ji.payload_json) THEN ji.payload_json END AS doc
+  FROM journal_items ji JOIN journal_chat_state js USING(session_id,epoch)
+  WHERE ji.session_id=? AND ji.kind='turn' AND ji.hidden=0 AND ji.root=1 AND ji.lifecycle_state='completed'
+  ORDER BY ji.ordinal DESC LIMIT 32
+)
+SELECT json_extract(doc,'$.body.contextUsage.used.capturedAt') AS at,
+json_extract(doc,'$.body.contextUsage.used.kind') AS kind,
+json_extract(doc,'$.body.contextUsage.used.usage.inputTokens') AS input FROM recent`
 const sql = `WITH recent AS (
   SELECT ji.ordinal, ji.payload_json, ji.lifecycle_state
   FROM journal_items ji JOIN journal_chat_state js USING(session_id,epoch)
@@ -158,6 +199,7 @@ export async function adoption(
     try {
       db.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=50')
       const stmt = db.prepare(sql),
+        context = db.prepare(contextSql),
         exists = db.prepare(
           'SELECT 1 FROM journal_chat_state WHERE session_id=? AND epoch IS NOT NULL',
         )
@@ -165,6 +207,7 @@ export async function adoption(
         const ids = selected.get(row.id)
         if (!ids) continue
         const events: UsageEvent[] = []
+        const turns: Turn[] = []
         let budget = 3000
         for (const id of ids) {
           if (duplicates.has(id) || budget <= 0 || !exists.get(id)) {
@@ -175,6 +218,7 @@ export async function adoption(
           const cap = Math.min(budget, 500)
           const items = stmt.all(id, cap + 1) as unknown as UsageEvent[]
           if (items.length > cap) row.skipped++
+          turns.push(...(context.all(id) as unknown as Turn[]))
           row.chats++
           budget -= Math.min(cap, items.length)
           for (const item of items.slice(0, cap)) {
@@ -182,6 +226,7 @@ export async function adoption(
             else events.push(item)
           }
         }
+        row.context = contextEstimates(turns, since, now)
         row.status = row.skipped ? 'partial' : 'ok'
         if (ids.length && !row.chats) row.status = 'unavailable'
         if (row.status !== 'unavailable') row.usage = summarize(events, since, now)

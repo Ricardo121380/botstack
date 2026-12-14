@@ -127,26 +127,34 @@ function content(s: Board) {
             <Text muted>
               Terminal launches and orchestration only. Personal prompts stay unchanged.
             </Text>
-            {(['contract', 'launchTrace', 'protectVerification'] as const).map((key) => (
-              <Row key={key} justify="between" wrap>
-                <Text>
-                  {key === 'contract'
-                    ? 'Task contract'
-                    : key === 'launchTrace'
-                      ? 'Launch trace'
-                      : 'Verification test guard'}
-                </Text>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onPress={() => propose('policy', key, String(!s.policy![key]))}
-                >
-                  {s.policy![key] ? 'Disable' : 'Enable'}
-                </Button>
-              </Row>
-            ))}
+            {(['contract', 'leanAdvice', 'launchTrace', 'protectVerification'] as const).map(
+              (key) => (
+                <Row key={key} justify="between" wrap>
+                  <Text>
+                    {key === 'contract'
+                      ? 'Task contract'
+                      : key === 'leanAdvice'
+                        ? 'Lean advice (needs contract)'
+                        : key === 'launchTrace'
+                          ? 'Launch trace'
+                          : 'Verification test guard'}
+                  </Text>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onPress={() => propose('policy', key, String(!s.policy![key]))}
+                  >
+                    {s.policy![key] ? 'Disable' : 'Enable'}
+                  </Button>
+                </Row>
+              ),
+            )}
             <Text muted size="xs">
               {s.stats.contracts ?? 0} injected · {s.stats.traces ?? 0} traced this worker
+            </Text>
+            <Text muted size="xs">
+              With Task contract on, use [brief] once or enable Lean advice here. Review the trial
+              first. Bot Chat is separate.
             </Text>
             <Separator />
           </Stack>
@@ -413,8 +421,9 @@ function content(s: Board) {
                     Tidy · {x.latest} · {x.errors ?? '—'} past errors
                   </Text>
                   <Text muted>
-                    {x.prose.counts.duplicate} duplicates · {x.prose.counts.mechanical} rules ·{' '}
-                    {x.prose.counts.judgment} judgment candidates · {x.prose.skipped} missing
+                    {x.prose.counts.duplicate} duplicate hints · {x.prose.counts.expired} expiry
+                    hints · {x.prose.counts.mechanical} rules · {x.prose.counts.judgment} judgment
+                    candidates · {x.prose.skipped} missing
                   </Text>
                   {x.prose.findings.length > 0 && (
                     <Text muted size="sm">

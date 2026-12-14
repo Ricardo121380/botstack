@@ -1,9 +1,11 @@
 import { contractFor, prefix } from './workflow.ts'
+import { brief } from './brief.ts'
 import { digest } from './local.ts'
 import { leak, limit } from './core.ts'
 export const defaults = {
   promptGuard: true,
   contract: false,
+  leanAdvice: false,
   blockedText: '',
   launchTrace: false,
   toolBefore: true,
@@ -33,9 +35,18 @@ export function promptDecision(prompt: string, kind: string, s: Settings) {
     s.contract &&
     ['launch', 'orchestration'].includes(kind) &&
     prompt.trim() &&
-    !prompt.startsWith(prefix + ' ')
-  )
+    !prompt.trimStart().startsWith(prefix + ' ')
+  ) {
+    if (s.leanAdvice || /^\[brief\]\s/i.test(prompt)) {
+      const b = brief(prompt)
+      return {
+        prompt: b.header + prompt,
+        lean: b.mode === 'lean',
+        avoided: b.standardBytes - b.bytes,
+      }
+    }
     return { prompt: contractFor(prompt) + prompt }
+  }
   return {}
 }
 export function saveDecision(path: string, text: string, s: Settings) {
@@ -62,10 +73,13 @@ export function monitor() {
   function verification(id: string, active: boolean, now = Date.now()) {
     if (active) protectedTerminals.set(id, now + 30 * 60 * 1000)
     else protectedTerminals.delete(id)
-    if (protectedTerminals.size > 256) protectedTerminals.delete(protectedTerminals.keys().next().value!)
+    if (protectedTerminals.size > 256)
+      protectedTerminals.delete(protectedTerminals.keys().next().value!)
   }
   const stats = {
     contracts: 0,
+    lean: 0,
+    avoided: 0,
     traces: 0,
     before: 0,
     after: 0,
@@ -76,7 +90,13 @@ export function monitor() {
     last: '',
   }
   function before(
-    e: { agent: string; terminalId?: string; workspaceId: string | null; tool: string; input: unknown },
+    e: {
+      agent: string
+      terminalId?: string
+      workspaceId: string | null
+      tool: string
+      input: unknown
+    },
     s: Settings,
     now = Date.now(),
   ) {

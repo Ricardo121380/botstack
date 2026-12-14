@@ -18,6 +18,8 @@
     "src/library.ts",
     "src/quality.ts",
     "src/history.ts",
+    "src/ledger.ts",
+    "src/preflight.ts",
     "src/adoption.ts"
   ]
 }

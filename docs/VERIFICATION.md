@@ -1,4 +1,42 @@
-# Verification · v0.3.0
+# Verification · v0.4.0
+
+[measured] macOS, Orca 1.4.308, Host API 1.10, Node 25.9.0 and Antigravity CLI 1.5.30 on 2026-12-14. Live runs used only synthetic tasks. The host's own bot data was checked locally in read-only mode.
+
+|Boundary|Result|
+|---|---|
+|Build and host|Both TypeScript checks, manifest verification, plugin validation, native test, panel check and inspect exited 0. Same three capabilities and ten contributions as v0.3.0. Development load required approval. The approved load and reload succeeded.|
+|Tests|44 portable, 61 total native, no skips. Nine isolated mutations produced 0 → 1 → 0 with named assertion failures, including a missing stop at the exact cap and removal of the per-task regression guard.|
+|Rendering|Eight synthetic scenarios, zero issues or warnings. Reviewed the 390 px dark and light captures plus a 310 px budget view. One host capture returned unrelated pixels despite a success status. The replacement passed visual review before staging.|
+|Hooks and events|16 continues and three denials across the existing suite and five advisory checks. A once-only read-only launch returned the same 246-byte header through CLI, worker preview and hook, compared with 357 standard bytes. Re-injection and driving prompts stayed unchanged. Explicit tool and verification prompts retained standard guidance. Workspace change delivered. Synthetic counts cleared after restart.|
+|Local evidence|A frozen fixture passed, failed its named assertion and passed after restoration. The local checker reported one runtime row, zero model calls and no execution. The worker blocked escalation to deployment or acceptance. Five benchmark cases preserved partial-run, failure, mismatch and complete-run boundaries.|
+|Usage and budget|Real 1, 7 and 30 day requests returned seven local bot rows. Longer windows reported partial coverage. One pilot showed four skill reads, eight schema reads, seven calls and zero recorded failures. Local budget scores matched private replay and persisted through worker restart. Bot asks still required a chat context.|
+|MCP and state|A fresh client used the declared launcher and called all eight tools. The existing pilot registration also returned eight tools and version 0.4.0 in a fresh process. Bot config, managed instructions, personality, long-term memory, skill digests and seven routine definitions were unchanged. The trial used isolated ACP sessions and did not dispatch a new native bot conversation.|
+
+## Held-out advisory comparison
+
+[measured] Six new [synthetic cases](../scripts/holdout.json), three matched arms, 18 distinct author sessions, two fresh judge sessions in opposite order. The author was Gemini 4 Neon, the judge Claude Sonnet 5.5, both at medium effort. A preflight check rejected an overlong header before registration. We shortened the generic header and removed an accidental routing keyword from the shared suffix before the first live answer. The final registered commitment was `45c72a40b946daeb0b77b6fe3c2e39db10a01101809538bc45c22b165b95df06`. The suite is new relative to v0.3.0 and was designed by the same project team. It is not an independent external benchmark.
+
+|Arm|Score / 100|Mean tokens|Total tokens|Cache reads in total|Skills / schemas / calls|
+|---|---:|---:|---:|---:|---:|
+|No trial assets|66.7|23,473|140,838|104,795|0 / 0 / 0|
+|Lean advice|70.0|23,224|139,344|51,927|0 / 0 / 0|
+|Skills + MCP|80.0|43,100|258,600|98,740|3 / 3 / 3|
+
+|Task|Baseline|Lean|Full|
+|---|---:|---:|---:|
+|Source review|60|60|100|
+|Migration|40|60|40|
+|Retry recovery|100|100|100|
+|Denominator|70|100|70|
+|Translation handoff|50|40|90|
+|Restore assurance|80|60|80|
+
+The two judge passes consumed 90,246 reported tokens. Total usage was 629,028 against a 1,150,000 between-turn cap. Mean absolute order gaps were 6.7, 0 and 6.7 points respectively. Lean used 46.1% fewer author tokens than full and 1.1% fewer than baseline. Cache-hit rates differed. Use per-route prices and the individual usage fields to estimate charges.
+
+[inferred] The lean arm lost 10 mean points against full and over 10 points on three tasks. Its rollout gate correctly exited 2. The earlier companion expansion gate also remains at 2. Cost reduction concentrated in two tasks where full used tools. On the four tasks without a call, lean used 93,516 tokens and full used 94,897. The experiment changed both the header and available assets. One run per task, cache variability, a shared judge model and this sample size limit the conclusions. Keep lean advice off by default and favor local deterministic checks when inputs already exist. [Protocol](BUDGET.md) · [Anonymous rows](holdout.json) · [Offline replay](../scripts/replay-budget.mjs)
+
+
+## Historical verification · v0.3.0
 
 [measured] On 2026-12-14 the release candidate ran on macOS with Orca 1.4.308, Host API 1.10 and Node 25.9.0. These are release-candidate results. Version-specific results follow below.
 

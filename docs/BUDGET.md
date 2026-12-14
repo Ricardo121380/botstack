@@ -1,0 +1,62 @@
+# Token budgets and generalization
+
+Use the local checker when you already have measurements. Keep the full workflow for decisions that need external evidence or coordination. The shorter advice header remains opt-in after the six-case comparison.
+
+## Check existing evidence locally
+
+Run the same functions used by the companion without an agent session, network request or provider account. Send one JSON object on stdin, up to 1 MiB. Exit 0 means the supplied evidence met the selected check. Exit 2 means incomplete, blocked or awaiting review. Exit 1 means an invalid request.
+
+```sh
+node scripts/check.mjs check_benchmark < samples.json
+node scripts/check.mjs verify_empirically < receipt.json
+node scripts/check.mjs coordinate_work < assignments.json
+```
+
+Use the [p95 series](ADOPTION.md), [proof and team schemas](WORKFLOWS.md) or the matching MCP input. Output excludes repeated task text, the raw time series and worker instructions. Team summaries retain shard IDs, waves, stops and warnings. Inspect the complete plan before assigning work. No workload is executed, nobody is dispatched, and a passing check gives no deployment authorization.
+
+## Preview an advisory prompt
+
+In **Plan → Route**, select **auto**, enter a goal and choose **Preview lean advice**. Preview computes a header and its UTF-8 length. No settings change. To inspect a file locally use one of these commands.
+
+```sh
+node scripts/brief.mjs --stats < task.txt
+node scripts/brief.mjs < task.txt
+```
+
+The second command writes the complete task to stdout. Keep it private. Stats omit the task. The compiler never cuts the original input. A recognized analysis-only phrase such as “仅分析” or “analysis only” permits a read-only header of at most 384 UTF-8 bytes, capped at the standard header size. Verification-only work, recognized tool requests, unrecognized intent and inputs over 4,000 JS string units use the standard path. Existing BotStack prefixes stay intact. Phrase detection is heuristic. Review a mixed or ambiguous request manually.
+
+On supported terminal **launch** and **orchestration** prompts, **Task contract** and the prompt guard must be enabled. Prefix a single qualifying prompt with `[brief] ` or enable **Lean advice** under **Manage** after preview. Both options preserve the task and leave personal prompts alone. The lean setting defaults off. This hook cannot remove tools from an existing session or intercept every native Bot Chat. A shorter header does not guarantee fewer model turns. Keep the existing full path for handoffs, recovery and source reviews.
+
+## Read the counters
+
+- **Usage** derives skill reads, schema reads and invocation outcomes separately from completed reads and tool events. It counts recognized paths and tool identities. Incomplete coverage is possible. A successful tool transport may carry a blocked verdict.
+- **Estimated input context** shows the lower median and peak of positive Orca `used.kind=estimate` input snapshots in the selected window, using up to 32 recent completed root turns per scanned chat. A snapshot can include earlier turns. Summing it would double-count context. Missing estimates remain unknown.
+- **Budget** shows author usage for the last recorded holdout, the number of tasks below the stronger control, current-worker header bytes avoided and the measured local text footprint. The operating system file size, host context estimates, provider-reported totals and billed amounts are distinct quantities.
+- **Quality** retains the earlier companion recommendation and history. Its uptake requirement applies to a tool-enabled treatment. The advisory experiment has a separate decision and cannot override that gate.
+
+## Reproduce the six-case comparison
+
+Run `node scripts/replay-budget.mjs` offline. [Numerical rows](holdout.json) correspond to [cases and rubrics](../scripts/holdout.json). They contain the case, variant, six usage fields, skill reads, schema reads, calls and two five-bit grade vectors. The usage fields are total, input, cache read, cache write, output and thought tokens. In this run total equals input plus both cache fields plus output. Thought tokens are already included in output. The two judge rows use the same usage order. The replay checks the case hash, usage arithmetic, matched arms, reverse order, binding and reported result. Public numbers cannot authenticate private model sessions.
+
+The following commands use the existing `agy acp` route. Registration and scoring are offline. **Only the command with `--live` starts model sessions and may incur charges.** Choose available author and judge IDs from different recognized families. Use a regular clone and a fresh private directory under Git metadata. Keep the printed commitment separately.
+
+```sh
+dir=.git/holdout-first
+pin=$(node scripts/trial.mjs --holdout register "$dir" gemini-4-neon claude-sonnet-5-5 medium 1150000)
+printf '%s\n' "$pin"
+node scripts/trial.mjs --holdout run "$dir" "$pin" --live
+node scripts/trial.mjs --holdout score "$dir" "$pin"
+node scripts/budget.mjs record "$dir" "$pin"
+node scripts/budget.mjs history
+node scripts/budget.mjs gate
+```
+
+The cap is cumulative reported token usage across author and judge sessions. A new turn is refused at or above the cap or after unknown usage. The last in-flight turn can overshoot. Failed provider calls without a saved receipt cannot be reconstructed from the ledger. The cap does not control billing, other processes or native chats. A run can resume completed rows from the same private directory and commitment. Do not run concurrent writers. No automatic retry, model substitution or background schedule is installed.
+
+Each answer uses a separate temporary working directory and ACP process with default customizations disabled. All cases receive the same advisory constraints. Baseline has no trial assets. Lean adds the bounded deterministic header without trial skills or MCP. Full makes the existing two engineering skills and five planning tools available, with no usage quota. This comparison changes access and guidance together. It cannot attribute the observed delta to header size alone.
+
+Registration binds code, cases, skill hashes, thresholds, model IDs, effort, randomized per-task arm order and blinded presentation order. Judges receive only the question, five criteria and anonymized answer. The second fresh judge session reverses the entire order. Both use the same judge model. Each mark counts 20 points per pass. The task score averages both passes.
+
+For a lean candidate require at least six matched tasks, known usage, no average loss against baseline, at most five mean points lost against full, at most ten points lost against either control on any task, and at most 20 points mean absolute order gap per arm. Total lean usage must be at most 1.5 times baseline and at most 80% of full. A candidate is a recommendation for review. Nothing is enabled automatically. The gate exits 2 for missing, invalid or review-required evidence.
+
+Recording replays the private trial and stores only hashed identities, grades, counts, timestamps and model families in `botstack-budget` under Orca application data. Local receipts have no transcript. Keep private run directories out of a loadable plugin tree. Use fresh cases for future generalization claims. Replaying these published cases tests regression only.

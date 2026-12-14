@@ -82,6 +82,7 @@ export function routeArgs(kind: 'bot' | 'routine', name: string, model: string, 
 }
 export const switches = [
   'contract',
+  'leanAdvice',
   'launchTrace',
   'protectVerification',
   'promptGuard',

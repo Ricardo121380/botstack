@@ -14,9 +14,17 @@ Use Orca 1.4.300 or newer, a current Node 24+ on PATH for stdio, and the Orca CL
 orca plugin install Ricardo121380/botstack
 ```
 
-Review the trusted-worker grant and follow Orca's fingerprint prompt. For a fixed version append `@v0.3.0`. Open **BotStack** in the right sidebar, status bar or command palette. Avoid loading the development and installed copies together. Confirm host registration with `orca mcp list --json`. Check each existing bot with `orca bot tools --bot NAME --json` before expecting inherited tools.
+Review the trusted-worker grant and follow Orca's fingerprint prompt. For a fixed version append `@v0.4.0`. Open **BotStack** in the right sidebar, status bar or command palette. Avoid loading the development and installed copies together. Confirm host registration with `orca mcp list --json`. Check each existing bot with `orca bot tools --bot NAME --json` before expecting inherited tools.
 
-## New in 0.3.0
+## New in 0.4.0
+
+**Adoption → Budget** compares matched tasks, shows per-answer tokens and separates trial results from local file sizes. **Usage** distinguishes tool definitions from calls and labels context estimates. **Plan → Route** previews an optional shorter header. Check existing evidence, p95 samples or team dependencies from stdin without invoking a model. [See the budget guide](docs/BUDGET.md).
+
+On six new synthetic tasks, lean advice used 46.1% fewer total author tokens than skills plus MCP. It scored 70/100 against 80/100 and lost ground on three tasks. The rollout gate returned **review**. Lean advice stays off by default. Token totals alone cannot establish an invoice saving. [See the measured results](docs/VERIFICATION.md).
+
+<p><img src="docs/screenshots/budget-dark.png" width="46%" alt="Token budget showing a failed quality gate in dark mode"> <img src="docs/screenshots/budget-light.png" width="46%" alt="The same six synthetic cases in light mode"></p>
+
+## Activity and quality
 
 **Adoption → Usage** shows recorded skill reads, actual companion calls, failures and last use per local bot. **Quality** compares blinded trials and flags expensive or regressing changes. **Plan → p95** checks fixed-sample performance claims. **Manage → Role kit** filters skills for selective rollout. [Read the operating guide](docs/ADOPTION.md).
 
@@ -82,7 +90,7 @@ Model-family detection uses known model names. Aliases may be unverified. Bot de
 |workspace:read|Resolve active workspace, workspace events and verified file targets.|
 |workspace:write|Open workspaces and editor tabs. This grant also permits broader host actions that BotStack does not invoke.|
 |settings:own|Read settings and write reviewed boolean guard changes. No secrets, history, terminal send or agent launch grant.|
-|Adoption|On-demand read-only chat IDs and selected tool metadata. Local quality receipts contain grades and hashes. No transcript or raw model answer is returned to the panel.|
+|Adoption|Read-only local chat IDs, selected tool metadata and bounded context estimates. Local receipts contain grades, counts and hashes. No transcript or raw model answer is returned to the panel.|
 |Hooks|May receive prompts, commands, tool inputs and editor text. Keeps counters and transient hashes only for tool telemetry.|
 |MCP|Local process. Exposes aggregate cross-bot metadata to agents granted this server. No write tools. Treat metadata as sensitive when using external agents.|
 
@@ -113,6 +121,8 @@ npm ci --prefix .git/botstack-dev --ignore-scripts
 .git/botstack-dev/node_modules/.bin/tsc -p .
 npm test
 npm run mutate
+node scripts/replay.mjs
+node scripts/replay-budget.mjs
 orca plugin validate . --json
 orca plugin test . --json
 orca plugin check . --json
