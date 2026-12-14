@@ -21,7 +21,10 @@ import type { Board } from './protocol'
 import type { Adoption, WindowDays } from './adoption'
 import type { Ledger } from './ledger'
 import type { History } from './history'
+import type { Setup } from './readiness'
+import { toolProfiles } from './profiles'
 const data = atom<Adoption | null>(null),
+  ready = atom<Setup[] | null>(null),
   history = atom<History | null>(null),
   costs = atom<Ledger | null>(null),
   loading = atom(false),
@@ -36,13 +39,91 @@ export async function refreshInsights() {
   set(problem, '')
   try {
     if (read(mode) === 'Usage') set(data, await plugin.request('adoption', { days: read(days) }))
-    else if (read(mode) === 'Budget') set(costs, await plugin.request('budget'))
+    else if (read(mode) === 'Setup') {
+      set(ready, null)
+      set(ready, await plugin.request('readiness'))
+    } else if (read(mode) === 'Budget') set(costs, await plugin.request('budget'))
     else set(history, await plugin.request('quality'))
   } catch {
     set(problem, 'Could not refresh. Check the local data source and retry.')
   } finally {
     set(loading, false)
   }
+}
+function setupSummary(s: Board, rows: Setup[]) {
+  const visible = s.fleet.filter((b) => !b.server)
+  const group = visible.map((b) => {
+    const matches = rows.filter((r) => r.id === b.id)
+    return { name: b.name, id: b.id, row: matches.length === 1 ? matches[0] : undefined }
+  })
+  const count = group.filter(({ row }) => row?.state === 'own').length
+  const labels = {
+    own: 'Registered',
+    inherited: 'Inherited',
+    unlisted: 'Not listed',
+    unverified: 'Unverified',
+    issue: 'Check setup',
+    unknown: 'Unknown',
+  }
+  if (!visible.length) return <EmptyState title="No local bots" icon="search" />
+  return (
+    <Stack gap="md">
+      <Box radius="md" padding="md" gap="xs" background="muted">
+        <Heading level={3}>Local setup</Heading>
+        <Text weight="semibold">
+          {count} of {visible.length} with a matching MCP command
+        </Text>
+        <Text muted size="sm">
+          Setup checks registration and skill files. Usage shows observed calls.
+        </Text>
+      </Box>
+      {group.map(({ name, id, row }) => (
+        <Stack key={id} gap="xs">
+          <Row wrap justify="between">
+            <Text weight="semibold">{name}</Text>
+            <Badge
+              tone={
+                row?.state === 'own' ? 'success' : row?.state === 'unlisted' ? 'neutral' : 'warning'
+              }
+            >
+              {labels[row?.state ?? 'unknown']}
+            </Badge>
+          </Row>
+          {row?.profile && (
+            <Text size="sm">
+              MCP · {row.profile} ·{' '}
+              {toolProfiles[row.profile].length === 1
+                ? '1 tool'
+                : toolProfiles[row.profile].length + ' tools'}
+            </Text>
+          )}
+          {row?.profile && (
+            <Text muted size="xs">
+              {toolProfiles[row.profile].join(' · ')}
+            </Text>
+          )}
+          {row && row.matched.length > 0 && (
+            <Text size="sm">Skills · {row.matched.join(' · ')}</Text>
+          )}
+          {row && !row.matched.length && row.state !== 'unknown' && (
+            <Text muted size="sm">
+              No matching bundled skills
+            </Text>
+          )}
+          {row && row.modified.length > 0 && (
+            <Text tone="warning" size="sm">
+              Review local differences · {row.modified.join(' · ')}
+            </Text>
+          )}
+          <Separator />
+        </Stack>
+      ))}
+      <Text muted size="xs">
+        Review changes in Manage. Start a fresh chat to check adoption. Remote bots are outside this
+        scan.
+      </Text>
+    </Stack>
+  )
 }
 function scorecard(s: History) {
   const current = s.entries[0]
@@ -226,7 +307,29 @@ function budgetCard(s: Board, report: Ledger) {
     </Stack>
   )
 }
-function usage(s: Board, report: Adoption) {
+function contextSummary(title: string, stats: Adoption['rows'][number]['context']) {
+  if (!stats) return null
+  return (
+    <Text size="xs" muted>
+      {title} · median {stats.median.toLocaleString()} · peak {stats.peak.toLocaleString()} ·{' '}
+      {stats.samples} samples
+    </Text>
+  )
+}
+async function reveal(bot: string, ref: string) {
+  if (read(loading)) return
+  set(loading, true)
+  set(problem, '')
+  try {
+    const result = await plugin.request('openContextChat', { bot, ref })
+    if (!result.opened) throw Error()
+  } catch {
+    set(problem, 'Chat unavailable or changed. Refresh Usage and try again.')
+  } finally {
+    set(loading, false)
+  }
+}
+function usage(s: Board, report: Adoption, draft: () => void) {
   const term = read(filter).trim().toLowerCase()
   const items = report.rows
     .map((r) => ({
@@ -251,6 +354,8 @@ function usage(s: Board, report: Adoption) {
   const sum = (key: 'success' | 'failed' | 'pending') =>
     items.reduce((a, r) => a + (r.usage?.[key] ?? 0), 0)
   const limited = items.filter((r) => r.status !== 'ok').length
+  const handoff = matched.reduce((count, r) => count + (r.pressure?.handoff ?? 0), 0)
+  const prepare = matched.reduce((count, r) => count + (r.pressure?.prepare ?? 0), 0)
   return (
     <Stack gap="md">
       <Box padding="md" gap="xs" radius="md" background="muted">
@@ -271,6 +376,18 @@ function usage(s: Board, report: Adoption) {
           directed calls
         </Text>
       </Box>
+      {handoff + prepare > 0 && (
+        <Stack gap="xs">
+          <Callout title="Open chats · context" tone="warning">
+            {handoff} at a handoff point · {prepare} to prepare. At 300k tokens, note the goal,
+            permissions, evidence and next step. At 450k or 90% of the window, consider a fresh chat
+            at a safe break. No chat is changed.
+          </Callout>
+          <Button size="sm" variant="outline" onPress={draft}>
+            Draft handoff
+          </Button>
+        </Stack>
+      )}
       <Input
         label="Find activity"
         labelHidden
@@ -328,17 +445,6 @@ function usage(s: Board, report: Adoption) {
                     </Text>
                   )}
                 </Row>
-                <Text size="xs" muted>
-                  {r.context
-                    ? 'Estimated input context · median ' +
-                      r.context.median.toLocaleString() +
-                      ' · peak ' +
-                      r.context.peak.toLocaleString() +
-                      ' · ' +
-                      r.context.samples +
-                      ' samples'
-                    : 'No context estimates'}
-                </Text>
                 {u.calls + u.totalReads > 0 && (
                   <Collapsible title="Activity details">
                     <Text muted size="sm">
@@ -356,6 +462,52 @@ function usage(s: Board, report: Adoption) {
             ) : (
               <Text muted>Chat evidence unavailable.</Text>
             )}
+            {r.pressure && r.pressure.open > 0 && (
+              <Text
+                size="sm"
+                tone={r.pressure.handoff || r.pressure.prepare ? 'warning' : undefined}
+              >
+                {r.pressure.measured} of {r.pressure.open} open chats measured
+                {r.pressure.measured > 0
+                  ? ' · ' + r.pressure.handoff + ' handoff · ' + r.pressure.prepare + ' prepare'
+                  : ' · pressure unknown'}
+              </Text>
+            )}
+            {!!r.attention?.length && (
+              <Collapsible title="Review open chats">
+                {r.attention.map((alert) => (
+                  <Stack key={alert.ref} gap="xs">
+                    <Row wrap justify="between">
+                      <Text weight="medium">
+                        {alert.action === 'handoff' ? 'Handoff' : 'Prepare'} ·{' '}
+                        {alert.tokens.toLocaleString()}
+                      </Text>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={read(loading)}
+                        onPress={() => reveal(r.id, alert.ref)}
+                      >
+                        Open chat
+                      </Button>
+                    </Row>
+                    <Row wrap gap="xs">
+                      <Text muted size="xs">
+                        {alert.kind === 'estimate' ? 'Estimated' : 'Reported'}
+                      </Text>
+                      <RelativeTime at={alert.at} muted />
+                    </Row>
+                  </Stack>
+                ))}
+              </Collapsible>
+            )}
+            {contextSummary('Reported context', r.reportedContext)}
+            {contextSummary('Estimated input context', r.context)}
+            {r.pressure && !r.context && !r.reportedContext && (
+              <Text size="xs" muted>
+                No historical context samples
+              </Text>
+            )}
             <Separator />
           </Stack>
         )
@@ -369,24 +521,26 @@ function usage(s: Board, report: Adoption) {
         </Button>
       )}
       <Text muted size="xs">
-        Context estimates are snapshots, never billed totals. Read and call counts cover BotStack
-        only. Missing events are possible. Failed % excludes unresolved calls. A blocked verdict can
-        be a successful tool call.
+        Handoff hints use the last completed turn in each recent open chat. Historical peaks include
+        closed chats. Context snapshots do not measure billed totals. Read and call counts cover
+        BotStack only. Missing events are possible. Failed % excludes unresolved calls. A blocked
+        verdict can be a successful tool call.
       </Text>
     </Stack>
   )
 }
-export function insights(s: Board) {
+export function insights(s: Board, draft: () => void) {
   const busy = read(loading),
     which = read(mode),
+    setup = read(ready),
     report = read(data),
     bill = read(costs),
     scores = read(history)
   return (
     <Stack gap="sm">
       <Row wrap gap="xs" justify="between">
-        <Row gap="xs">
-          {['Usage', 'Budget', 'Quality'].map((k) => (
+        <Row gap="xs" wrap>
+          {['Usage', 'Setup', 'Budget', 'Quality'].map((k) => (
             <Button
               key={k}
               size="sm"
@@ -421,16 +575,18 @@ export function insights(s: Board) {
         )}
       </Row>
       {read(problem) && (
-        <Callout tone="warning" title="Refresh failed">
+        <Callout tone="warning" title="Activity unavailable">
           {read(problem)}
         </Callout>
       )}
       {busy && <Text muted>Reading local activity…</Text>}
       {which === 'Usage'
-        ? report && report.days === read(days) && usage(s, report)
-        : which === 'Budget'
-          ? bill && budgetCard(s, bill)
-          : scores && scorecard(scores)}
+        ? report && report.days === read(days) && usage(s, report, draft)
+        : which === 'Setup'
+          ? setup && setupSummary(s, setup)
+          : which === 'Budget'
+            ? bill && budgetCard(s, bill)
+            : scores && scorecard(scores)}
       {!busy && (read(problem) || (report?.offline && which === 'Usage')) && (
         <Button variant="outline" onPress={refreshInsights}>
           Retry

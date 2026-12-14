@@ -1,4 +1,55 @@
-# Verification · v0.4.0
+# Verification · v0.5.0
+
+[measured] Release candidate on macOS with Orca 1.4.308, Host API 1.10 and Node 25.9.0. The native trial used separate synthetic questions in real local bot chats. The cost exercise used temporary ACP sessions with fictional manuals. These are separate experiments.
+
+|Boundary|Result|
+|---|---|
+|Package|Both TypeScript checks, manifest verification, native validation, test, check and inspect exited 0. No validation errors. The trusted worker kept the same three capabilities and ten contributions.|
+|Portable and host tests|57 portable tests in an isolated checkout, 77 total tests in Orca, zero skipped. Thirteen isolated mutations passed, failed a named assertion and passed after restoration. These include hidden-tool dispatch, no-call promotion, handoff size and turn reserve checks.|
+|Panel|Nine synthetic scenarios, zero issues or warnings. Reviewed dark and light captures of Setup and Usage at 390 px plus a narrow Usage view at 310 px.|
+|Live hooks and events|Eleven continue decisions and three denials. Verification-only test edits, a destructive command fixture and a simulated credential in an explicit save were denied. A read, an unsupported agent and an ordinary driving prompt continued. The workspace event reached the worker. A runtime receipt could not establish deployment or acceptance.|
+|MCP|A separate stdio process started from another directory, initialized protocol `2025-06-18`, listed eight tools and exercised all eight. The read-only aggregate covered seven local bots, one paired entry and nine routines. Chat-only asks were unavailable from the worker. Restricted-process tests checked direct calls as well as discovery.|
+|Context|An independent read-only projection matched every warning in the final 30-day worker snapshot. Of 343 open conversations, 311 had usable readings. Five crossed the handoff threshold and eight more crossed the preparation threshold. The other 32 had no current reading. Open does not imply running.|
+
+## Native matched chats
+
+The [review protocol](ROLLOUT.md) used one fixed question per target. The first arm used the observed setup. A fresh chat repeated the same question after the reviewed changes, including an unchanged control. Neither question named a skill or tool. Different targets ran different questions. Each pair kept its existing agent. Current agent configuration was checked locally. The trial did not pin provider infrastructure or disable normal host memory updates.
+
+Independent judge sessions received only synthetic questions, rubrics and anonymized answers. The second pass in each batch reversed the first. The first judge returned commentary followed by a single fenced answer. The parser was updated to accept that unambiguous form and reject competing blocks. The original receipt was reused. No answer or judge reroll was used to improve a grade.
+
+[measured] Seven local bots produced 14 independent first-turn records. Six fresh Claude Sonnet 5.5 judge sessions at medium effort graded three batches in both orders, using 203,487 reported tokens. The host used five Antigravity and two Codex agents. Agent labels alone cannot prove provider-family separation for every native answer.
+
+|Native measure|Observed setup|Reviewed setup during trial|
+|---|---:|---:|
+|Mean score out of 100|97.1|100|
+|Bots with a recorded skill read|2 of 7|4 of 7|
+|Completed skill reads|3|7|
+|Completed schema reads|1|7|
+|Bots with a confirmed companion call|1 of 7|4 of 7|
+|Confirmed companion calls|1|5|
+|Failed companion calls|0|0|
+
+Five pairs had estimated context and two had reported context. The largest within-pair ratio was 1.1012×. All seven answers cleared the score and context thresholds. Six pairs cleared the combined evidence gate. One answer improved from 80 to 100 and used the planning tool successfully, but a separate read of a nonexistent server instructions file failed. The original gate remained **review**. The planning tool did not dispatch work. The two skills showed no score regression and were retained under the separate skill rule.
+
+The operator checked idle state, diff, local target and command or skill digest before applying each approved change. Eight additional skill copies and six restricted registrations were tried. Two registrations had no observed call and one failed the evidence gate above. All three were removed and the other three kept. Final readback matched 13 bundled skill files and four owned server entries, including the unchanged control. No paired machine was enrolled. The original bot configuration, managed instructions, personality files, topic files and nine automation definitions matched their references. Host-managed memory changes observed around the first arm were preserved. No memory removal was part of this trial.
+
+[inferred] Most initial answers already earned full credit. One question per bot, a fixed treatment order, a shared judge model and ordinary concurrent host activity prevent a causal quality claim. Tool use in a controlled question does not establish future use in an arbitrary conversation. A skill file without an observed read is only a configuration result. Private prompts, native answers and session identifiers are excluded from the repository.
+
+## Isolated usage experiment
+
+Seven synthetic cases ran in three rotated arms using Gemini 4 Neon at medium effort. Each answer had a fresh ACP session. Only the scoped arm could read the selected skills and call planning tools. It had no local inbox or fleet tools. The scoped arm combines skill availability and tool access, so it cannot establish the marginal cost of a single skill or method.
+
+|Arm|Answers|Total tokens|Cache read tokens|Skill reads|Schema reads|Successful / failed calls|
+|---|---:|---:|---:|---:|---:|---:|
+|Long fictional manual|7|169,038|36,033|0|0|0 / 0|
+|Short fictional manual|7|167,629|89,336|0|0|0 / 0|
+|Short manual and scoped tools|7|511,287|253,450|9|8|6 / 1|
+
+The first tool-enabled session had a failed call followed by a successful retry. The original strict run stopped. A descriptive analysis kept that session, both attempts and its full usage, then continued with the same inputs and cap. The last author turn brought the total to 847,954 against a between-turn limit of 825,000. No judge request was started for this experiment. There is no quality result for these three arms. The separate native reviews remained independent.
+
+[inferred] The scoped arm consumed 3.05× the tokens of the short manual in this sample. A smaller catalog does not ensure a cheaper answer. Cache behavior and the number of tool interactions varied. These numbers cannot be converted directly to cost savings. [Numerical replay](../scripts/replay-scoped.mjs) checks the totals, the real stop and the retrospective 50,000-token reserve example. [Usage records and limitations](BUDGET.md#replay-a-budget-stop).
+
+## Historical verification · v0.4.0
 
 [measured] macOS, Orca 1.4.308, Host API 1.10, Node 25.9.0 and Antigravity CLI 1.5.30 on 2026-12-14. Live runs used only synthetic tasks. The host's own bot data was checked locally in read-only mode.
 
@@ -12,7 +63,7 @@
 |Usage and budget|Real 1, 7 and 30 day requests returned seven local bot rows. Longer windows reported partial coverage. One pilot showed four skill reads, eight schema reads, seven calls and zero recorded failures. Local budget scores matched private replay and persisted through worker restart. Bot asks still required a chat context.|
 |MCP and state|A fresh client used the declared launcher and called all eight tools. The existing pilot registration also returned eight tools and version 0.4.0 in a fresh process. Bot config, managed instructions, personality, long-term memory, skill digests and seven routine definitions were unchanged. The trial used isolated ACP sessions and did not dispatch a new native bot conversation.|
 
-## Held-out advisory comparison
+### Held-out advisory comparison
 
 [measured] Six new [synthetic cases](../scripts/holdout.json), three matched arms, 18 distinct author sessions, two fresh judge sessions in opposite order. The author was Gemini 4 Neon, the judge Claude Sonnet 5.5, both at medium effort. A preflight check rejected an overlong header before registration. We shortened the generic header and removed an accidental routing keyword from the shared suffix before the first live answer. The final registered commitment was `45c72a40b946daeb0b77b6fe3c2e39db10a01101809538bc45c22b165b95df06`. The suite is new relative to v0.3.0 and was designed by the same project team. It is not an independent external benchmark.
 

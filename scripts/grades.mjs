@@ -1,6 +1,9 @@
 // Some ACP providers emit one JSON object per line even when asked for an array.
 export function parseGrades(reply, count) {
-  const source = reply.trim().replace(/^```(?:json|jsonl|ndjson)?\s*|\s*```$/gi, '')
+  const raw = reply.trim()
+  // Accept a single final fenced payload following commentary. Never pick among competing grades.
+  const fence = raw.match(/^(?:[^`{}\[\]]*\n)?```(?:json|jsonl|ndjson)?\s*\n([\s\S]*?)\n```$/i)
+  const source = (fence?.[1] ?? raw).trim()
   const rows = source.startsWith('[')
     ? JSON.parse(source)
     : source.split(/\r?\n/).map((line) => JSON.parse(line))

@@ -1,8 +1,12 @@
 import { defineCheck } from 'orca/testing'
-import { demo, empty, sampleUsage, sampleQuality, sampleBudget } from './fixtures'
+import { demo, empty, sampleUsage, sampleQuality, sampleBudget, sampleSetup } from './fixtures'
 export default defineCheck({
   showcase: { requests: { fleet: demo() } },
   plan: { requests: { fleet: demo() }, persisted: { plugin: { section: 'Plan' } } },
+  setup: {
+    requests: { fleet: demo(), readiness: sampleSetup() },
+    persisted: { plugin: { section: 'Adoption', activityView: 'Setup' } },
+  },
   adoption: {
     requests: { fleet: demo(), adoption: sampleUsage() },
     persisted: { plugin: { section: 'Adoption' } },

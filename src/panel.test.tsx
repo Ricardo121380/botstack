@@ -1,6 +1,83 @@
 import { assert, mockHost, mount, test } from 'orca/testing'
 import * as panel from './panel'
-import { demo, empty, sampleUsage, sampleQuality, sampleBudget } from './fixtures'
+import { demo, empty, sampleUsage, sampleQuality, sampleBudget, sampleSetup } from './fixtures'
+import { audit } from './core'
+import { fields } from './handoff'
+test('Setup presents verified registrations separately from calls and excludes remote bots', async () => {
+  const view = await mount(panel, {
+    host: mockHost({
+      requests: { fleet: demo(), adoption: sampleUsage(), readiness: sampleSetup() },
+    }),
+  })
+  try {
+    await view.press({ text: 'Adoption' })
+    await view.press({ text: 'Setup' })
+    assert.ok(view.find({ text: /2 of 3 with a matching MCP/ }))
+    assert.ok(view.find({ text: /Review local differences/ }))
+    assert.ok(view.find({ text: /MCP · research · 2 tools/ }))
+    assert.equal(view.find({ text: 'Delta' }), null)
+    assert.equal(view.find({ text: /completed · 1 failed/ }), null)
+    await view.press({ text: 'Usage' })
+    assert.ok(view.find({ text: 'Tool activity' }))
+    assert.deepEqual(view.errors, [])
+  } finally {
+    await view.unmount()
+  }
+})
+test('Manage chooses limited MCP scope and requires a separate confirmation', async () => {
+  const board = demo()
+  board.fleet[0].prose = { ...audit([]), backups: 0, skills: 0, skipped: 0 }
+  let writes = 0
+  const view = await mount(panel, {
+    host: mockHost({
+      requests: {
+        fleet: board,
+        preview: (a) => {
+          assert.deepEqual(a, { kind: 'attach', target: '0', value: 'publishing' })
+          return { ticket: 't', diff: 'Scoped registration' }
+        },
+        confirm: () => {
+          writes++
+          return { message: 'ok' }
+        },
+      },
+    }),
+  })
+  try {
+    await view.press({ text: 'Manage' })
+    assert.ok(view.find({ text: 'verify_empirically' }))
+    await view.select({ label: 'MCP profile' }, 'publishing')
+    assert.ok(view.find({ text: /Includes local inbox/ }))
+    await view.press({ text: 'Preview MCP' })
+    assert.ok(view.find({ text: 'Review change' }))
+    await view.press({ text: 'Cancel' })
+    assert.equal(writes, 0)
+    assert.deepEqual(view.errors, [])
+  } finally {
+    await view.unmount()
+  }
+})
+test('handoff starts blank, stays local and clears on demand', async () => {
+  const view = await mount(panel, {
+    host: mockHost({ requests: { fleet: demo(), adoption: sampleUsage() } }),
+  })
+  try {
+    await view.press({ text: 'Adoption' })
+    await view.press({ text: 'Draft handoff' })
+    await view.press({ text: 'Preview handoff' })
+    assert.ok(view.find({ text: /Complete all five fields/ }))
+    for (const [key, label] of Object.entries(fields)) await view.type({ label }, 'Sample ' + key)
+    await view.press({ text: 'Preview handoff' })
+    const note = view.find({ type: 'CodeView' })
+    assert.ok(String(note?.props.code).includes('Sample proof'))
+    await view.press({ text: 'Clear draft' })
+    assert.equal(view.find({ type: 'CodeView' }), null)
+    assert.equal(view.find({ label: fields.goal })?.props.value, '')
+    assert.deepEqual(view.errors, [])
+  } finally {
+    await view.unmount()
+  }
+})
 test('filters decisions and switches to fleet', async () => {
   const view = await mount(panel, { host: mockHost({ requests: { fleet: demo() } }) })
   assert.ok(view.find({ text: 'Approve the release candidate' }))
@@ -77,18 +154,38 @@ test('Plan routes a bilingual goal and rejects malformed evidence', async () => 
 })
 
 test('Adoption separates observed usage, partial coverage, tools and blind history', async () => {
+  let opened = 0
   const view = await mount(panel, {
     host: mockHost({
-      requests: { fleet: demo(), adoption: sampleUsage(), quality: sampleQuality() },
+      requests: {
+        fleet: demo(),
+        adoption: sampleUsage(),
+        quality: sampleQuality(),
+        openContextChat: () => {
+          opened++
+          return { opened: true }
+        },
+      },
     }),
   })
   try {
     await view.press({ text: 'Adoption' })
     assert.ok(view.find({ text: /2 of 3 reporting bots/ }))
     assert.ok(view.find({ text: 'Partial' }))
+    assert.ok(view.find({ text: /Reported context/ }))
+    assert.ok(view.find({ text: /4 of 5 open chats measured/ }))
+    assert.ok(view.find({ text: /1 handoff · 1 prepare/ }))
+    assert.ok(view.find({ text: /pressure unknown/ }))
+    assert.equal(opened, 0)
+    await view.toggle({ type: 'Collapsible', label: 'Review open chats' })
+    const buttons = view.findAll({ text: 'Open chat' })
+    assert.equal(buttons.length, 2)
+    await view.press(buttons[0])
+    assert.equal(opened, 1)
     await view.type({ label: 'Find activity' }, 'check_benchmark')
     assert.ok(view.find({ text: 'Atlas' }))
     assert.equal(view.find({ text: 'Beacon' }), null)
+    assert.equal(view.find({ text: /Reported context/ }), null)
     await view.press({ text: 'Quality' })
     assert.ok(view.find({ text: 'Blind review' }))
     assert.ok(view.find({ text: /Token cost exceeds budget/ }))

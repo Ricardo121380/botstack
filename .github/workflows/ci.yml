@@ -17,5 +17,5 @@ jobs:
       - run: node scripts/manifest.mjs --check
       - run: npm test
       - name: Recompute the blinded quality and cost decisions offline
-        run: node scripts/replay.mjs && node scripts/replay-budget.mjs
+        run: node scripts/replay.mjs && node scripts/replay-budget.mjs && node scripts/replay-scoped.mjs
       - run: npm run mutate

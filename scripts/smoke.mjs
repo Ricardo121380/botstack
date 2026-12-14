@@ -32,7 +32,7 @@ try {
     capabilities: {},
     clientInfo: { name: 'smoke', version: '1' },
   })
-  assert.equal(init.serverInfo.version, '0.4.0')
+  assert.equal(init.serverInfo.version, '0.5.0')
   console.log(init.serverInfo, init.protocolVersion)
   child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
   const { tools } = await rpc('tools/list', {})

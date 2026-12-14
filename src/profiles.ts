@@ -1,0 +1,47 @@
+// A single allowlist drives the preview, stdio discovery and dispatch.
+export const planning = [
+  'pstack_route',
+  'reframe_and_sharpen',
+  'verify_empirically',
+  'check_benchmark',
+  'coordinate_work',
+]
+export const toolProfiles = {
+  evidence: ['verify_empirically'],
+  verification: ['verify_empirically', 'check_benchmark'],
+  research: ['reframe_and_sharpen', 'verify_empirically'],
+  writing: ['pstack_route', 'reframe_and_sharpen'],
+  coordination: ['coordinate_work', 'bot_ketchup'],
+  publishing: ['bot_ketchup', 'verify_empirically'],
+  planning,
+  full: [...planning, 'audit_bot_prose', 'bot_ketchup', 'bot_fleet_ops'],
+}
+export type ToolProfile = keyof typeof toolProfiles
+
+export function profileKey(value: string): ToolProfile {
+  if (typeof value !== 'string' || !Object.hasOwn(toolProfiles, value))
+    throw Error('Unknown BotStack tool profile')
+  return value as ToolProfile
+}
+
+export function serverProfile(args: string[]): ToolProfile {
+  if (!args.length) return 'full'
+  if (args.length === 1 && args[0] === '--planning-only') return 'planning'
+  if (args.length !== 1 || !args[0].startsWith('--profile='))
+    throw Error('Expected a single BotStack profile')
+  return profileKey(args[0].slice('--profile='.length))
+}
+
+export function companionCommand(file: string, profile: ToolProfile) {
+  if (/["\r\n]/.test(file)) throw Error('Unsupported server path')
+  const suffix = profile === 'full' ? '' : ' --profile=' + profileKey(profile)
+  const command = 'node ' + (/\s/.test(file) ? '"' + file + '"' : file) + suffix
+  return { command, detail: 'node ' + file + suffix }
+}
+
+export function registeredProfile(file: string, detail: string): ToolProfile | undefined {
+  return (Object.keys(toolProfiles) as ToolProfile[]).find((key) => {
+    const expected = companionCommand(file, key)
+    return detail === expected.detail || detail === expected.command
+  })
+}

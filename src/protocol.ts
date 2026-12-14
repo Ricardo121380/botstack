@@ -1,4 +1,5 @@
 import type { Adoption, WindowDays } from './adoption.ts'
+import type { Setup } from './readiness.ts'
 import type { Ledger } from './ledger.ts'
 import type { brief } from './brief.ts'
 import type { History } from './history.ts'
@@ -17,6 +18,8 @@ export type Board = Snapshot & {
 declare module 'orca' {
   interface PluginRequests {
     adoption: { input: { days: WindowDays }; output: Adoption }
+    readiness: { output: Setup[] }
+    openContextChat: { input: { bot: string; ref: string }; output: { opened: boolean } }
     quality: { output: History }
     budget: { output: Ledger }
     brief: { input: { goal: string }; output: ReturnType<typeof brief> }

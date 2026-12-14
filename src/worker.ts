@@ -1,4 +1,5 @@
-import { adoption, type Adoption, type WindowDays } from './adoption.ts'
+import { adoption, openContextChat, type Adoption, type WindowDays } from './adoption.ts'
+import { readiness } from './readiness.ts'
 import { brief } from './brief.ts'
 import { ledger } from './ledger.ts'
 import { history } from './history.ts'
@@ -80,6 +81,8 @@ export default async function activate(orca: OrcaWorkerApi) {
     return scan
   })
   orca.panels.handle('brief', ({ goal }) => brief(goal))
+  orca.panels.handle('readiness', () => readiness(root))
+  orca.panels.handle('openContextChat', ({ bot, ref }) => openContextChat(bot, ref, root))
   orca.panels.handle('budget', () => ledger(root.data))
   orca.panels.handle('quality', () => history(root.data))
   orca.panels.handle('benchmark', benchmark)

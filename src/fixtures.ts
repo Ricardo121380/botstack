@@ -1,4 +1,18 @@
 import type { Board } from './protocol.ts'
+import type { Setup } from './readiness.ts'
+export function sampleSetup(): Setup[] {
+  return [
+    { id: '0', state: 'own', profile: 'verification', matched: ['empirical-verify'], modified: [] },
+    {
+      id: '1',
+      state: 'own',
+      profile: 'research',
+      matched: ['reframe-sharpen'],
+      modified: ['empirical-verify'],
+    },
+    { id: '2', state: 'unlisted', matched: ['ketchup-brief'], modified: [] },
+  ]
+}
 export function demo(): Board {
   const at = Date.now()
   const names = ['Atlas', 'Beacon', 'Cedar', 'Delta']
@@ -97,6 +111,7 @@ export function sampleUsage(): Adoption {
         id: '0',
         chats: 12,
         context: { samples: 18, median: 22600, peak: 45200 },
+        pressure: { open: 9, measured: 8, prepare: 0, handoff: 0 },
         skipped: 0,
         status: 'ok',
         usage: {
@@ -115,6 +130,24 @@ export function sampleUsage(): Adoption {
       {
         id: '1',
         chats: 9,
+        reportedContext: { samples: 22, median: 88000, peak: 470000 },
+        pressure: { open: 5, measured: 4, prepare: 1, handoff: 1 },
+        attention: [
+          {
+            ref: 'demo-handoff',
+            tokens: 470000,
+            at: at - 900000,
+            action: 'handoff',
+            kind: 'report',
+          },
+          {
+            ref: 'demo-prepare',
+            tokens: 326000,
+            at: at - 1800000,
+            action: 'prepare',
+            kind: 'report',
+          },
+        ],
         skipped: 0,
         status: 'ok',
         usage: {
@@ -133,6 +166,7 @@ export function sampleUsage(): Adoption {
       {
         id: '2',
         chats: 6,
+        pressure: { open: 4, measured: 0, prepare: 0, handoff: 0 },
         skipped: 1,
         status: 'partial',
         usage: {

@@ -17,6 +17,7 @@ import {
   Callout,
 } from 'orca'
 import { route, playbooks } from './workflow'
+import { checkpoint, fields, type Checkpoint } from './handoff'
 import type { Board } from './protocol'
 const example = 'Reduce search latency while preserving result order.'
 const goal = atom(''),
@@ -27,6 +28,63 @@ const goal = atom(''),
   result = atom(''),
   busy = atom(false)
 const options = (keys: string[]) => keys.map((value) => ({ value, label: value }))
+const emptyDraft: Checkpoint = { goal: '', scope: '', proof: '', next: '', stop: '' }
+const draft = atom<Checkpoint>(emptyDraft)
+export function beginHandoff() {
+  set(mode, 'Handoff')
+  clear()
+}
+function handoffForm() {
+  const current = read(draft)
+  return (
+    <Stack gap="sm">
+      <Text muted>
+        Capture only changes since the last check. Leave finished chats alone. This draft stays in
+        the panel and never sends a message.
+      </Text>
+      {(Object.keys(fields) as (keyof Checkpoint)[]).map((k) => (
+        <Textarea
+          key={k}
+          label={fields[k]}
+          value={current[k]}
+          rows={2}
+          maxLength={1000}
+          onChange={(value) => {
+            set(draft, { ...read(draft), [k]: value })
+            clear()
+          }}
+        />
+      ))}
+      <Row wrap>
+        <Button
+          onPress={() => {
+            clear()
+            try {
+              const note = checkpoint(read(draft))
+              set(
+                result,
+                note.bytes.toLocaleString() + ' B · review before sharing\n\n' + note.text,
+              )
+            } catch (e) {
+              set(error, e instanceof Error ? e.message : 'Check the draft.')
+            }
+          }}
+        >
+          Preview handoff
+        </Button>
+        <Button
+          variant="ghost"
+          onPress={() => {
+            set(draft, emptyDraft)
+            clear()
+          }}
+        >
+          Clear draft
+        </Button>
+      </Row>
+    </Stack>
+  )
+}
 function clear() {
   set(result, '')
   set(error, '')
@@ -128,7 +186,7 @@ export function workbench(s: Board) {
         </Badge>
       </Row>
       <Row gap="xs" wrap>
-        {['Route', 'Evidence', 'p95', 'Team'].map((k) => (
+        {['Route', 'Evidence', 'p95', 'Team', 'Handoff'].map((k) => (
           <Button
             key={k}
             size="sm"
@@ -144,7 +202,9 @@ export function workbench(s: Board) {
           </Button>
         ))}
       </Row>
-      {current === 'Route' ? (
+      {current === 'Handoff' ? (
+        handoffForm()
+      ) : current === 'Route' ? (
         <Stack gap="sm">
           <Textarea
             label="Goal"

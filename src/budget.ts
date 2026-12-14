@@ -14,8 +14,10 @@ export type BudgetTrial = Omit<Trial, 'runs'> & {
   runs: (Omit<Run, 'arm'> & { arm: Variant; schemas: number })[]
 }
 
-export function nextTurn(spent: (number | null)[], cap: number) {
+export function nextTurn(spent: (number | null)[], cap: number, reserve = 0) {
   if (!Number.isSafeInteger(cap) || cap < 1) throw Error('Invalid token budget')
+  if (!Number.isSafeInteger(reserve) || reserve < 0 || reserve > cap)
+    throw Error('Invalid turn reserve')
   let total = 0
   for (const n of spent) {
     if (n === null || !Number.isSafeInteger(n) || n <= 0)
@@ -24,6 +26,7 @@ export function nextTurn(spent: (number | null)[], cap: number) {
     if (!Number.isSafeInteger(total)) throw Error('Invalid usage sum')
   }
   if (total >= cap) throw Error('Budget reached before next turn')
+  if (cap - total < reserve) throw Error('Insufficient remaining budget for turn reserve')
   return cap - total
 }
 

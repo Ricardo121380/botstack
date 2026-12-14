@@ -29,15 +29,21 @@ evidence.ts distinguishes field coverage from observed evidence. The standalone 
 
 ## Adoption and quality
 
+`profiles.ts` defines the allowed tool names for command previews, stdio discovery and dispatch. A direct call to an unlisted tool is rejected before its handler can run. `readiness.ts` compares known skill files and exact local registration commands on demand, with up to three concurrent CLI reads. The panel receives profile keys and skill names without command lines or file contents. Configuration, file reads and completed calls answer different questions.
+
+`rollout.ts` accepts matched observations and two bound reviews in reverse order. The CLI reports per-pair quality and tool decisions. A recommendation has no path to the worker's confirmation handler. The [operating guide](ROLLOUT.md) explains the authority and evidence required to apply or reverse a trial.
+
 The worker isolates the journal adapter from hook decisions. It queries local bot chats on demand and combines a bounded current-epoch SQLite projection with a strict server and tool allowlist. A declined business verdict is recorded separately from execution failures by counting the transport lifecycle. A skill read and a tool schema read have different meanings. Neither is counted as an MCP invocation. Unknown coverage remains explicit.
 
 The benchmark checker operates on paired fixed-horizon raw series. The independent evaluation runner operates outside the host, with no launch or dispatch handler. The panel reads local numerical receipts. The public scorer replays synthetic grade vectors in CI, including trials that correctly fail the rollout budget. See [coverage, limits and gates](ADOPTION.md).
 
 ## Cost boundaries
 
+`handoff.ts` builds a preview from five explicit fields. It rejects missing fields, likely secrets, private paths and oversized notes. The panel keeps drafts in an unpersisted atom and never reads a transcript to fill them.
+
 `brief.ts` compiles a bounded additive header from the existing router. A per-request marker or opt-in switch selects it on eligible automatic prompts. Prompt denial takes precedence. The worker counts byte differences without storing text. No provider is contacted by preview. `preflight.ts` projects the same benchmark, verification and coordination functions into compact JSON without an agent turn.
 
-`adoption.ts` projects time, estimate kind and input count from bounded root-turn metadata. It separates tool definitions from calls. The isolated ACP adapter supplies actual trial usage. `budget.ts` reuses the matched-pair, unique-session, answer-binding and reversal checks while maintaining a distinct advisory gate. `ledger.ts` records a numerical receipt in a separate namespace, so the historical companion recommendation remains unchanged. [Protocol and limitations](BUDGET.md).
+`adoption.ts` separates reported and estimated context in bounded root-turn metadata. Historical peaks and current open-chat hints have independent sampling limits. The worker resolves an opaque reference against a fresh local chat listing before an explicit focus request. It separates tool definitions from calls. The isolated ACP adapter supplies actual trial usage. `budget.ts` reuses the matched-pair, unique-session, answer-binding and reversal checks while maintaining a distinct advisory gate. `ledger.ts` records a numerical receipt in a separate namespace, so the historical companion recommendation remains unchanged. [Protocol and limitations](BUDGET.md).
 
 ## Data freshness and degradation
 

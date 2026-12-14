@@ -1,17 +1,17 @@
-# Workflow guide · 0.3.0
+# Workflow guide · 0.5.0
 
-Open **Plan** in the BotStack sidebar. Route, Evidence, p95 and Team work locally. They do not start agents, change providers or publish results.
+Open **Plan** in the BotStack sidebar. Route, Evidence, p95, Team and Handoff work locally. They do not start agents, change providers or publish results.
 
 See [Adoption and quality](ADOPTION.md) for measured usage, role kits, percentile checks and offline replay.
 
 ## Activate selectively
 
 1. In **Manage**, enable **Task contract** and **Launch trace** if desired. Review each preview and confirm within 60 seconds. Both ship off. The verification test guard ships on. Leave global test protection off for normal development.
-2. Inspect one local bot in **Fleet → Tools & recent chats**. In **Manage**, select that bot, then **Attach MCP** if host inheritance is off and there is no existing server of that name. Preview shows the exact local command. The only operation is `orca bot tools add` for this bot. No other server is enabled.
+2. Inspect one local bot in **Adoption → Setup**. In **Manage**, choose the bot and the smallest [MCP profile](ROLLOUT.md) that fits the task. Use **Preview MCP** if host inheritance is off and there is no existing server of that name. Preview shows the exact local command and data access. Confirming runs `orca bot tools add` for this bot.
 3. For coding work, preview **poteto-bot-core** and **empirical-verify** individually. For research use **reframe-sharpen**. For coordination use **ketchup-brief**. Add **prose-diet** and **samwise-gardener** only for maintenance.
-4. Read back `orca bot tools --bot NAME --json`. Verify discovery from a **new** agent session. Expect eight tools including `coordinate_work` and `check_benchmark`. An existing stdio process can retain an older list after worker reload. A successful CLI readback proves registration. A client tool call is a separate check.
+4. Read back `orca bot tools --bot NAME --json`. Verify discovery from a **new** agent session. Compare the list with the selected profile. The default selection exposes only `verify_empirically`. An existing stdio process can retain an older list after worker reload. A successful CLI readback proves registration. A client tool call is a separate check.
 
-**Rollback.** Preview **Detach MCP** before removing or moving the installed plugin, then roll back each skill and disable the two switches. A direct attachment uses the current local path to src/mcp.ts and requires Node 24+ on the agent PATH. Reattach after a versioned install changes that path. Detach refuses another server's command. An attached bot can read aggregate cross-bot metadata independently of the host inheritance switch. Use only on trusted bots.
+**Rollback.** Preview **Detach MCP** before removing or moving the installed plugin. Restore only the skills and switches you changed. A direct attachment uses the current local path to src/mcp.ts and requires Node 24+ on the agent PATH. Reattach after a versioned install changes that path. Detach refuses another server's command. The full, coordination and publishing profiles expose local metadata independently of the host inheritance switch. Use these only on trusted bots.
 
 ## Route and sharpen
 

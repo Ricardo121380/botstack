@@ -18,7 +18,7 @@
 |Source|Observation|
 |---|---|
 |bot list, bot chats, bot set --help|7 local, 1 paired, 320 reported local chats. List omits launch defaults. A routine's model is evidence only for that routine.|
-|Local bot homes, regular files only|44,322 SOUL + 58,619 MEMORY + 55,325 daily bytes = 158,266. Two homes over 32 KiB. 57 top-level backup-name matches. Zero local skills with a SKILL.md. Seven linked-skill entries, zero nested SKILL.md observed.|
+|Local bot homes, regular files only|44,322 SOUL + 58,619 MEMORY + 55,325 bytes in top-level memory topic files = 158,266. Two homes over 32 KiB. 57 top-level backup-name matches. Zero local skills with a SKILL.md. Seven linked-skill entries, zero nested SKILL.md observed.|
 |bot-look-around.json, tidyUp.runs|3 errors in 31 retained runs across 3 bots. No latest run with error. One home lacks a last summary.|
 |bot-items.sqlite items by status, bot-work.sqlite bot_work by current|7 needs_you, 3 waiting, 3 working. 290 current flags across 805 work rows. A current flag alone does not imply an active run.|
 |automations list, trigger-options|7/7 enabled schedules with RRULE and no event rules, 6 with precheck, 1 ungated. Zero current IDs matched automation refs in item_links. 30 event names over five sources. Availability depends on each bot.|
@@ -45,6 +45,13 @@
 
 ## Token usage and holdout · 0.4.0
 
-- [measured] The read-only host projection observed `contextUsage.used.kind` equal to `estimate` in completed turns. [The adapter](../src/adoption.ts) reports samples, median and peak without adding overlapping snapshots. The local scan found 44,322 personality bytes, 59,094 long-term memory bytes and 55,325 daily bytes. Two of seven local bots exceeded 32 KiB. No content was sent to either trial model.
+- [measured] The read-only host projection observed `contextUsage.used.kind` equal to `estimate` in completed turns. [The adapter](../src/adoption.ts) reports samples, median and peak without adding overlapping snapshots. The local scan found 44,322 personality bytes, 59,094 long-term memory bytes and 55,325 bytes in top-level memory topic files. Two of seven local bots exceeded 32 KiB. No content was sent to either trial model.
 - [measured] A native pilot session path for the same tool included both a schema file read and an execution. The isolated full arm used three skill reads, three definition reads and three calls over two of the six tasks. Four full-arm answers used no tools. [Anonymous measurements](holdout.json) and [scoring code](../scripts/replay-budget.mjs) retain count distinctions.
 - [inferred] A broad rollout of compressed advice risks lower-quality answers. Most observed savings came from two tasks with tool use. The corpus is small, authored for the project and now public. Future generalization checks require new tasks. [Protocol](BUDGET.md).
+
+## Native adoption and handoffs · 0.5.0
+
+- [measured] On the tested host, `orca bot tools` returned per-bot command details and inheritance flags. A separate stdio handshake was needed to check which tools a command actually served. Real fresh chats also produced examples of a skill read, a schema read without execution, a successful call returning a blocked verdict and a high-scoring answer without any tool invocation. [Setup checks](../src/readiness.ts) and [event classification](../src/adoption.ts) keep these signals separate.
+- [measured] Current-epoch completed turns exposed both reported and estimated context. Comparing the newest completed root turn for each open chat against an independent query reproduced all alert rows. Unknown latest readings and older peaks are distinct. [Native measurements](VERIFICATION.md).
+- [measured] The [21-session usage sample](scoped-usage.json) reached the between-turn limit on the last author turn. The [offline replay](../scripts/replay-scoped.mjs) demonstrates where an optional reserve would have stopped the same sequence.
+- [inferred] A bounded kit and a matching registration establish availability. Repeated, uninstructed use on new tasks and stable quality would be needed to infer broader value. The sample cannot justify fleet-wide activation or a savings claim.

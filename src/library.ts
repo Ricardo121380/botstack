@@ -16,8 +16,8 @@ export const skills = {
     'Count UTF-8 bytes. Move enforceable rules into tests or guards. Keep high-impact exceptions pending blinded trials. Preview every edit. Use bot memory forget for retired facts.',
   ],
   'ketchup-brief': [
-    'Summarize decisions since the last handoff.',
-    'Lead with blocked decisions, owner, consequence, recommended action and source. Separate open questions from active work. Batch healthy progress. Mark inaccessible sources.',
+    'Summarize blocked decisions, approvals and handoffs. 决策简报、审批阻塞与换班交接。',
+    'Lead with the decision, owner, evidence gap and next safe action. For live inbox requests only, use bot_ketchup when available. Keep hypothetical cases offline. Separate independent work from blocked work. For a long thread carry just the goal, permissions, checked artifact, unresolved risk, next probe and stop condition. Recheck authority before acting.',
   ],
   'samwise-gardener': [
     'Maintain a repository and bot context under review.',
@@ -28,6 +28,9 @@ export const kits = {
   engineering: ['poteto-bot-core', 'empirical-verify'],
   research: ['reframe-sharpen', 'empirical-verify'],
   coordination: ['poteto-bot-core', 'ketchup-brief'],
+  verification: ['empirical-verify', 'poteto-bot-core'],
+  publishing: ['ketchup-brief', 'empirical-verify'],
+  evidence: ['empirical-verify'],
   maintenance: ['samwise-gardener', 'prose-diet'],
 } as const
 export const templates = {

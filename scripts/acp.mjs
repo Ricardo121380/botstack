@@ -6,22 +6,20 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { skillText } from '../src/library.ts'
+import { profileKey, toolProfiles, planning } from '../src/profiles.ts'
 const mcp = fileURLToPath(new URL('../src/mcp.ts', import.meta.url))
-const allowed = [
-  'check_benchmark',
-  'verify_empirically',
-  'pstack_route',
-  'coordinate_work',
-  'reframe_and_sharpen',
-]
 export async function session({
   model,
   effort,
   prompt,
   skills = [],
   tools = false,
+  profile = 'planning',
   timeout = 240000,
 }) {
+  const allowed = toolProfiles[profileKey(profile)]
+  if (allowed.some((name) => !planning.includes(name)))
+    throw Error('Local metadata tools are unavailable in isolated trials')
   const cwd = mkdtempSync(join(tmpdir(), 'evaluation-'))
   const events = []
   for (const key of skills) {
@@ -105,12 +103,12 @@ export async function session({
     await request('initialize', {
       protocolVersion: 1,
       clientCapabilities: {},
-      clientInfo: { name: 'local-evaluation', version: '0.4.0' },
+      clientInfo: { name: 'local-evaluation', version: '0.5.0' },
     })
     const initial = await request('session/new', {
       cwd,
       mcpServers: tools
-        ? [{ name: 'botstack', command: process.execPath, args: [mcp, '--planning-only'], env: [] }]
+        ? [{ name: 'botstack', command: process.execPath, args: [mcp, '--profile='+profile], env: [] }]
         : [],
     })
     sid = initial.sessionId

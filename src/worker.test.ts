@@ -119,7 +119,7 @@ test('worker confirms policy settings, generates contracts and scopes test prote
     )
     await w.hooks.fire('agent.prompt.before', { ...event, prompt: 'Implement the change' })
     assert.equal((await w.hooks.fire('agent.tool.before', edit)).kind, 'continue')
-    const plan = await w.request('workflow', { goal: '只读调研最新机制' })
+    const plan = await w.request('workflow', { goal: '只读查证最新机制' })
     assert.equal(plan.plan.scope, 'read-only')
     assert.equal((await w.request('evidence', { map: [] })).verdict, 'unverified')
     const team = await w.request('team', {

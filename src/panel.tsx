@@ -1,5 +1,5 @@
 import { insights, refreshInsights } from './insights'
-import { workbench } from './workbench'
+import { beginHandoff, workbench } from './workbench'
 import {
   atom,
   read,
@@ -24,6 +24,7 @@ import {
   type PanelContext,
 } from 'orca'
 import { kits, skills, templates, roles, type Action, type Preview } from './library'
+import { toolProfiles, type ToolProfile } from './profiles'
 import type { Board } from './protocol'
 
 const board = atom<Board | null>(null),
@@ -37,6 +38,7 @@ const page = atom('section', 'Inbox', { persist: 'plugin' }),
   routine = atom(''),
   role = atom('coordinator'),
   kit = atom('all'),
+  profile = atom<ToolProfile>('evidence'),
   skill = atom('poteto-bot-core'),
   fact = atom(''),
   count = atom(12)
@@ -116,7 +118,12 @@ function content(s: Board) {
     autos = s.routines.filter((r) => r.bot)
   const b = locals.find((x) => x.id === read(bot)) ?? locals[0],
     r = autos.find((x) => x.id === read(routine)) ?? autos[0]
-  if (p === 'Adoption') return insights(s)
+  if (p === 'Adoption')
+    return insights(s, () => {
+      reset()
+      beginHandoff()
+      set(page, 'Plan')
+    })
   if (p === 'Plan') return workbench(s)
   if (p === 'Manage')
     return (
@@ -170,11 +177,34 @@ function content(s: Board) {
               onChange={(v) => {
                 reset()
                 set(bot, v)
+                set(profile, 'evidence')
               }}
             />
+            <Select
+              label="MCP profile"
+              value={read(profile)}
+              options={options(Object.keys(toolProfiles))}
+              onChange={(v) => {
+                reset()
+                set(profile, v as ToolProfile)
+              }}
+            />
+            <Text size="sm">{toolProfiles[read(profile)].join(' · ')}</Text>
+            <Text muted size="xs">
+              {read(profile) === 'full'
+                ? 'Includes local fleet, prose audit and inbox access.'
+                : toolProfiles[read(profile)].includes('bot_ketchup')
+                  ? 'Includes local inbox status and item numbers.'
+                  : 'Uses supplied data only.'}{' '}
+              Skills are reviewed separately.
+            </Text>
             <Row gap="xs" wrap>
-              <Button size="sm" variant="outline" onPress={() => propose('attach', b.id)}>
-                Attach MCP
+              <Button
+                size="sm"
+                variant="outline"
+                onPress={() => propose('attach', b.id, read(profile))}
+              >
+                Preview MCP
               </Button>
               <Button size="sm" variant="ghost" onPress={() => propose('detach', b.id)}>
                 Detach MCP

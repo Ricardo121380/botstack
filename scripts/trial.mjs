@@ -31,6 +31,7 @@ const files = [
   'acp.mjs',
   ...[
     'quality',
+    'profiles',
     'workflow',
     'team',
     'core',
@@ -65,9 +66,10 @@ function shuffled(xs) {
   return a
 }
 if (mode === 'register') {
-  const [author, judge, effort, cap] = args
+  const [author, judge, effort, cap, reserve = '0'] = args
   if (holdout) {
-    nextTurn([], Number(cap))
+    if (args.length > 5 || !/^\d+$/.test(reserve)) throw Error('Invalid turn reserve')
+    nextTurn([], Number(cap), Number(reserve))
     if (
       cases.length < thresholds.minTasks ||
       cases.some((c) => brief(c.task + '\n' + extra).mode !== 'lean')
@@ -101,7 +103,7 @@ if (mode === 'register') {
     order,
     skills: kits.engineering.map((k) => hash(skillText(k))),
     ...(holdout
-      ? { cap: Number(cap), thresholds }
+      ? { cap: Number(cap), reserve: Number(reserve), thresholds }
       : {
           thresholds: {
             meanGain: 5,
@@ -140,7 +142,7 @@ const usage = (r) => {
   spent.push(r.tokens)
 }
 const ask = (options) => {
-  if (holdout) nextTurn(spent, reg.cap)
+  if (holdout) nextTurn(spent, reg.cap, reg.reserve)
   return session(options)
 }
 const runs = [],

@@ -14,9 +14,17 @@ Use Orca 1.4.300 or newer, a current Node 24+ on PATH for stdio, and the Orca CL
 orca plugin install Ricardo121380/botstack
 ```
 
-Review the trusted-worker grant and follow Orca's fingerprint prompt. For a fixed version append `@v0.4.0`. Open **BotStack** in the right sidebar, status bar or command palette. Avoid loading the development and installed copies together. Confirm host registration with `orca mcp list --json`. Check each existing bot with `orca bot tools --bot NAME --json` before expecting inherited tools.
+Review the trusted-worker grant and follow Orca's fingerprint prompt. For a fixed version append `@v0.5.0`. Open **BotStack** in the right sidebar, status bar or command palette. Avoid loading the development and installed copies together. Confirm host registration with `orca mcp list --json`. Check each existing bot with **Adoption → Setup** or `orca bot tools --bot NAME --json` before expecting inherited tools.
 
-## New in 0.4.0
+## New in 0.5.0
+
+Choose a tool profile in **Manage** and preview its exact command and data access. The initial choice exposes only `verify_empirically`. Existing registrations stay unchanged. **Adoption → Setup** shows matching skill files, local differences and recognized MCP commands. Switch to **Usage** to see which tools have actually run.
+
+<p><img src="docs/screenshots/setup-dark.png" width="46%" alt="Two recognized local registrations and an unlisted bot in dark mode"> <img src="docs/screenshots/setup-light.png" width="46%" alt="The same sample setup and local skill difference in light mode"></p>
+
+Compare fresh chats with a [matched, two-order review](docs/ROLLOUT.md). A high score without a successful call leaves a proposed MCP registration under review. **Plan → Handoff** helps prepare a short continuation note for long chats. No model jobs, bot edits or session changes run on a schedule.
+
+## Token budgets
 
 **Adoption → Budget** compares matched tasks, shows per-answer tokens and separates trial results from local file sizes. **Usage** distinguishes tool definitions from calls and labels context estimates. **Plan → Route** previews an optional shorter header. Check existing evidence, p95 samples or team dependencies from stdin without invoking a model. [See the budget guide](docs/BUDGET.md).
 
@@ -27,6 +35,8 @@ On six new synthetic tasks, lean advice used 46.1% fewer total author tokens tha
 ## Activity and quality
 
 **Adoption → Usage** shows recorded skill reads, actual companion calls, failures and last use per local bot. **Quality** compares blinded trials and flags expensive or regressing changes. **Plan → p95** checks fixed-sample performance claims. **Manage → Role kit** filters skills for selective rollout. [Read the operating guide](docs/ADOPTION.md).
+
+**Review open chats** lists conversations approaching a handoff. Each entry shows the latest completed turn's context size, source and time. **Open chat** focuses the existing conversation. BotStack never sends a handoff, closes a chat or resets its context automatically.
 
 <p><img src="docs/screenshots/adoption-dark.png" width="46%" alt="Recorded tool activity and coverage in dark mode"> <img src="docs/screenshots/adoption-light.png" width="46%" alt="Recorded tool activity and coverage in light mode"></p>
 
@@ -48,8 +58,8 @@ New installations leave prompt injection and tracing off. Manage can enable them
 |---|---|
 |Inbox|Filter pending decisions, waits and ongoing work. Inspect the question and jump to a chat or verified link.|
 |Fleet|Review local and paired agents, observed defaults, chat counts, prose costs, tidy history, on-demand MCP and recent chats. Unknown fields stay unknown.|
-|Adoption|Inspect bounded usage coverage and compare independently graded answers and token usage.|
-|Plan|Preview a workflow, sharpen a goal, review a proof receipt or plan isolated worker assignments.|
+|Adoption|Read back local registrations and skill matches, inspect usage coverage and compare independently graded answers and token usage.|
+|Plan|Preview a workflow, sharpen a goal, review a proof receipt, plan isolated worker assignments or draft a handoff.|
 |Routines|Find schedules without gates or item links. Preview connector events and review high-effort inspection jobs.|
 |Manage|Preview local policy changes, attach or detach a single companion, preview a skill sync or rollback, forget a reviewed fact, select a role profile, offer a specialist or inspect global health.|
 |Guards|Check explicit saves, observe tools, detect repeat loops and optionally guard test files, prefix automatic prompts or attach trace IDs.|
@@ -90,9 +100,9 @@ Model-family detection uses known model names. Aliases may be unverified. Bot de
 |workspace:read|Resolve active workspace, workspace events and verified file targets.|
 |workspace:write|Open workspaces and editor tabs. This grant also permits broader host actions that BotStack does not invoke.|
 |settings:own|Read settings and write reviewed boolean guard changes. No secrets, history, terminal send or agent launch grant.|
-|Adoption|Read-only local chat IDs, selected tool metadata and bounded context estimates. Local receipts contain grades, counts and hashes. No transcript or raw model answer is returned to the panel.|
+|Adoption|Read local chat metadata, selected tool events and bounded context readings. A click can focus a listed open chat. The panel receives opaque references and measurements without transcripts or raw chat IDs. Local receipts contain grades, counts and hashes.|
 |Hooks|May receive prompts, commands, tool inputs and editor text. Keeps counters and transient hashes only for tool telemetry.|
-|MCP|Local process. Exposes aggregate cross-bot metadata to agents granted this server. No write tools. Treat metadata as sensitive when using external agents.|
+|MCP|Local process with no write tools. The host server and full profile can inspect aggregate cross-bot metadata. Coordination and publishing can inspect inbox metadata. Other profiles operate on caller input alone. [Profile matrix](docs/ROLLOUT.md).|
 
 The panel uses native controls with no network code. CLI queries may contact paired hosts through Orca. Local preview backups can contain prior skill text. Review [data boundaries and limitations](docs/ARCHITECTURE.md) before enabling writes. Blocking is limited to supported hook surfaces. Strict policy is distinct from host timeout behavior. For a reviewed local fork use `node scripts/manifest.mjs --closed` to request fail-closed host behavior, or `--open` to restore pass-through. Revalidate and review the new approval. A broken closed worker can block launches and saves.
 
@@ -123,6 +133,7 @@ npm test
 npm run mutate
 node scripts/replay.mjs
 node scripts/replay-budget.mjs
+node scripts/replay-scoped.mjs
 orca plugin validate . --json
 orca plugin test . --json
 orca plugin check . --json

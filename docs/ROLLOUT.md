@@ -1,0 +1,54 @@
+# Scoped tools and matched chat reviews
+
+## Choose a data boundary
+
+Open **Manage**, choose one local bot, pick an MCP profile and press **Preview MCP**. Check the target, tool names and access before confirming. Skill sync has a separate preview. Changing a selection does not edit the bot. A new panel selection starts with `evidence`. The plugin-level server still offers all eight tools to agents allowed to inherit it.
+
+|Profile|Exported tools|Local data available through these tools|
+|---|---|---|
+|evidence|`verify_empirically`|Caller input only|
+|verification|`verify_empirically`, `check_benchmark`|Caller input only|
+|research|`reframe_and_sharpen`, `verify_empirically`|Caller input only|
+|writing|`pstack_route`, `reframe_and_sharpen`|Caller input only|
+|coordination|`coordinate_work`, `bot_ketchup`|Inbox metadata|
+|publishing|`bot_ketchup`, `verify_empirically`|Inbox metadata|
+|planning|All five caller-input tools above|Caller input only|
+|full|Planning tools plus `bot_ketchup`, `audit_bot_prose`, `bot_fleet_ops`|Inbox, fleet metadata and prose diagnostics|
+
+[The profile table](../src/profiles.ts) controls both tool discovery and invocation. This limits this server only. Other MCP servers, shell access and the agent's own permissions remain independent. The isolated ACP evaluator rejects profiles capable of querying the fleet or inbox.
+
+**Adoption → Setup** compares the exact local command and bundled skill bytes. **Usage** counts recorded reads and attempted calls. The registration may be valid even when a model finds no reason to call it. A completed call can legitimately return an inconclusive or blocked verdict. Inspect the returned evidence before making a release decision.
+
+### Upgrade and rollback
+
+1. Check for a host-level entry, an inherited entry or another server with the same name. Resolve conflicts with the owner. The worker refuses to overwrite an existing registration.
+2. Before moving the plugin or changing a bot profile, preview **Detach MCP** from the copy that owns the entry. Confirm only the exact command you intend to remove. Recheck Setup, then attach the desired profile if needed.
+3. Use **Roll back** separately for each reviewed skill. A local edit can invalidate a rollback. Preserve the edit and compare the current digest with the preview.
+4. Verify changes in a new conversation. A registration change provides no evidence that an existing provider session reloaded its tool catalog.
+
+## Compare fresh chats
+
+Freeze one distinct synthetic question per pair, the approval scope, two critical criteria, three supporting criteria, and the stop conditions before testing. Avoid names, real work, secrets, tool hints or instructions to call the companion. Hold the agent, model, effort and wording fixed. Keep a same-configuration control when feasible. Use separate fresh conversations, record the first completed root turn and retain failures.
+
+Independently check the request, response and journal events. Confirm successful tools from their output receipts and separate skill reads and schema reads. Mark `verified` false on an unresolved match, unexpected action or incomplete evidence. Blind the reviewer to bot, arm, model and tool identity. Use an independent model family, fresh sessions and the exact reverse order on the second pass. The operator must verify independence and the source receipts before exporting the numerical record.
+
+Run the scorer offline in a clone. It reads a single JSON document from standard input and emits decisions in pair order. It has no deployment or messaging code.
+
+```sh
+node scripts/compare-chats.mjs < private-comparison.json
+```
+
+The [input type](../src/rollout.ts) and [synthetic tests](../test/roles.test.mjs) specify the record. Supply a lowercase SHA-256 protocol digest, 1–64 pairs with `before` and `after` observations, and two `passes`. Keep the raw material outside the repository.
+
+|Field|Required value|
+|---|---|
+|Observation identity|`session`, `prompt`, `answer`, `agent` as SHA-256 digests. Use unique sessions and the same prompt and agent within each pair.|
+|Context|`kind` is `report` or `estimate` with a positive integer `context`. For `unknown` use null.|
+|Telemetry|`verified` is a boolean. `calls`, `errors` and `reads` are nonnegative integer counts. Calls include failures.|
+|Review|A distinct session digest and ordered `grades`. Each grade binds the observation session and answer digests to five boolean `marks`.|
+
+Each mark contributes 20 points, averaged over both orders. Both observations must have verified evidence. The candidate must pass the first two criteria in both orders, score at least 80 and lose at most 10 points. Each answer's order gap must stay within 20 points. Comparable context must stay within 1.25× baseline. A tool candidate also requires at least one call and zero failed calls in the new arm. Skill reads cannot substitute for calls.
+
+Exit 0 means every pair qualifies for tool consideration. Exit 2 indicates one or more review decisions. Exit 1 indicates invalid input. Inspect individual decisions before acting. A no-call result leaves existing settings untouched and argues against retaining an experimental registration. The scorer checks consistency, not the provenance of a user-supplied digest or counter. A single paired question cannot demonstrate a general quality improvement or invoice savings.
+
+See the [native and isolated measurements](VERIFICATION.md) and the [context and cost guide](BUDGET.md).

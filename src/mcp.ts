@@ -13,6 +13,7 @@ import {
 } from './local.ts'
 import { goal, evidence, team, benchmarkSchema } from './schemas.ts'
 import { coordinate, type Team } from './team.ts'
+import { serverProfile, toolProfiles } from './profiles.ts'
 const tool = (
   name: string,
   description: string,
@@ -24,7 +25,7 @@ const tool = (
   inputSchema: { type: 'object', properties, required, additionalProperties: false },
   annotations: { readOnlyHint: true, destructiveHint: false },
 })
-const planningOnly = process.argv.includes('--planning-only')
+const allowed = toolProfiles[serverProfile(process.argv.slice(2))]
 const tools = [
   tool(
     'check_benchmark',
@@ -69,9 +70,7 @@ const tools = [
     { bot: { type: 'string' }, author: { type: 'string' } },
     [],
   ),
-].filter(
-  (t) => !planningOnly || !['bot_ketchup', 'bot_fleet_ops', 'audit_bot_prose'].includes(t.name),
-)
+].filter((t) => allowed.includes(t.name))
 const alias = (id: string) => 'bot-' + digest(id).slice(0, 12)
 async function call(name: string, a: Record<string, unknown>) {
   const spec = tools.find((t) => t.name === name)
@@ -168,7 +167,7 @@ for await (const line of createInterface({ input: process.stdin, crlfDelay: Infi
       result: {
         protocolVersion: versions.includes(p.protocolVersion) ? p.protocolVersion : versions[0],
         capabilities: { tools: {} },
-        serverInfo: { name: 'botstack', version: '0.4.0' },
+        serverInfo: { name: 'botstack', version: '0.5.0' },
       },
     })
   } else if (req.method === 'ping') send({ ...base, result: {} })

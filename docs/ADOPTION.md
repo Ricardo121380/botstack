@@ -2,9 +2,15 @@
 
 ## Check adoption in Orca
 
-Open **Adoption → Usage**. Select 1, 7 or 30 rolling days, search for a bot, tool or skill and expand **Activity details**. Refresh reruns that view. Usage is local to the selected Orca host. Remote machines are excluded. Open **Quality** for the latest recorded comparison and recent history.
+Open **Adoption → Setup** to see matching commands and byte-identical bundled skills. A local difference can be intentional. Review it before syncing. An unknown result means the bot or tool inventory could not be verified. An unlisted server means the CLI reported no matching entry and disabled host inheritance. Only an exact command for this copy can earn a recognized local profile.
 
-The usage adapter obtains local chat IDs from `orca bot chats --bot NAME --all --json`. It verifies the returned name, skips ambiguous chat ownership, joins each ID to the current journal epoch and projects metadata for visible root tool calls from the local session database. Database access uses SQLite read-only mode and query-only enforcement. The CLI can include titles and recent text in its response. The adapter discards these fields. It never requests reasoning, prompts, output blobs or full transcripts from SQLite. Only local bot IDs, counts, timestamps and coverage flags reach the panel.
+Switch to **Usage**. Select 1, 7 or 30 rolling days, search for a bot, tool or skill and expand **Activity details**. Refresh reruns that view. Usage is local to the selected Orca host. Remote machines are excluded. Open **Quality** for the latest recorded comparison and recent history.
+
+The usage adapter obtains local chat IDs from `orca bot chats --bot NAME --all --json`. It verifies the returned name, skips ambiguous chat ownership and joins each ID to the current journal epoch. The read-only SQLite connection enforces query-only mode. Its projection covers visible root tool events and context counters. The adapter discards any titles or recent text returned by the CLI. The panel receives local bot IDs, tool and skill names, counters, timestamps, coverage flags and opaque references for flagged chats.
+
+Expand **Review open chats** under a bot. **Prepare** means capture the goal, current permissions, evidence and next step. **Handoff** suggests starting a fresh thread at the next safe break if work remains. Finished work needs no new thread. **Open chat** rechecks the local owner, open state and last activity against the selected reference before requesting focus. Refresh if the chat changed. The scan itself never focuses or modifies a conversation.
+
+Use **Draft handoff** or **Plan → Handoff** to capture the goal, authorized scope, checked evidence or gaps, next owner and check, and stop condition. All five fields are required. Preview rejects suspected credentials, private paths and notes over 1,600 UTF-8 bytes. The draft stays in panel memory until cleared or the panel is destroyed. Inspect it before sharing and verify permissions again in the receiving conversation.
 
 |Display|Meaning|
 |---|---|
@@ -12,9 +18,10 @@ The usage adapter obtains local chat IDs from `orca bot chats --bot NAME --all -
 |Calls|Recorded BotStack tool attempts, including explicit requests. A server prefix and known tool name must match. Antigravity's structured execute records and standard namespaced MCP calls are supported. Commands mentioning a tool are excluded.|
 |Failed %|Failed, denied, canceled or error-marked calls divided by finished attempts. Unresolved calls have a separate count. A successful tool returning a blocked verdict counts as completed.|
 |Last call|Most recent observed call timestamp, including a failed attempt.|
+|Open chats measured|Recent open chats with a usable reading on their newest completed root turn. See [thresholds and coverage](BUDGET.md#read-the-counters).|
 |Partial / Unknown|A bounded sample with gaps, or unavailable evidence. No extrapolation to omitted events. A missing source cannot establish zero usage.|
 
-To keep queries bounded, scan up to 64 recently active chats per bot, 500 recent tool rows per chat and 3,000 per bot. Three CLI queries can run together. Concurrent readers share the same pending window. The current window is queried only on view entry, selection or refresh. Journal schema is internal and was measured on Orca 1.4.308. Other providers may omit individual calls, wrap tools or load skills implicitly. These counts are lower bounds for supported formats. They cannot establish autonomous activation without a controlled prompt.
+Tool history covers up to 64 recently active chats per bot, 500 recent tool rows per chat and 3,000 per bot. Handoff checks have an independent limit of 256 recent open chats per bot. Three CLI queries can run together. Concurrent readers share the same pending window. The current window is queried only on view entry, selection or refresh. Journal schema is internal and was measured on Orca 1.4.308. Other providers may omit individual calls, wrap tools or load skills implicitly. These counts are lower bounds for supported formats. They cannot establish autonomous activation without a controlled prompt.
 
 ## Decide which skills to enable
 
@@ -25,7 +32,12 @@ Use **Manage → Role kit** to filter the library. Apply each skill separately a
 |Engineering|poteto-bot-core for handoffs and empirical-verify for acceptance|
 |Research|reframe-sharpen for competing interpretations and empirical-verify for evidence|
 |Coordination|poteto-bot-core and ketchup-brief|
+|Verification|empirical-verify and poteto-bot-core|
+|Publishing|ketchup-brief and empirical-verify|
+|Evidence|empirical-verify|
 |Maintenance|samwise-gardener and prose-diet|
+
+Pick the [MCP profile](ROLLOUT.md) independently of the skill kit. Neither a kit nor a profile changes a model or creates a new conversation.
 
 Use the smallest applicable subset. Open a fresh chat for a controlled check. For a clean baseline avoid telling the bot what tool to call. Only enable the full companion on bots permitted to inspect aggregate fleet metadata. Use **Roll back** for the most recent skill change. A prior skill or a changed backup must match its digest. Detach an owned MCP entry before moving a versioned installation.
 

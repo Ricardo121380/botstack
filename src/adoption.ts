@@ -1,17 +1,9 @@
 import { join } from 'node:path'
 import { lstatSync } from 'node:fs'
-import { cli, homes, roots, type Roots, type Runner } from './local.ts'
+import { cli, digest, homes, roots, type Roots, type Runner } from './local.ts'
 import { skills } from './library.ts'
-export const tools = [
-  'pstack_route',
-  'reframe_and_sharpen',
-  'verify_empirically',
-  'check_benchmark',
-  'coordinate_work',
-  'audit_bot_prose',
-  'bot_ketchup',
-  'bot_fleet_ops',
-]
+import { toolProfiles } from './profiles.ts'
+export const tools = toolProfiles.full
 export type WindowDays = 1 | 7 | 30
 export type UsageEvent = {
   name: string
@@ -79,28 +71,89 @@ export function summarize(events: UsageEvent[], since: number, now: number) {
     failureRate: finished ? Math.round((1000 * failed) / finished) / 10 : null,
   }
 }
-type Turn = { at: number; kind: string; input: number }
-export function contextEstimates(items: Turn[], since: number, now: number) {
-  // A context snapshot can include earlier turns. Never add snapshots together as spend.
-  const valid = items.filter(
-    (x) =>
-      Number.isSafeInteger(x.at) &&
-      x.at >= since &&
-      x.at <= now &&
-      x.kind === 'estimate' &&
-      Number.isSafeInteger(x.input) &&
-      x.input > 0,
-  )
-  if (!valid.length) return null
-  const sorted = valid.map((x) => x.input).sort((a, b) => a - b)
+type Turn = {
+  at: number
+  kind: string
+  input?: number
+  read?: number
+  created?: number
+  reported?: number
+  window?: number
+}
+const positive = (n: unknown): n is number =>
+  typeof n === 'number' && Number.isSafeInteger(n) && n > 0
+
+// Combine input fields within a single response only. Later turns can include the earlier ones.
+function reading(turn: Turn | undefined, since: number, now: number) {
+  if (!turn || !positive(turn.at) || turn.at < since || turn.at > now) return null
+  const { kind, input, read = 0, created = 0, reported, window } = turn
+  if (kind !== 'estimate' && kind !== 'report') return null
+  let tokens = reported
+  if (kind === 'estimate') {
+    if (input === undefined || ![input, read, created].every((n) => n === 0 || positive(n)))
+      return null
+    tokens = input + read + created
+  }
+  if (!positive(tokens)) return null
+  const handoff = tokens >= 450_000 || (positive(window) && tokens >= window * 0.9)
+  const action = handoff ? 'handoff' : tokens >= 300_000 ? 'prepare' : null
+  return { tokens, action, kind, at: turn.at } as const
+}
+
+export function contextEstimates(
+  items: Turn[],
+  since: number,
+  now: number,
+  kind: 'estimate' | 'report' = 'estimate',
+) {
+  const sorted = items
+    .flatMap((x) => {
+      const value = x.kind === kind && reading(x, since, now)
+      return value ? [value.tokens] : []
+    })
+    .sort((a, b) => a - b)
+  if (!sorted.length) return null
   return {
     samples: sorted.length,
     median: sorted[Math.ceil(sorted.length / 2) - 1],
     peak: sorted.at(-1)!,
   }
 }
+
+// Each entry is the newest completed root turn of a different open chat.
+// Never promote a historical peak to an active warning after a reset or an unknown reading.
+type Attention = {
+  ref: string
+  action: 'prepare' | 'handoff'
+  tokens: number
+  at: number
+  kind: 'report' | 'estimate'
+}
+export function contextPressure(
+  latest: (Turn | undefined)[],
+  since: number,
+  now: number,
+  onAlert?: (index: number, alert: Omit<Attention, 'ref'>) => void,
+) {
+  let measured = 0,
+    prepare = 0,
+    handoff = 0
+  for (const [i, turn] of latest.entries()) {
+    const sample = reading(turn, since, now)
+    if (!sample) continue
+    measured++
+    if (!sample.action) continue
+    if (sample.action === 'handoff') handoff++
+    else prepare++
+    onAlert?.(i, { ...sample, action: sample.action })
+  }
+  return { open: latest.length, measured, prepare, handoff }
+}
 type Row = {
   context?: ReturnType<typeof contextEstimates>
+  reportedContext?: ReturnType<typeof contextEstimates>
+  pressure?: ReturnType<typeof contextPressure>
+  attention?: Attention[]
   id: string
   status: 'ok' | 'partial' | 'unavailable'
   chats: number
@@ -108,17 +161,63 @@ type Row = {
   usage: ReturnType<typeof summarize> | null
 }
 export type Adoption = { days: WindowDays; at: number; rows: Row[]; offline: boolean }
-type Chat = { id: string; lastActivityAt: number }
-// Project only recognized tool metadata. No prompts, outputs, CLI command text or message bodies leave the adapter.
+type Chat = { id: string; lastActivityAt: number; closed?: boolean }
+// Never send the panel a chat ID or accept an arbitrary CLI target from it.
+const chatRef = (bot: string, chat: string, at: number) => digest(JSON.stringify([bot, chat, at]))
+
+export async function openContextChat(
+  bot: string,
+  ref: string,
+  root: Roots = roots(),
+  run: Runner = cli,
+) {
+  const local = homes(root)
+  const owners = local.filter((b) => b.id === bot)
+  const name = owners[0]?.name
+  if (
+    !name ||
+    name.startsWith('-') ||
+    owners.length !== 1 ||
+    local.filter((b) => b.name === name).length !== 1
+  )
+    throw Error('Local bot unavailable')
+  const data = await run(['bot', 'chats', '--bot', name, '--all'])
+  const matches: Chat[] =
+    data.bot === name && Array.isArray(data.chats)
+      ? data.chats.filter(
+          (c: Chat) =>
+            c?.closed === false &&
+            typeof c.id === 'string' &&
+            c.id &&
+            !c.id.startsWith('-') &&
+            positive(c.lastActivityAt) &&
+            chatRef(bot, c.id, c.lastActivityAt) === ref,
+        )
+      : []
+  if (matches.length !== 1) throw Error('Chat changed. Refresh Usage and try again.')
+  await run(['bot', 'chats', 'open', matches[0].id, '--bot', name, '--focus'])
+  return { opened: true }
+}
+// Restrict the projection to numeric counters. SQLite otherwise decodes a JSON boolean as 0 or 1.
+const counter = (field: string) =>
+  `CASE WHEN json_type(doc,'$.body.contextUsage.${field}')='integer'
+   THEN json_extract(doc,'$.body.contextUsage.${field}') END`
 const contextSql = `WITH recent AS (
-  SELECT CASE WHEN json_valid(ji.payload_json) THEN ji.payload_json END AS doc
+  SELECT ji.ordinal, CASE WHEN json_valid(ji.payload_json) THEN ji.payload_json END AS doc
   FROM journal_items ji JOIN journal_chat_state js USING(session_id,epoch)
   WHERE ji.session_id=? AND ji.kind='turn' AND ji.hidden=0 AND ji.root=1 AND ji.lifecycle_state='completed'
-  ORDER BY ji.ordinal DESC LIMIT 32
+  ORDER BY ji.ordinal DESC LIMIT ?
 )
-SELECT json_extract(doc,'$.body.contextUsage.used.capturedAt') AS at,
+SELECT ${counter('used.capturedAt')} AS at,
 json_extract(doc,'$.body.contextUsage.used.kind') AS kind,
-json_extract(doc,'$.body.contextUsage.used.usage.inputTokens') AS input FROM recent`
+${counter('used.usage.inputTokens')} AS input,
+${counter('used.usage.cacheReadInputTokens')} AS read,
+${counter('used.usage.cacheCreationInputTokens')} AS created,
+${counter('used.usedTokens')} AS reported,
+CASE json_extract(doc,'$.body.contextUsage.used.kind')
+  WHEN 'report' THEN ${counter('used.windowTokens')}
+  WHEN 'estimate' THEN ${counter('window.tokens')}
+END AS window FROM recent ORDER BY ordinal DESC`
 const sql = `WITH recent AS (
   SELECT ji.ordinal, ji.payload_json, ji.lifecycle_state
   FROM journal_items ji JOIN journal_chat_state js USING(session_id,epoch)
@@ -152,7 +251,7 @@ export async function adoption(
   }))
   const dbPath = join(root.data, 'agent-session-domain.db')
   const unavailable = { days, at: now, rows, offline: true }
-  const selected = new Map<string, string[]>(),
+  const selected = new Map<string, { history: string[]; open: Map<string, number> }>(),
     owners = new Map<string, string>()
   const duplicates = new Set<string>()
   try {
@@ -177,14 +276,18 @@ export async function adoption(
               typeof c?.id === 'string' &&
               c.id &&
               Number.isFinite(c.lastActivityAt) &&
-              c.lastActivityAt >= since,
+              c.lastActivityAt >= since &&
+              c.lastActivityAt <= now,
           )
           .sort((x, y) => y.lastActivityAt - x.lastActivityAt)
         const ids = [...new Set(recent.map((c) => c.id))]
         row.skipped =
           chats.filter((c) => !c?.id || !Number.isFinite(c.lastActivityAt)).length +
           Math.max(0, ids.length - 64)
-        selected.set(b.id, ids.slice(0, 64))
+        const open = new Map<string, number>()
+        for (const c of recent)
+          if (c.closed === false && !open.has(c.id)) open.set(c.id, c.lastActivityAt)
+        selected.set(b.id, { history: ids.slice(0, 64), open })
         for (const id of ids) {
           if (owners.has(id) && owners.get(id) !== b.id) duplicates.add(id)
           owners.set(id, b.id)
@@ -204,21 +307,29 @@ export async function adoption(
           'SELECT 1 FROM journal_chat_state WHERE session_id=? AND epoch IS NOT NULL',
         )
       for (const row of rows) {
-        const ids = selected.get(row.id)
-        if (!ids) continue
+        const group = selected.get(row.id)
+        if (!group) continue
+        const ids = group.history
         const events: UsageEvent[] = []
         const turns: Turn[] = []
+        const newest = new Map<string, Turn | undefined>()
         let budget = 3000
         for (const id of ids) {
-          if (duplicates.has(id) || budget <= 0 || !exists.get(id)) {
+          if (duplicates.has(id) || !exists.get(id)) {
             row.skipped++
             continue
           }
-          if (row.chats % 8 === 7) await new Promise<void>((resolve) => setImmediate(resolve))
+          if (newest.size % 8 === 7) await new Promise<void>((resolve) => setImmediate(resolve))
+          const samples = context.all(id, 32) as unknown as Turn[]
+          turns.push(...samples)
+          newest.set(id, samples[0])
+          if (budget <= 0) {
+            row.skipped++
+            continue
+          }
           const cap = Math.min(budget, 500)
           const items = stmt.all(id, cap + 1) as unknown as UsageEvent[]
           if (items.length > cap) row.skipped++
-          turns.push(...(context.all(id) as unknown as Turn[]))
           row.chats++
           budget -= Math.min(cap, items.length)
           for (const item of items.slice(0, cap)) {
@@ -227,6 +338,27 @@ export async function adoption(
           }
         }
         row.context = contextEstimates(turns, since, now)
+        row.reportedContext = contextEstimates(turns, since, now, 'report')
+        // The tool budget must not hide older open conversations. Only fetch their last row.
+        const open = [...group.open.keys()]
+        for (const id of open.slice(0, 256)) {
+          if (newest.has(id) || duplicates.has(id)) continue
+          if (newest.size % 16 === 15) await new Promise<void>((resolve) => setImmediate(resolve))
+          newest.set(id, context.get(id, 1) as Turn | undefined)
+        }
+        const attention: Attention[] = []
+        row.pressure = contextPressure(
+          open.map((id) => newest.get(id)),
+          since,
+          now,
+          (i, alert) => {
+            const id = open[i]
+            attention.push({ ...alert, ref: chatRef(row.id, id, group.open.get(id)!) })
+          },
+        )
+        row.attention = attention.sort((a, b) =>
+          a.action === b.action ? b.tokens - a.tokens : a.action === 'handoff' ? -1 : 1,
+        )
         row.status = row.skipped ? 'partial' : 'ok'
         if (ids.length && !row.chats) row.status = 'unavailable'
         if (row.status !== 'unavailable') row.usage = summarize(events, since, now)

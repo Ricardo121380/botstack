@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 · 2026-12-15
+
+- Added eight MCP profiles. Registration previews, discovery and dispatch share the same allowed tools. A new attachment in Manage starts with one verification tool. Existing full registrations still work.
+- Added Setup to check local registration commands and compare skill contents without exposing paths or file contents to the panel.
+- Added a local matched-chat comparison with reversed reviews, critical checks, context limits and a separate requirement for an observed call. Added offline controls for missing evidence, restricted dispatch and handoffs.
+- Separated reported context from estimated input. Flag recent open chats using the latest completed turn, show missing coverage and recheck chat ownership and activity before focusing a selected chat.
+- Added a five-field handoff draft with a UTF-8 byte limit. No automatic messages, session resets or new host grants.
+- Added an optional minimum remaining token reserve to holdout registration. A 21-session offline replay keeps a failed call and checks both the actual budget stop and an earlier stop with a reserve.
+
 ## 0.4.0 · 2026-12-14
 
 - Added separate token-budget and context views, including recognized tool definition reads, skill reads and calls.

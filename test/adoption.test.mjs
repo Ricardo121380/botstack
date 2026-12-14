@@ -7,7 +7,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { summarize, adoption } from '../src/adoption.ts'
+import {
+  summarize,
+  adoption,
+  contextEstimates,
+  contextPressure,
+  openContextChat,
+} from '../src/adoption.ts'
 import { record, history } from '../src/history.ts'
 import { assess, arms } from '../src/quality.ts'
 import { benchmark } from '../src/benchmark.ts'
@@ -167,6 +173,121 @@ test('journal reads only the selected live epochs and distinguishes loss from ze
   assert.doesNotMatch(JSON.stringify(r), /hidden-|secret/)
   await assert.rejects(adoption(2, root, run, 100))
 })
+test('estimates include cache fields, reports stay separate, and pressure has inclusive boundaries', () => {
+  const estimate = { at: 80, kind: 'estimate', input: 200000, read: 85000, created: 15000 }
+  const report = { at: 90, kind: 'report', input: 1, reported: 90000, window: 100000 }
+  const rows = [estimate, report, { ...report, reported: 0 }, { ...estimate, read: -1 }]
+  assert.deepEqual(contextEstimates(rows, 50, 100), { samples: 1, median: 300000, peak: 300000 })
+  assert.deepEqual(contextEstimates(rows, 50, 100, 'report'), {
+    samples: 1,
+    median: 90000,
+    peak: 90000,
+  })
+  const measure = (turn) => contextPressure([turn], 50, 100)
+  assert.equal(measure({ ...estimate, input: 199999 }).prepare, 0)
+  assert.equal(measure(estimate).prepare, 1)
+  assert.equal(measure({ ...estimate, input: 349999 }).handoff, 0)
+  assert.equal(measure({ ...estimate, input: 350000 }).handoff, 1)
+  assert.equal(measure({ ...report, reported: 89999 }).handoff, 0)
+  assert.equal(measure(report).handoff, 1)
+  assert.equal(measure({ ...report, window: 0 }).handoff, 0)
+  assert.deepEqual(contextPressure(rows, 50, 100), { open: 4, measured: 2, prepare: 1, handoff: 1 })
+  for (const bad of [
+    undefined,
+    { ...report, at: 101 },
+    { ...report, at: 49 },
+    { ...estimate, kind: 'unknown' },
+    { ...estimate, input: Number.MAX_SAFE_INTEGER },
+    { ...estimate, read: null },
+    { ...report, reported: '450000' },
+    { ...report, reported: true },
+    { ...report, reported: -5 },
+  ])
+    assert.deepEqual(measure(bad), { open: 1, measured: 0, prepare: 0, handoff: 0 })
+})
+
+test('handoffs use the newest open turn, independent of closed history, old peaks and tool sample caps', async (t) => {
+  const root = { data: temp(t), bots: temp(t) }
+  const dir = join(root.bots, 'single')
+  mkdirSync(dir)
+  writeFileSync(join(dir, 'bot.json'), JSON.stringify({ id: 'one', name: 'One', agent: 'fixture' }))
+  const path = join(root.data, 'agent-session-domain.db')
+  const db = new DatabaseSync(path)
+  db.exec(
+    'CREATE TABLE journal_items (session_id TEXT,epoch TEXT,ordinal INTEGER,kind TEXT,hidden INTEGER,root INTEGER,lifecycle_state TEXT,payload_json TEXT); CREATE TABLE journal_chat_state(session_id TEXT,epoch TEXT)',
+  )
+  const chats = []
+  const add = (id, closed, turns) => {
+    chats.push({ id, closed, lastActivityAt: 100, title: 'private title' })
+    db.prepare("INSERT INTO journal_chat_state VALUES(?,'current')").run(id)
+    const stmt = db.prepare(
+      "INSERT INTO journal_items VALUES (?,'current',?,'turn',0,1,'completed',?)",
+    )
+    for (const [i, used] of turns.entries()) {
+      const body = { contextUsage: { used, window: { tokens: 1000000 } }, text: 'private-marker' }
+      stmt.run(id, i, used === null ? 'invalid' : JSON.stringify({ body }))
+    }
+  }
+  const report = (usedTokens) => ({
+    kind: 'report',
+    capturedAt: 88,
+    usedTokens,
+    windowTokens: 100000,
+  })
+  const estimate = {
+    kind: 'estimate',
+    capturedAt: 80,
+    usage: { inputTokens: 50, cacheReadInputTokens: 400000, cacheCreationInputTokens: 50000 },
+  }
+  add('closed-private', true, [report(800000)])
+  add('dropped-private', false, [estimate, report(5)])
+  add('reset-private', false, [estimate, { kind: 'unknown', capturedAt: 89 }])
+  add('malformed-private', false, [estimate, null])
+  add('bad-number-private', false, [report(true)])
+  add('open-private', false, [report(90000)])
+  for (let i = 0; i < 58; i++) add('prior-' + i, true, [report(1)])
+  add('outside-history-private', false, [estimate])
+  db.close()
+  const run = async () => ({ bot: 'One', chats })
+  const before = readFileSync(path)
+  const result = await adoption(7, root, run, 100)
+  const row = result.rows[0]
+  assert.equal(row.reportedContext.peak, 800000)
+  assert.equal(row.context.peak, 450050)
+  assert.equal(row.chats, 64)
+  assert.equal(row.status, 'partial')
+  assert.deepEqual(row.pressure, { open: 6, measured: 3, prepare: 0, handoff: 2 })
+  assert.deepEqual(
+    row.attention.map((x) => [x.action, x.tokens, x.kind]),
+    [
+      ['handoff', 450050, 'estimate'],
+      ['handoff', 90000, 'report'],
+    ],
+  )
+  const opened = []
+  const navigation = async (args) => {
+    if (args[2] === 'open') {
+      opened.push(args)
+      return {}
+    }
+    return { bot: 'One', chats }
+  }
+  const ref = row.attention[1].ref
+  await openContextChat('one', ref, root, navigation)
+  assert.deepEqual(opened, [['bot', 'chats', 'open', 'open-private', '--bot', 'One', '--focus']])
+  await assert.rejects(openContextChat('one', 'open-private', root, navigation))
+  await assert.rejects(openContextChat('unknown', ref, root, navigation))
+  const target = chats.find((c) => c.id === 'open-private')
+  target.closed = true
+  await assert.rejects(openContextChat('one', ref, root, navigation))
+  target.closed = false
+  target.lastActivityAt++
+  await assert.rejects(openContextChat('one', ref, root, navigation))
+  assert.equal(opened.length, 1)
+  assert.deepEqual(readFileSync(path), before)
+  assert.doesNotMatch(JSON.stringify(result), /private/)
+})
+
 const fixture = () => {
   const runs = arms.flatMap((arm) =>
     ['a', 'b', 'c'].map((task) => ({
@@ -303,6 +424,11 @@ test('judge array and NDJSON are equivalent and incomplete rows never pass', () 
   const rows = [0, 1, 2].map((index) => ({ index, marks: [true, false, false, true, true] }))
   const lines = rows.map((r) => JSON.stringify(r)).join('\n')
   assert.deepEqual(parseGrades(lines, 3), parseGrades(JSON.stringify(rows), 3))
+  const block = '```json\n' + JSON.stringify(rows) + '\n```'
+  assert.deepEqual(parseGrades('Review complete.\n' + block, 3), rows)
+  assert.throws(() => parseGrades(block + '\n' + block, 3))
+  assert.throws(() => parseGrades('[]\n' + block, 3))
+  assert.throws(() => parseGrades(block + '\nMore rows', 3))
   assert.throws(() => parseGrades(lines, 4))
   assert.throws(() => parseGrades(JSON.stringify(rows.reverse()), 3))
   assert.throws(() => parseGrades('{"index":0,"marks":[1,0,0,0,1]}', 1))

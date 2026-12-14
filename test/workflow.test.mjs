@@ -17,7 +17,7 @@ const cases = {
   'perf-issue': ['加载性能优化', 'slow query'],
   feature: ['新增导出功能', 'implement export'],
   refactoring: ['重构状态机', 'refactor transitions'],
-  research: ['一手资料调研', 'research primary sources'],
+  research: ['检索一手资料', 'research primary sources'],
   eval: ['跨厂商盲评', 'blind review'],
   swarm: ['多 Agent 分片', 'parallel writers'],
   'autonomous-run': ['过夜运行', 'overnight maintenance'],
@@ -42,7 +42,7 @@ test('nine bilingual playbooks cover all 24 principles without universal injecti
   assert.throws(() => route(' '))
 })
 test('contracts preserve original text and read-only authority across automatic launches', () => {
-  const prompt = '只读调研，先不要修改任何文件'
+  const prompt = '只读检索，先不要修改任何文件'
   const cfg = { ...defaults, contract: true }
   const d = promptDecision(prompt, 'orchestration', cfg)
   assert.match(d.prompt, /Read only/)
@@ -217,7 +217,7 @@ test('stdio exposes the same assessment and planning results as the pure API', (
     .trim()
     .split('\n')
     .map((x) => JSON.parse(x).result)
-  assert.equal(output[0].serverInfo.version, '0.4.0')
+  assert.equal(output[0].serverInfo.version, '0.5.0')
   assert.equal(output[1].tools.length, 8)
   assert.deepEqual(JSON.parse(output[2].content[0].text), coordinate(base))
   assert.equal(JSON.parse(output[3].content[0].text).verdict, 'evidence-consistent')
@@ -247,7 +247,7 @@ test('compound prompts preserve bounded coordination and stop conditions', () =>
     coordinate({
       ...base,
       shards: [
-        { ...a, task: '只读调研' },
+        { ...a, task: '只读检索' },
         { ...b, scope: 'src/view', readOnly: true },
       ],
     }).parallel,

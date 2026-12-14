@@ -8,10 +8,38 @@ try {
   for (const dir of ['src', 'test', 'scripts']) cpSync(dir, join(tmp, dir), { recursive: true })
   for (const [name, file, pattern, replacement, suite = 'core'] of [
     [
+      'no call cannot qualify a new tool',
+      'rollout.ts',
+      /if \(!after.calls\)/,
+      'if (false)',
+      'roles',
+    ],
+    [
+      'restricted profiles enforce discovery and dispatch together',
+      'mcp.ts',
+      /allowed\.includes\(t\.name\)/,
+      'true',
+      'roles',
+    ],
+    [
+      'handoffs require every field',
+      'handoff.ts',
+      /bytes > checkpointLimit/,
+      'false',
+      'roles',
+    ],
+    [
       'budget stops before the next request at the exact cap',
       'budget.ts',
       /total >= cap/,
       'total > cap',
+      'budget',
+    ],
+    [
+      'a frozen turn reserve stops a request',
+      'budget.ts',
+      /if \(cap - total < reserve\)/,
+      'if (false)',
       'budget',
     ],
     [

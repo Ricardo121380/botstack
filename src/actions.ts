@@ -5,6 +5,7 @@ import { mkdirSync, lstatSync, renameSync, writeFileSync, unlinkSync } from 'nod
 import { homes, regular, digest, type Roots, type Runner, within } from './local.ts'
 import { leak, privatePath, safe, type Routine } from './core.ts'
 import { roles, skillText, templates, type Action } from './library.ts'
+import { companionCommand, profileKey, registeredProfile, toolProfiles } from './profiles.ts'
 
 function stat(p: string) {
   return lstatSync(p, { throwIfNoEntry: false })
@@ -145,11 +146,12 @@ export function controller(root: Roots, run: Runner, profiles: () => string, pol
       throw Error('Select a local bot')
     if (kind === 'attach' || kind === 'detach') {
       const file = fileURLToPath(new URL('./mcp.ts', import.meta.url))
-      if (/["\r\n]/.test(file)) throw Error('Unsupported server path')
-      const detail = 'node ' + file
+      if (homes(root).filter((h) => h.name === b.name).length !== 1)
+        throw Error('Ambiguous local bot name')
       const readTools = () => run(['bot', 'tools', '--bot', b.name])
       const t = await readTools()
-      const own = t.own.find((x: { name: string }) => x.name === 'botstack')
+      const matches: { remote: boolean; detail: string }[] = t.own.filter((x: { name: string }) => x.name === 'botstack')
+      const own = matches[0]
       const adding = kind === 'attach'
       if (
         adding &&
@@ -158,24 +160,34 @@ export function controller(root: Roots, run: Runner, profiles: () => string, pol
           t.hostMcpServers !== false)
       )
         throw Error('Check inherited tools or existing name first')
-      if (!adding && (!own || own.remote || own.detail !== detail))
+      const profile = adding
+        ? profileKey(value || 'full')
+        : matches.length === 1 && own.remote === false && registeredProfile(file, own.detail)
+      if (!profile)
         throw Error('Only this local companion may be detached')
+      const { command, detail } = companionCommand(file, profile)
+      const names = toolProfiles[profile]
       const argv = adding
-        ? ['bot', 'tools', 'add', /\s/.test(file) ? 'node "' + file + '"' : detail, '--name', 'botstack']
+        ? ['bot', 'tools', 'add', command, '--name', 'botstack']
         : ['bot', 'tools', 'rm', 'botstack']
       return {
-        stamp: digest(JSON.stringify([target, b.name, argv, own?.detail, t.hostMcpServers])),
+        stamp: digest(JSON.stringify([target, b.name, argv, names, own?.detail, t.hostMcpServers])),
         diff:
           b.name +
           ' · own MCP server\n' +
           (adding ? '+ ' : '− ') +
           detail +
-          '\nOther servers and inheritance unchanged. Local metadata becomes available to this bot when attached.',
+          '\nProfile · ' + profile + '\n' + names.join(', ') +
+          '\nOther servers and inheritance unchanged. ' +
+          (profile === 'full' ? 'Includes local bot and work metadata.' :
+            names.includes('bot_ketchup') ? 'Includes local item status and pseudonymous owners.' :
+            'Only caller-supplied inputs. No fleet or inbox tools.'),
         apply: async () => {
           await run([...argv, '--bot', b.name])
-          const observed = await readTools(),
-            entry = observed.own.find((x: { name: string }) => x.name === 'botstack')
-          if (adding ? !entry || entry.detail !== detail || observed.problems?.botstack : !!entry)
+          const observed = await readTools()
+          const entries = observed.own.filter((x: { name: string }) => x.name === 'botstack')
+          if (adding ? entries.length !== 1 || entries[0].remote ||
+            registeredProfile(file, entries[0].detail) !== profile || observed.problems?.botstack : entries.length)
             throw Error('Check current MCP registration before retrying')
         },
       }
