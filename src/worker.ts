@@ -1,3 +1,7 @@
+import { loadPolicy, policyHash } from './policy.ts'
+import { inspectMemory, type Fingerprint } from './snapshot.ts'
+import { discoverEpisodes, projectPath, readEpisode, decisions } from './episode.ts'
+import { proposeCheckpoint } from './checkpoint.ts'
 import { adoption, openContextChat, type Adoption, type WindowDays } from './adoption.ts'
 import { readiness } from './readiness.ts'
 import { brief } from './brief.ts'
@@ -12,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import {
   cli,
+  digest,
   diagnostics,
   linkedFile,
   homes,
@@ -46,6 +51,68 @@ export default async function activate(orca: OrcaWorkerApi) {
       config = { ...defaults, ...(await orca.host.call('settings.get', {})).settings }
   }
   await configure()
+  active = await current().catch(() => undefined)
+  const workspace = () =>
+    active && (!active.hostId || active.hostId === 'local') ? active.path : undefined
+  const rules = () => loadPolicy(workspace(), config.policyPath)
+  let instructions = new Map<string, { key?: string; ack?: Fingerprint }>()
+  let usage: Adoption | undefined
+  let memory: Board['memory'] = []
+  let episodes: Board['episodes'] = []
+  let hash = ''
+  const projects = new Map<string, string>()
+  function inspectWorkspace() {
+    const rootPath = workspace()
+    projects.clear()
+    episodes = []
+    const policy = rules()
+    const h = policyHash(policy)
+    hash = h.short
+    memory = homes(root).map((b) => ({
+      id: b.id,
+      ...inspectMemory(b.dir, policy, instructions.get(b.id)?.key, instructions.get(b.id)?.ack),
+    }))
+    if (!rootPath) return
+    for (const dir of discoverEpisodes(rootPath)) {
+      try {
+        const { state, consistent, policyStale } = readEpisode(
+          projectPath(rootPath, dir),
+          'compact',
+          h.full,
+        )
+        const id = digest(JSON.stringify([rootPath, dir, state]))
+        projects.set(id, dir)
+        episodes.push({
+          id,
+          name: safe(state.episode || dir),
+          rev: state.rev,
+          active: decisions(state).length,
+          consistent,
+          policyStale: !!policyStale,
+        })
+      } catch {
+        last?.missing.push('Invalid episode')
+      }
+    }
+  }
+  orca.panels.handle('episodeBrief', async ({ id }) => {
+    const dir = projects.get(id),
+      base = workspace()
+    if (!base || !dir || (await current())?.id !== active?.id) throw Error('Refresh workspace')
+    const { state, consistent, policyStale } = readEpisode(
+      projectPath(base, dir),
+      'compact',
+      policyHash(rules()).full,
+    )
+    if (!consistent || policyStale || digest(JSON.stringify([base, dir, state])) !== id)
+      throw Error('Refresh and reconcile episode')
+    const proposal = proposeCheckpoint(state, 'handoff', {
+      statePath: (dir === '.' ? '' : dir.replaceAll('\\', '/') + '/') + 'plan/STATE.json',
+    })
+    const text = JSON.stringify(proposal.brief, null, 2)
+    if (text.length > 32000) throw Error('Oversized brief')
+    return { text }
+  })
   orca.settings.onDidChange(() => {
     void configure().catch(() => {
       stats.warnings++
@@ -75,7 +142,20 @@ export default async function activate(orca: OrcaWorkerApi) {
   orca.panels.handle('adoption', ({ days }) => {
     let scan = scans.get(days)
     if (!scan) {
-      scan = adoption(days).finally(() => scans.delete(days))
+      const version = events
+      const observed = new Map<string, { key?: string; ack?: Fingerprint }>()
+      scan = adoption(days, root, cli, Date.now(), rules(), (id, key, ack) => {
+        observed.set(id, { key, ack })
+      })
+        .then((report) => {
+          if (version !== events) return report
+          instructions = report.offline ? new Map() : observed
+          memory = memory?.map((m) => ({ ...m, ...report.rows.find((r) => r.id === m.id)?.memory }))
+          usage = report
+          status()
+          return report
+        })
+        .finally(() => scans.delete(days))
       scans.set(days, scan)
     }
     return scan
@@ -94,6 +174,13 @@ export default async function activate(orca: OrcaWorkerApi) {
   orca.panels.handle('evidence', ({ map, claim }) => verify(map, claim))
   const status = () => {
     if (!orca.host.has('statusBar.update')) return
+    const reports = usage && !usage.offline ? usage.rows.filter((r) => r.signals) : []
+    const handoffs = reports.reduce(
+      (n, r) => n + (r.pressure?.handoff ?? 0) + (r.signals?.workerHandoff ?? 0),
+      0,
+    )
+    const compacted = reports.reduce((n, r) => n + (r.signals?.compacted ?? 0), 0)
+    const conflicts = memory?.reduce((n, m) => n + m.conflicts, 0) ?? 0
     const text =
       'BotStack · ' +
       (last?.needs ?? '?') +
@@ -101,13 +188,29 @@ export default async function activate(orca: OrcaWorkerApi) {
       (last?.over ?? '?') +
       ' over · ' +
       stats.blocks +
-      ' blocked'
+      ' blocked · ' +
+      (reports.length ? handoffs : '?') +
+      ' handoff · ' +
+      (reports.length ? compacted : '?') +
+      ' compacted · ' +
+      conflicts +
+      ' conflicts'
     void orca.host
       .call('statusBar.update', {
         id: 'health',
         text,
-        tone: stats.blocks || stats.warnings || last?.needs ? 'warning' : 'neutral',
-        tooltip: stats.last || 'Open BotStack',
+        tone:
+          handoffs || compacted || conflicts || stats.blocks || stats.warnings || last?.needs
+            ? 'warning'
+            : 'neutral',
+        tooltip: [
+          stats.last || 'Open BotStack',
+          text,
+          hash ? 'Policy ' + hash : 'Policy unknown',
+          reports.length
+            ? 'Usage · ' + usage?.days + 'd · ' + new Date(usage!.at).toLocaleString()
+            : 'Refresh Adoption → Usage',
+        ].join(' · '),
       })
       .catch(() => {})
   }
@@ -126,11 +229,18 @@ export default async function activate(orca: OrcaWorkerApi) {
   }
   orca.hooks.on('agent.prompt.before', (e, next) =>
     decide(() => {
-      const d = promptDecision(e.prompt, e.inputKind, config)
+      const automatic = ['launch', 'orchestration'].includes(e.inputKind)
+      const policy = automatic && (config.policyGuard || config.versionPointer) ? rules() : {}
+      const d = promptDecision(e.prompt, e.inputKind, config, policy)
+      if ('warning' in d && d.warning) {
+        stats.warnings++
+        stats.last = d.warning
+        setImmediate(status)
+      }
       if (d.deny) return deny(d.deny)
       verification(e.terminalId, verificationOnly.test(e.prompt))
       if (d.prompt) {
-        stats.contracts++
+        if (config.contract) stats.contracts++
         if (d.lean) {
           stats.lean++
           stats.avoided += d.avoided ?? 0
@@ -183,6 +293,14 @@ export default async function activate(orca: OrcaWorkerApi) {
       pending = (async () => {
         active = await current().catch(() => undefined)
         last = await snapshot(root, cli, config.byteLimit, active)
+        try {
+          inspectWorkspace()
+        } catch {
+          hash = ''
+          memory = []
+          episodes = []
+          last.missing.push('Policy unavailable')
+        }
         status()
         return last
       })().finally(() => {
@@ -203,6 +321,8 @@ export default async function activate(orca: OrcaWorkerApi) {
   }
   orca.events.on('workspace.changed', () => {
     events++
+    usage = undefined
+    instructions.clear()
     schedule()
   })
   timer = setInterval(schedule, 90000)
@@ -215,7 +335,11 @@ export default async function activate(orca: OrcaWorkerApi) {
     await cli(['plugin', 'open', matches[0].pluginKey, '--panel', 'botstack'])
     return 'BotStack'
   })
-  orca.panels.handle('entry', () => ({ root: fileURLToPath(new URL('../', import.meta.url)) }))
+  orca.panels.handle('entry', () => ({
+    policyPath: config.policyPath,
+    workspace: workspace(),
+    root: fileURLToPath(new URL('../', import.meta.url)),
+  }))
   orca.panels.handle('metrics', async () => {
     const s = last ?? (await refresh())
     return {
@@ -254,7 +378,16 @@ export default async function activate(orca: OrcaWorkerApi) {
     } catch {
       bias.push('Invalid routing profile JSON')
     }
-    return { ...s, policy: policy(), stats: { ...stats }, routes, bias }
+    return {
+      ...s,
+      policyHash: hash,
+      memory,
+      episodes,
+      policy: policy(),
+      stats: { ...stats },
+      routes,
+      bias,
+    }
   })
   orca.panels.handle('health', async () => {
     const d = await diagnostics()

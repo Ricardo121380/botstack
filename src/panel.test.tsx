@@ -45,7 +45,7 @@ test('Manage chooses limited MCP scope and requires a separate confirmation', as
   })
   try {
     await view.press({ text: 'Manage' })
-    assert.ok(view.find({ text: 'verify_empirically' }))
+    assert.ok(view.find({ text: /verify_empirically · policy_check/ }))
     await view.select({ label: 'MCP profile' }, 'publishing')
     assert.ok(view.find({ text: /Includes local inbox/ }))
     await view.press({ text: 'Preview MCP' })
@@ -281,5 +281,28 @@ test('Plan only computes lean preview on explicit request', async () => {
     assert.deepEqual(v.errors, [])
   } finally {
     await v.unmount()
+  }
+})
+test('Fleet reports memory conflicts and Plan previews one verified episode', async () => {
+  const view = await mount(panel, {
+    host: mockHost({
+      requests: {
+        fleet: demo(),
+        episodeBrief: ({ id }) => {
+          assert.equal(id, 'sample')
+          return { text: 'plan/STATE.json · rev 3' }
+        },
+      },
+    }),
+  })
+  try {
+    await view.press({ text: 'Fleet' })
+    assert.ok(view.find({ text: /MEMORY.md 1 conflicts/ }))
+    await view.press({ text: 'Plan' })
+    await view.press({ text: 'Preview episode handoff' })
+    assert.ok(String(view.find({ type: 'CodeView' })?.props.code).includes('plan/STATE.json'))
+    assert.deepEqual(view.errors, [])
+  } finally {
+    await view.unmount()
   }
 })

@@ -32,11 +32,11 @@ try {
     capabilities: {},
     clientInfo: { name: 'smoke', version: '1' },
   })
-  assert.equal(init.serverInfo.version, '0.5.0')
+  assert.equal(init.serverInfo.version, '0.6.0')
   console.log(init.serverInfo, init.protocolVersion)
   child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
   const { tools } = await rpc('tools/list', {})
-  assert.equal(tools.length, 8)
+  assert.equal(tools.length, 13)
   console.log('tools', tools.length)
   assert.equal((await call('pstack_route', { goal: 'fix latency' })).playbook, 'perf-issue')
   assert.equal((await call('reframe_and_sharpen', { goal: 'inspect a bot' })).executed, false)

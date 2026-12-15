@@ -195,7 +195,13 @@ function content(s: Board) {
                 ? 'Includes local fleet, prose audit and inbox access.'
                 : toolProfiles[read(profile)].includes('bot_ketchup')
                   ? 'Includes local inbox status and item numbers.'
-                  : 'Uses supplied data only.'}{' '}
+                  : read(profile) === 'verification'
+                    ? 'Workspace policy and blind episode metadata.'
+                    : toolProfiles[read(profile)].includes('checkpoint_propose')
+                      ? 'Workspace policy and episode state.'
+                      : toolProfiles[read(profile)].includes('policy_check')
+                        ? 'Can read workspace policy.'
+                        : 'Uses supplied data only.'}{' '}
               Skills are reviewed separately.
             </Text>
             <Row gap="xs" wrap>
@@ -414,6 +420,14 @@ function content(s: Board) {
       )}
       {p === 'Fleet' && (
         <Stack gap="md">
+          <Heading level={3}>Policy · {s.policyHash || 'unknown'}</Heading>
+          {s.memory?.map((m) => (
+            <Text key={m.id} tone={m.conflicts ? 'warning' : 'neutral'}>
+              {s.fleet.find((b) => !b.server && b.id === m.id)?.name ?? 'Local bot'} · {m.freshness}{' '}
+              · MEMORY.md {m.conflicts} conflicts{' '}
+              {m.lines.length ? '· L' + m.lines.join(', L') : ''}
+            </Text>
+          ))}
           {s.workspace && (
             <Stack>
               <Text>

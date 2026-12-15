@@ -2,7 +2,11 @@ import { contractFor, prefix } from './workflow.ts'
 import { brief } from './brief.ts'
 import { digest } from './local.ts'
 import { leak, limit } from './core.ts'
+import { lintPolicyText, policyHash, type Policy } from './policy.ts'
 export const defaults = {
+  policyPath: '',
+  policyGuard: true,
+  versionPointer: false,
   promptGuard: true,
   contract: false,
   leanAdvice: false,
@@ -20,7 +24,28 @@ export const defaults = {
   profiles: '{}',
 }
 export type Settings = typeof defaults
-export function promptDecision(prompt: string, kind: string, s: Settings) {
+export function promptDecision(prompt: string, kind: string, s: Settings, policy: Policy = {}) {
+  const automatic = ['launch', 'orchestration'].includes(kind) && !!prompt.trim()
+  const warning =
+    automatic && s.policyGuard && lintPolicyText(prompt, policy).length
+      ? 'Model or effort conflicts with policy'
+      : undefined
+  if (warning && s.strict) return { deny: warning }
+  const clean =
+    automatic && s.versionPointer
+      ? prompt.replace(/^\[botstack policy=[a-f0-9]{12}\]\n/, '')
+      : prompt
+  const d = contractDecision(clean, kind, s)
+  if (d.deny) return d
+  const pointer =
+    automatic && s.versionPointer ? '[botstack policy=' + policyHash(policy).short + ']\n' : ''
+  return {
+    ...d,
+    ...(warning ? { warning } : {}),
+    ...(pointer ? { prompt: pointer + (d.prompt ?? clean) } : {}),
+  }
+}
+function contractDecision(prompt: string, kind: string, s: Settings) {
   if (!s.promptGuard) return {}
   const patterns = s.blockedText
     .split('\n')

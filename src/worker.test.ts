@@ -195,3 +195,24 @@ test('lean preview matches enabled hooks, leaves personal prompts alone and hono
     await w.deactivate()
   }
 })
+test('strict policy guards automatic effort flags and prefixes clean prompts once', async () => {
+  const w = await mountWorker(worker, {
+    host: mockHost({ settings: { strict: true, versionPointer: true } }),
+  })
+  try {
+    const p = {
+      agent: 'codex',
+      terminalId: 'fixture',
+      inputKind: 'launch' as const,
+      prompt: '--effort ultra, ban max',
+    }
+    assert.equal((await w.hooks.fire('agent.prompt.before', p)).kind, 'deny')
+    const d = await w.hooks.fire('agent.prompt.before', { ...p, prompt: 'Review chapter' })
+    assert.ok(
+      d.kind === 'continue' &&
+        /^\[botstack policy=[a-f0-9]{12}\]\nReview chapter$/.test(d.event.prompt),
+    )
+  } finally {
+    await w.deactivate()
+  }
+})

@@ -1,3 +1,7 @@
+import { pressureAction, pressureScanner, type emptyPressure } from './pressure.ts'
+import { loadPolicy, canonical, matchesHash, policyHash, type Policy } from './policy.ts'
+import { inspectMemory, type Fingerprint } from './snapshot.ts'
+import { readiness } from './readiness.ts'
 import { join } from 'node:path'
 import { lstatSync } from 'node:fs'
 import { cli, digest, homes, roots, type Roots, type Runner } from './local.ts'
@@ -13,6 +17,9 @@ export type UsageEvent = {
   state: string
   at: number
   error?: number
+  synthetic?: number
+  receipt?: string
+  ackState?: string
 }
 export function summarize(events: UsageEvent[], since: number, now: number) {
   const counts: Record<string, number> = {},
@@ -84,7 +91,12 @@ const positive = (n: unknown): n is number =>
   typeof n === 'number' && Number.isSafeInteger(n) && n > 0
 
 // Combine input fields within a single response only. Later turns can include the earlier ones.
-function reading(turn: Turn | undefined, since: number, now: number) {
+function reading(
+  turn: Turn | undefined,
+  since: number,
+  now: number,
+  thresholds?: Policy['contextThresholds'],
+) {
   if (!turn || !positive(turn.at) || turn.at < since || turn.at > now) return null
   const { kind, input, read = 0, created = 0, reported, window } = turn
   if (kind !== 'estimate' && kind !== 'report') return null
@@ -95,8 +107,7 @@ function reading(turn: Turn | undefined, since: number, now: number) {
     tokens = input + read + created
   }
   if (!positive(tokens)) return null
-  const handoff = tokens >= 450_000 || (positive(window) && tokens >= window * 0.9)
-  const action = handoff ? 'handoff' : tokens >= 300_000 ? 'prepare' : null
+  const action = pressureAction(tokens, window, thresholds)
   return { tokens, action, kind, at: turn.at } as const
 }
 
@@ -134,12 +145,13 @@ export function contextPressure(
   since: number,
   now: number,
   onAlert?: (index: number, alert: Omit<Attention, 'ref'>) => void,
+  thresholds?: Policy['contextThresholds'],
 ) {
   let measured = 0,
     prepare = 0,
     handoff = 0
   for (const [i, turn] of latest.entries()) {
-    const sample = reading(turn, since, now)
+    const sample = reading(turn, since, now, thresholds)
     if (!sample) continue
     measured++
     if (!sample.action) continue
@@ -150,6 +162,14 @@ export function contextPressure(
   return { open: latest.length, measured, prepare, handoff }
 }
 type Row = {
+  signals?: ReturnType<typeof emptyPressure>
+  memory?: ReturnType<typeof inspectMemory>
+  stages?: {
+    installed: boolean | null
+    discovered: number
+    invoked: { production: number; synthetic: number; unclassified: number }
+    acked: number
+  }
   context?: ReturnType<typeof contextEstimates>
   reportedContext?: ReturnType<typeof contextEstimates>
   pressure?: ReturnType<typeof contextPressure>
@@ -231,13 +251,61 @@ SELECT json_extract(doc,'$.observedAt') AS at, json_extract(doc,'$.body.name') A
  json_extract(doc,'$.body.input.ServerName') AS server,
  json_extract(doc,'$.body.input.ToolName') AS tool,
  coalesce(json_extract(doc,'$.body.input.file_path'),json_extract(doc,'$.body.input.Path'),json_extract(doc,'$.body.input.path'),json_extract(doc,'$.body.input.AbsolutePath')) AS path,
+ coalesce(json_extract(doc,'$.body.input.synthetic'),json_extract(doc,'$.body.input.Arguments.synthetic'),json_extract(doc,'$.body.synthetic')) AS synthetic,
+ CASE WHEN json_extract(doc,'$.body.name') LIKE '%receipt_ack' OR json_extract(doc,'$.body.input.ToolName')='receipt_ack' THEN substr(json_extract(doc,'$.body.output'),1,4096) END AS receipt,
+ CASE WHEN json_extract(doc,'$.body.name') LIKE '%receipt_ack' OR json_extract(doc,'$.body.input.ToolName')='receipt_ack' THEN substr(coalesce(json_extract(doc,'$.body.input.state'),json_extract(doc,'$.body.input.Arguments.state')),1,16384) END AS ackState,
  coalesce(json_extract(doc,'$.body.isError'),0) AS error
 FROM fields`
+function confirmed(e: UsageEvent, id: string, name: string) {
+  if (
+    !e.receipt ||
+    e.error ||
+    e.state !== 'completed' ||
+    e.synthetic ||
+    !summarize([e], e.at, e.at).counts.receipt_ack
+  )
+    return false
+  try {
+    const output = JSON.parse(e.receipt)
+    const value = output.content?.[0]?.text ?? output[0]?.text ?? output
+    const { bot, policyHash, episodeRev, stateDigest, ackDigest, status } =
+      typeof value === 'string' ? JSON.parse(value) : value
+    if (
+      status !== 'acked' ||
+      ![id, name, 'bot-' + digest(id).slice(0, 12)].includes(bot) ||
+      !Number.isSafeInteger(episodeRev) ||
+      episodeRev < 0 ||
+      !/^([a-f0-9]{12}|[a-f0-9]{64})$/.test(policyHash) ||
+      !/^[a-f0-9]{64}$/.test(stateDigest) ||
+      digest(canonical({ bot, policyHash, episodeRev, stateDigest })) !== ackDigest
+    )
+      return false
+    const state = e.ackState ? JSON.parse(e.ackState) : undefined
+    if (
+      state &&
+      (digest(canonical(state)) !== stateDigest ||
+        state.rev !== episodeRev ||
+        typeof state.policyHash !== 'string' ||
+        !(matchesHash(state.policyHash, policyHash) || matchesHash(policyHash, state.policyHash)))
+    )
+      return false
+    return {
+      policyHash,
+      soulHash: state?.soulHash,
+      memoryHash: state?.memoryHash,
+      instructionsKey: state?.instructionsKey,
+    }
+  } catch {
+    return false
+  }
+}
 export async function adoption(
   days: WindowDays,
   root: Roots = roots(),
   run: Runner = cli,
   now = Date.now(),
+  policy: Policy = loadPolicy(),
+  onInstructions?: (id: string, key: string | undefined, ack?: Fingerprint) => void,
 ): Promise<Adoption> {
   if (![1, 7, 30].includes(days)) throw Error('Use 1, 7 or 30 days')
   const bots = homes(root),
@@ -295,12 +363,16 @@ export async function adoption(
       } catch {}
     }
   }
-  await Promise.all(Array.from({ length: 3 }, collect))
+  const [setup] = await Promise.all([
+    readiness(root, run),
+    Promise.all(Array.from({ length: 3 }, collect)),
+  ])
   try {
     const { DatabaseSync } = await import('node:sqlite')
     const db = new DatabaseSync(dbPath, { readOnly: true })
     try {
       db.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=50')
+      const scan = pressureScanner(db, dbPath, since, now, policy.contextThresholds)
       const stmt = db.prepare(sql),
         context = db.prepare(contextSql),
         exists = db.prepare(
@@ -310,6 +382,13 @@ export async function adoption(
         const group = selected.get(row.id)
         if (!group) continue
         const ids = group.history
+        const excluded = new Set([
+          ...duplicates,
+          ...[...owners.keys()].filter((id) => owners.get(id) !== row.id),
+        ])
+        const { result, instructionsKey } = scan(ids, excluded)
+        row.signals = result
+        const owner = bots.find((b) => b.id === row.id)!
         const events: UsageEvent[] = []
         const turns: Turn[] = []
         const newest = new Map<string, Turn | undefined>()
@@ -355,13 +434,50 @@ export async function adoption(
             const id = open[i]
             attention.push({ ...alert, ref: chatRef(row.id, id, group.open.get(id)!) })
           },
+          policy.contextThresholds,
         )
         row.attention = attention.sort((a, b) =>
           a.action === b.action ? b.tokens - a.tokens : a.action === 'handoff' ? -1 : 1,
         )
         row.status = row.skipped ? 'partial' : 'ok'
         if (ids.length && !row.chats) row.status = 'unavailable'
-        if (row.status !== 'unavailable') row.usage = summarize(events, since, now)
+        if (row.status !== 'unavailable') {
+          row.usage = summarize(events, since, now)
+          const installed = setup.find((b) => b.id === row.id)
+          const production = summarize(
+            events.filter((e) => e.synthetic === 0),
+            since,
+            now,
+          ).calls
+          const synthetic = summarize(
+            events.filter((e) => e.synthetic === 1),
+            since,
+            now,
+          ).calls
+          const hash = policyHash(policy).full
+          const receipts = events
+            .filter((e) => e.at >= since && e.at <= now && e.receipt)
+            .sort((a, b) => b.at - a.at)
+            .flatMap((e) => {
+              const ack = confirmed(e, row.id, owner.name)
+              return ack ? [ack] : []
+            })
+          onInstructions?.(row.id, instructionsKey, receipts[0])
+          row.memory = inspectMemory(owner.dir, policy, instructionsKey, receipts[0])
+          row.stages = {
+            installed:
+              !installed || ['unknown', 'unverified'].includes(installed.state)
+                ? null
+                : installed.matched.length > 0 && ['own', 'inherited'].includes(installed.state),
+            discovered: row.usage.schemaReads,
+            invoked: {
+              production,
+              synthetic,
+              unclassified: row.usage.calls - production - synthetic,
+            },
+            acked: receipts.filter((r) => matchesHash(r.policyHash, hash)).length,
+          }
+        }
         await new Promise<void>((resolve) => setImmediate(resolve))
       }
       return { days, at: now, rows, offline: false }

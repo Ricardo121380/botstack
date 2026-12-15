@@ -1,0 +1,154 @@
+import { lstatSync } from 'node:fs'
+import { resolve, isAbsolute } from 'node:path'
+import { digest, regular, within } from './local.ts'
+
+export type Policy = {
+  bannedModels?: string[]
+  bannedEfforts?: string[]
+  bannedRules?: string[]
+  models?: {
+    bannedRoutineModels?: string[]
+    codexEfforts?: {
+      bannedRoutine?: string[]
+    }
+  }
+  contextThresholds?: {
+    prepare?: number
+    handoff?: number
+    prepareTokens?: number
+    handoffTokens?: number
+    prepareRatio?: number
+    handoffRatio?: number
+    hardAutoCompactFallbackTokens?: number
+    hardAutoCompactFallbackRatio?: number
+    rotateOnGateTransition?: boolean
+    rotateOnMajorRejection?: boolean
+  }
+}
+export function canonical(value: unknown): string {
+  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']'
+  if (value && typeof value === 'object')
+    return (
+      '{' +
+      Object.entries(value)
+        .filter(([, v]) => v !== undefined)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([k, v]) => JSON.stringify(k) + ':' + canonical(v))
+        .join(',') +
+      '}'
+    )
+  return JSON.stringify(value)
+}
+export function policyHash(policy: Policy) {
+  const full = digest(canonical(policy))
+  return { full, short: full.slice(0, 12) }
+}
+export function matchesHash(value: unknown, full: string) {
+  return value === full || value === full.slice(0, 12)
+}
+export function checkedPolicy(value: unknown): Policy {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Invalid policy')
+  const p = value as Policy
+  for (const list of [
+    p.bannedModels,
+    p.bannedEfforts,
+    p.bannedRules,
+    p.models?.bannedRoutineModels,
+    p.models?.codexEfforts?.bannedRoutine,
+  ])
+    if (
+      list !== undefined &&
+      (!Array.isArray(list) ||
+        list.length > 128 ||
+        list.some((x) => typeof x !== 'string' || !x.trim() || x.length > 128))
+    )
+      throw Error('Invalid ban list')
+  const t = p.contextThresholds
+  if (
+    t !== undefined &&
+    (!t ||
+      typeof t !== 'object' ||
+      Array.isArray(t) ||
+      Object.entries(t).some(([key, v]) =>
+        key.startsWith('rotateOn')
+          ? typeof v !== 'boolean'
+          : typeof v !== 'number' || !Number.isFinite(v) || v <= 0 || (key.endsWith('Ratio') && v > 1),
+      ))
+  )
+    throw Error('Invalid thresholds')
+  return p
+}
+export function loadPolicy(workspace?: string, policyPath = ''): Policy {
+  for (const file of policyPath
+    ? [policyPath]
+    : ['tools/orca-bots/shared/policy.json', 'policy.json']) {
+    if (!workspace && !isAbsolute(file)) continue
+    const path = resolve(workspace || '.', file)
+    if (!lstatSync(path, { throwIfNoEntry: false })) continue
+    if (!isAbsolute(file) && !within(workspace!, path)) throw Error('Policy outside workspace')
+    return checkedPolicy(JSON.parse(regular(path)))
+  }
+  return { bannedModels: [], bannedEfforts: ['max', 'ultra'] }
+}
+
+const pBannedModels = (policy: Policy) =>
+  policy.bannedModels ?? policy.models?.bannedRoutineModels ?? []
+const pBannedEfforts = (policy: Policy) =>
+  policy.bannedEfforts ?? policy.models?.codexEfforts?.bannedRoutine ?? ['max', 'ultra']
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+export function lintPolicyText(text: string, policy: Policy) {
+  const violations: { line: number; code: string }[] = []
+  const lists = [
+    ['model', pBannedModels(policy)],
+    ['effort', pBannedEfforts(policy)],
+    ['rule', policy.bannedRules ?? []],
+  ] as const
+  const lines = text.split(/\r?\n/)
+  for (const [code, values] of lists) {
+    if (!values.length) continue
+    const pattern = new RegExp(
+      '(?<![\\w.#-])(?:' + values.map(escape).join('|') + ')(?![\\w-]|\\.\\w)',
+      'gi',
+    )
+    for (const [i, line] of lines.entries()) {
+      for (const match of line.matchAll(pattern)) {
+        const before = line
+          .slice(Math.max(0, match.index! - 192), match.index)
+          .split(/[,，;；。!?！？|]|\b(?:but|then|instead)\b|但是|改为|改用|转为/i)
+          .at(-1)!
+        const after = line.slice(
+          match.index! + match[0].length,
+          match.index! + match[0].length + 96,
+        )
+        const flag = /--(?:model|effort)(?:\s*=\s*|\s+)["'`]?$/i.test(before)
+        if (
+          !flag &&
+          (/^\s*(?:(?:low|medium|high|xhigh|max|ultra)\s*)?(?:改为|改用|转为|→|->|已废弃|已撤销)/.test(
+            after,
+          ) ||
+            /(?:禁止|禁用|严禁|不得|不用|不要|不可|不挂|停用|撤销|废弃|覆盖旧版|0\s*%|\b(?:ban(?:ned)?|never|avoid|not|disable[d]?|obsolete|revoke[d]?|replace)\b)\s*(?:(?:再|使用|启用|选择|指定|挂|模型|use|using|model|effort|of|the)\s*)*[:：=\s"'`]*$/i.test(
+              before,
+            ))
+        )
+          continue
+        if (
+          code === 'effort' &&
+          !flag &&
+          !/(?:effort|推理|强度|使用|指定|设为|改为|\b[\w.-]+-\w+)\s*[:：=\s"'`]*$/i.test(before) &&
+          before.trim()
+        )
+          continue
+        violations.push({ line: i + 1, code })
+        break
+      }
+    }
+  }
+  return violations.sort((a, b) => a.line - b.line)
+}
+export function auditMemoryConflicts(memoryText: string, policy: Policy) {
+  return lintPolicyText(memoryText, policy).map((v) => ({
+    ...v,
+    recommendation:
+      'Revoke or supersede this ' + v.code + ' directive and reconcile with current policy.',
+  }))
+}

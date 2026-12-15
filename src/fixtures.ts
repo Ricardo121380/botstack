@@ -66,6 +66,14 @@ export function demo(): Board {
     automation: '',
   }))
   return {
+    policyHash: 'a'.repeat(12),
+    memory: [
+      { id: '0', freshness: 'conflict', conflicts: 1, lines: [7] },
+      { id: '1', freshness: 'unknown', conflicts: 0, lines: [] },
+    ],
+    episodes: [
+      { id: 'sample', name: 'Demo', rev: 3, active: 2, consistent: true, policyStale: false },
+    ],
     fleet,
     inbox,
     needs: 2,
@@ -96,7 +104,7 @@ export function demo(): Board {
   }
 }
 export function empty(): Board {
-  return { ...demo(), fleet: [], inbox: [], needs: 0, over: 0 }
+  return { ...demo(), memory: [], episodes: [], fleet: [], inbox: [], needs: 0, over: 0 }
 }
 import type { Adoption } from './adoption'
 import type { History } from './history'
@@ -110,6 +118,23 @@ export function sampleUsage(): Adoption {
       {
         id: '0',
         chats: 12,
+        stages: {
+          installed: true,
+          discovered: 14,
+          invoked: { production: 12, synthetic: 2, unclassified: 4 },
+          acked: 1,
+        },
+        signals: {
+          compacted: 3,
+          workerCompacted: 1,
+          cliffs: 1,
+          boundary: 1,
+          rewind: 0,
+          workerHandoff: 1,
+          workerPrepare: 0,
+          workers: 2,
+          partial: false,
+        },
         context: { samples: 18, median: 22600, peak: 45200 },
         pressure: { open: 9, measured: 8, prepare: 0, handoff: 0 },
         skipped: 0,

@@ -2,18 +2,18 @@
 
 ## Choose a data boundary
 
-Open **Manage**, choose one local bot, pick an MCP profile and press **Preview MCP**. Check the target, tool names and access before confirming. Skill sync has a separate preview. Changing a selection does not edit the bot. A new panel selection starts with `evidence`. The plugin-level server still offers all eight tools to agents allowed to inherit it.
+Open **Manage**, choose one local bot, pick an MCP profile and press **Preview MCP**. Check the target, tool names and access before confirming. Skill sync has a separate preview. Changing a selection does not edit the bot. A new panel selection starts with `evidence`. The plugin-level server still offers all 13 tools to agents allowed to inherit it.
 
 |Profile|Exported tools|Local data available through these tools|
 |---|---|---|
-|evidence|`verify_empirically`|Caller input only|
-|verification|`verify_empirically`, `check_benchmark`|Caller input only|
+|evidence|`verify_empirically`, `policy_check`|Policy|
+|verification|`verify_empirically`, `check_benchmark`, `policy_check`, `episode_read`|Policy and blind episode metadata|
 |research|`reframe_and_sharpen`, `verify_empirically`|Caller input only|
 |writing|`pstack_route`, `reframe_and_sharpen`|Caller input only|
-|coordination|`coordinate_work`, `bot_ketchup`|Inbox metadata|
+|coordination|`coordinate_work`, `bot_ketchup`, `policy_check`, `episode_read`, `dispatch_validate`, `checkpoint_propose`, `receipt_ack`|Inbox metadata, policy and episodes|
 |publishing|`bot_ketchup`, `verify_empirically`|Inbox metadata|
-|planning|All five caller-input tools above|Caller input only|
-|full|Planning tools plus `bot_ketchup`, `audit_bot_prose`, `bot_fleet_ops`|Inbox, fleet metadata and prose diagnostics|
+|planning|Original five planning tools plus `policy_check`, `dispatch_validate`, `checkpoint_propose`|Policy and episodes|
+|full|Planning tools plus `bot_ketchup`, `audit_bot_prose`, `bot_fleet_ops`, `episode_read`, `receipt_ack`|Inbox, fleet metadata, prose diagnostics, policy and episodes|
 
 [The profile table](../src/profiles.ts) controls both tool discovery and invocation. This limits this server only. Other MCP servers, shell access and the agent's own permissions remain independent. The isolated ACP evaluator rejects profiles capable of querying the fleet or inbox.
 

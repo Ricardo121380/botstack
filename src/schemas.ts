@@ -96,3 +96,35 @@ export const benchmarkSchema = {
   baseline: series,
   candidate: series,
 }
+
+const projectDir = string,
+  policyHash = string,
+  state = { type: 'object' },
+  rev = { type: 'integer', minimum: 0 }
+export const memoryTools = {
+  policy_check: {
+    text: { ...string, maxLength: 64000 },
+    command: string,
+    policy: { type: 'object' },
+  },
+  episode_read: { projectDir, view: { type: 'string', enum: ['compact', 'full', 'blind'] } },
+  dispatch_validate: {
+    prompt: { ...string, maxLength: 64000 },
+    model: string,
+    effort: string,
+    role: string,
+    expectedRev: rev,
+    policyHash,
+    projectDir,
+    state,
+  },
+  checkpoint_propose: { projectDir, state, reason: string },
+  receipt_ack: {
+    bot: string,
+    policyHash,
+    episodeRev: rev,
+    state,
+    projectDir,
+    synthetic: { type: 'boolean' },
+  },
+}

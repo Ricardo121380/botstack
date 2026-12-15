@@ -10,6 +10,16 @@ import type { route, verify } from './core.ts'
 import type { Action, Preview } from './library.ts'
 import type { Snapshot } from './local.ts'
 export type Board = Snapshot & {
+  policyHash?: string
+  memory?: { id: string; freshness: string; conflicts: number; lines: number[] }[]
+  episodes?: {
+    id: string
+    name: string
+    rev: number
+    active: number
+    policyStale: boolean
+    consistent: boolean
+  }[]
   policy?: Record<Switch, boolean>
   stats: Record<string, string | number>
   routes: string[]
@@ -17,6 +27,7 @@ export type Board = Snapshot & {
 }
 declare module 'orca' {
   interface PluginRequests {
+    episodeBrief: { input: { id: string }; output: { text: string } }
     adoption: { input: { days: WindowDays }; output: Adoption }
     readiness: { output: Setup[] }
     openContextChat: { input: { bot: string; ref: string }; output: { opened: boolean } }

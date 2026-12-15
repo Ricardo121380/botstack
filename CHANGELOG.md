@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 · Unreleased
+
+- Added canonical policy hashing, clause-level routing checks, optional automatic prompt pointers and memory freshness diagnostics.
+- Added incremental compaction and worker coverage, earlier context warnings and separate installation, discovery, invocation and acknowledgement evidence.
+- Added read-only episode verification, blind views, dispatch checks, checkpoint proposals and receipts. Full MCP now lists 13 tools. Review the expanded profile matrix before upgrading.
+- Kept the original eight tools, manual handoff, execution mode and three host capabilities.
+
 ## 0.5.0 · 2026-12-15
 
 - Added eight MCP profiles. Registration previews, discovery and dispatch share the same allowed tools. A new attachment in Manage starts with one verification tool. Existing full registrations still work.

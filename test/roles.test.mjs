@@ -91,7 +91,7 @@ test('restricted profiles enforce discovery and dispatch together', () => {
       .trim()
       .split('\n')
       .map((line) => JSON.parse(line).result)
-    assert.equal(out[0].serverInfo.version, '0.5.0')
+    assert.equal(out[0].serverInfo.version, '0.6.0')
     assert.deepEqual(out[1].tools.map((t) => t.name).sort(), [...allowed].sort())
     for (const [i, tool] of ['verify_empirically', 'pstack_route', 'coordinate_work'].entries()) {
       assert.equal(!out[i + 2].isError, allowed.includes(tool), name + '/' + tool)

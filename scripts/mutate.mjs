@@ -8,6 +8,27 @@ try {
   for (const dir of ['src', 'test', 'scripts']) cpSync(dir, join(tmp, dir), { recursive: true })
   for (const [name, file, pattern, replacement, suite = 'core'] of [
     [
+      'unknown !== fresh',
+      'snapshot.ts',
+      /if \(!ack\) return 'unknown'/,
+      "if (!ack) return 'fresh'",
+      'memory',
+    ],
+    [
+      'real MCP stdio serves all five memory tools',
+      'mcp.ts',
+      /profile === 'verification'/,
+      'false',
+      'memory',
+    ],
+    [
+      'incremental journal catches intra-turn',
+      'pressure.ts',
+      /AND hidden=0 AND kind IN/,
+      'AND hidden=0 AND root=1 AND kind IN',
+      'memory',
+    ],
+    [
       'no call cannot qualify a new tool',
       'rollout.ts',
       /if \(!after.calls\)/,

@@ -89,6 +89,18 @@ function clear() {
   set(result, '')
   set(error, '')
 }
+async function episodeBrief(id: string) {
+  if (read(busy)) return
+  beginHandoff()
+  set(busy, true)
+  try {
+    set(result, (await plugin.request('episodeBrief', { id })).text)
+  } catch {
+    set(error, 'Refresh the workspace and reconcile state, policy and decisions before handoff.')
+  } finally {
+    set(busy, false)
+  }
+}
 async function previewBrief() {
   if (read(busy)) return
   clear()
@@ -202,6 +214,30 @@ export function workbench(s: Board) {
           </Button>
         ))}
       </Row>
+      {!!s.episodes?.length && (
+        <Stack gap="xs">
+          <Heading level={3}>Episode blackboards</Heading>
+          {s.episodes.map((e) => (
+            <Box key={e.id} background="muted" padding="sm" gap="xs">
+              <Text weight="semibold">
+                {e.name} · rev {e.rev} · {e.active} active decisions
+              </Text>
+              <Text tone={e.policyStale || !e.consistent ? 'warning' : 'neutral'}>
+                {e.policyStale ? 'Policy stale' : 'Policy current'} ·{' '}
+                {e.consistent ? 'Projection verified' : 'Reconcile decisions'}
+              </Text>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={read(busy) || !e.consistent || e.policyStale}
+                onPress={() => episodeBrief(e.id)}
+              >
+                Preview episode handoff
+              </Button>
+            </Box>
+          ))}
+        </Stack>
+      )}
       {current === 'Handoff' ? (
         handoffForm()
       ) : current === 'Route' ? (

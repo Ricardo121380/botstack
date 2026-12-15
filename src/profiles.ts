@@ -5,16 +5,34 @@ export const planning = [
   'verify_empirically',
   'check_benchmark',
   'coordinate_work',
+  'policy_check',
+  'dispatch_validate',
+  'checkpoint_propose',
 ]
 export const toolProfiles = {
-  evidence: ['verify_empirically'],
-  verification: ['verify_empirically', 'check_benchmark'],
+  evidence: ['verify_empirically', 'policy_check'],
+  verification: ['verify_empirically', 'check_benchmark', 'policy_check', 'episode_read'],
   research: ['reframe_and_sharpen', 'verify_empirically'],
   writing: ['pstack_route', 'reframe_and_sharpen'],
-  coordination: ['coordinate_work', 'bot_ketchup'],
+  coordination: [
+    'coordinate_work',
+    'bot_ketchup',
+    'policy_check',
+    'episode_read',
+    'dispatch_validate',
+    'checkpoint_propose',
+    'receipt_ack',
+  ],
   publishing: ['bot_ketchup', 'verify_empirically'],
   planning,
-  full: [...planning, 'audit_bot_prose', 'bot_ketchup', 'bot_fleet_ops'],
+  full: [
+    ...planning,
+    'audit_bot_prose',
+    'bot_ketchup',
+    'bot_fleet_ops',
+    'episode_read',
+    'receipt_ack',
+  ],
 }
 export type ToolProfile = keyof typeof toolProfiles
 

@@ -5,6 +5,7 @@
     "target": "ES2023",
     "module": "NodeNext",
     "allowImportingTsExtensions": true,
+    "typeRoots": ["./node_modules/@types", "./.git/botstack-dev/node_modules/@types"],
     "types": [
       "node"
     ]

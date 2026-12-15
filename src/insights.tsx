@@ -379,9 +379,9 @@ function usage(s: Board, report: Adoption, draft: () => void) {
       {handoff + prepare > 0 && (
         <Stack gap="xs">
           <Callout title="Open chats · context" tone="warning">
-            {handoff} at a handoff point · {prepare} to prepare. At 300k tokens, note the goal,
-            permissions, evidence and next step. At 450k or 90% of the window, consider a fresh chat
-            at a safe break. No chat is changed.
+            {handoff} at a handoff point · {prepare} to prepare. Defaults are 250k or 55% to
+            prepare, 350k or 70% to hand off, whichever comes first. Workspace policy may override
+            them. No chat is changed.
           </Callout>
           <Button size="sm" variant="outline" onPress={draft}>
             Draft handoff
@@ -427,6 +427,31 @@ function usage(s: Board, report: Adoption, draft: () => void) {
                         : 'No calls'}
               </Badge>
             </Row>
+            {r.memory && (
+              <Text size="sm" tone={r.memory.conflicts ? 'warning' : 'neutral'}>
+                Instructions · {r.memory.freshness} · {r.memory.conflicts} memory conflicts
+              </Text>
+            )}
+            {r.stages && (
+              <Text size="xs">
+                Installed ·{' '}
+                {r.stages.installed === null ? 'unknown' : r.stages.installed ? 'yes' : 'no'} ·
+                Discovered · {r.stages.discovered} schema reads · Invoked ·{' '}
+                {r.stages.invoked.production} production / {r.stages.invoked.synthetic} synthetic /{' '}
+                {r.stages.invoked.unclassified} unclassified · Acked · {r.stages.acked}
+              </Text>
+            )}
+            {r.signals && (
+              <Text
+                size="xs"
+                tone={r.signals.compacted || r.signals.workerHandoff ? 'warning' : 'neutral'}
+              >
+                Compacted · {r.signals.compacted} including {r.signals.workerCompacted} worker
+                events · {r.signals.cliffs} drops · {r.signals.boundary} boundaries ·{' '}
+                {r.signals.rewind} rewinds · Workers · {r.signals.workerPrepare} prepare /{' '}
+                {r.signals.workerHandoff} handoff {r.signals.partial ? '· limited' : ''}
+              </Text>
+            )}
             {u ? (
               <Stack gap="xs">
                 <Text>

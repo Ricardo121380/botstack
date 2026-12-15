@@ -224,7 +224,7 @@ test('isolated MCP process rejects malformed input and runs three tools', () => 
     .split('\n')
     .map((s) => JSON.parse(s))
   assert.equal(lines[0].error.code, -32700)
-  assert.equal(lines[2].result.tools.length, 8)
+  assert.equal(lines[2].result.tools.length, 13)
   assert.equal(JSON.parse(lines[3].result.content[0].text).playbook, 'bug-fix')
   assert.equal(JSON.parse(lines[4].result.content[0].text).complete, false)
   assert.equal(JSON.parse(lines[5].result.content[0].text).executed, false)
