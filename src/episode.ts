@@ -1,6 +1,6 @@
 import { lstatSync, opendirSync, realpathSync } from 'node:fs'
-import { join, resolve, relative } from 'node:path'
-import { regular, within } from './local.ts'
+import { join, resolve, relative, sep, isAbsolute, dirname, basename } from 'node:path'
+import { digest, regular, within } from './local.ts'
 import { leak, privatePath } from './core.ts'
 import { canonical, lintPolicyText, matchesHash, policyHash, type Policy } from './policy.ts'
 
@@ -10,11 +10,64 @@ export type Episode = Record<string, unknown> & {
   activeDecisions?: unknown
 }
 type View = 'compact' | 'full' | 'blind'
+const tips = {
+  WORKSPACE: 'Select the configured workspace before reading a project.',
+  OUTSIDE_WORKSPACE:
+    'Use a project under the configured workspace. Check the MCP launch directory.',
+  PROJECT_MISSING: 'Use the project directory relative to the configured workspace.',
+  PLAN_MISSING: 'Use the parent of the plan directory.',
+  STATE_MISSING: 'Wait for plan/STATE.json. An empty project has no readable state.',
+  STALE: 'Refresh the state revision and policy before drafting a handoff.',
+  STATE_INVALID: 'Inspect the local state format, revision and policy hash.',
+  PROJECTION_MISMATCH: 'Reconcile the decision log and state before proceeding.',
+} as const
+export class EpisodeError extends Error {
+  readonly code: keyof typeof tips
+  constructor(code: keyof typeof tips) {
+    super(tips[code])
+    this.code = code
+  }
+}
 export function projectPath(workspace: string, dir: string) {
-  const base = realpathSync(workspace),
-    path = realpathSync(resolve(workspace, dir))
-  if (path !== base && !within(base, path)) throw Error('Outside workspace')
-  return path
+  let base: string
+  try {
+    base = realpathSync(workspace)
+  } catch {
+    throw new EpisodeError('WORKSPACE')
+  }
+  const path = resolve(workspace, dir)
+  const rel = relative(resolve(workspace), path)
+  if (rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel))
+    throw new EpisodeError('OUTSIDE_WORKSPACE')
+  let current = base
+  for (const part of rel.split(sep).filter(Boolean)) {
+    current = join(current, part)
+    const meta = lstatSync(current, { throwIfNoEntry: false })
+    if (meta?.isSymbolicLink()) throw new EpisodeError('OUTSIDE_WORKSPACE')
+    if (!meta?.isDirectory()) throw new EpisodeError('PROJECT_MISSING')
+  }
+  if (current !== base && !within(base, current)) throw new EpisodeError('OUTSIDE_WORKSPACE')
+  return current
+}
+// A user-selected registered local workspace. Never take this path from panel input.
+export function registeredPolicyRoot(
+  file: string,
+  list: { path: string; hostId?: string | null }[],
+) {
+  if (!file || !isAbsolute(file) || basename(file) !== 'policy.json') return
+  const root = file.replaceAll('\\', '/').endsWith('/tools/orca-bots/shared/policy.json')
+    ? resolve(dirname(file), '../../..')
+    : dirname(file)
+  if (root === dirname(root)) return
+  const matches = list.filter((x) => (!x.hostId || x.hostId === 'local') && x.path === root)
+  if (matches.length !== 1) return
+  try {
+    if (realpathSync(root) !== root || realpathSync(file) !== file || !lstatSync(file).isFile())
+      return
+    return root
+  } catch {
+    return
+  }
 }
 export function discoverEpisodes(workspace: string) {
   const found: string[] = [],
@@ -91,7 +144,10 @@ export function decisions(s: Episode): DecisionEntry[] {
         const rec = x as Record<string, unknown>
         return { ...rec, decisionId: String(rec.decisionId ?? rec.id ?? '') }
       })
-    : Object.entries(d).map(([decisionId, v]) => ({ ...(v as Record<string, unknown>), decisionId }))
+    : Object.entries(d).map(([decisionId, v]) => ({
+        ...(v as Record<string, unknown>),
+        decisionId,
+      }))
 }
 function projection(s: Episode, md: string, active: Map<string, Record<string, unknown>>) {
   const seen = new Map<string, string>(),
@@ -153,7 +209,7 @@ function blind(s: Episode) {
   const visible = (v: unknown) =>
     typeof v === 'string' &&
     /^[\p{L}\p{N}_. -]{1,100}$/u.test(v) &&
-    !/gate\.md|author|internal/i.test(v)
+    !/gate\.md|author|internal|private|^owner$|^source$|^src$/i.test(v)
   for (const k of [
     'schemaVersion',
     'episode',
@@ -177,6 +233,7 @@ function blind(s: Episode) {
     .filter(
       (p) =>
         typeof p === 'string' &&
+        /\.(?:mp4|m4v|mov|webm|mkv|png|jpe?g|webp|gif|wav|mp3|m4a|ogg|flac)$/i.test(p) &&
         p.split('/').every((part: string) => visible(part) && !/^\.{1,2}$|src$/i.test(part)),
     )
   return out
@@ -187,18 +244,34 @@ export function readEpisode(
   currentPolicyHash?: string,
 ) {
   const plan = join(projectDir, 'plan')
-  if (!lstatSync(plan).isDirectory()) throw Error('Invalid plan')
-  const s = episodeState(JSON.parse(regular(join(plan, 'STATE.json'))))
+  if (!lstatSync(plan, { throwIfNoEntry: false })?.isDirectory())
+    throw new EpisodeError('PLAN_MISSING')
+  const stateFile = join(plan, 'STATE.json')
+  if (!lstatSync(stateFile, { throwIfNoEntry: false })?.isFile())
+    throw new EpisodeError('STATE_MISSING')
+  let s: Episode
+  try {
+    s = episodeState(JSON.parse(regular(stateFile)))
+  } catch {
+    throw new EpisodeError('STATE_INVALID')
+  }
   const active = new Map<string, Record<string, unknown>>()
   let consistent = false
   try {
     consistent = projection(s, regular(join(plan, 'DECISIONS.md')), active)
   } catch {}
-  const policyStale = currentPolicyHash
-    ? !(
-        matchesHash(s.policyHash, currentPolicyHash) || matchesHash(currentPolicyHash, s.policyHash)
-      )
-    : null
+  const policyStale =
+    s.policyStale === true ||
+    (typeof s.recordedPolicyHash === 'string' &&
+      !!s.recordedPolicyHash &&
+      !matchesHash(s.recordedPolicyHash, s.policyHash))
+      ? true
+      : currentPolicyHash
+        ? !(
+            matchesHash(s.policyHash, currentPolicyHash) ||
+            matchesHash(currentPolicyHash, s.policyHash)
+          )
+        : null
   const compact = Object.fromEntries(
     [
       'schemaVersion',
@@ -209,6 +282,8 @@ export function readEpisode(
       'currentRound',
       'rev',
       'policyHash',
+      'recordedPolicyHash',
+      'policyStale',
       'activeDecisions',
       'revokedDecisionIds',
       'doNotRepeat',
@@ -232,7 +307,13 @@ export function readEpisode(
     })
   }
   const state = sanitized(view === 'blind' ? blind(s) : view === 'full' ? s : compact) as Episode
-  return { view, state, consistent, policyStale }
+  return {
+    view,
+    state,
+    consistent,
+    policyStale,
+    ...(!consistent ? { issue: 'PROJECTION_MISMATCH' } : {}),
+  }
 }
 type Dispatch = {
   prompt: string
@@ -241,6 +322,7 @@ type Dispatch = {
   role?: string
   expectedRev?: number
   policyHash?: string
+  stateDigest?: string
 }
 export function validateDispatch(input: Dispatch, policy: Policy, state?: Episode) {
   const hash = policyHash(policy)
@@ -249,9 +331,31 @@ export function validateDispatch(input: Dispatch, policy: Policy, state?: Episod
     if (input[field]) {
       violations.push(...lintPolicyText('--' + field + ' ' + input[field], policy))
     }
+  const pins = [...input.prompt.matchAll(/^[ \t]*state digest\b([^\n]*)$/gim)].map((m) =>
+    m[1].trim(),
+  )
+  const refs = [
+    ...input.prompt.matchAll(
+      /^(?:[^\n]*?plan\/STATE\.json|Blind package only) · expectedRev=([^\n ]+) · policyHash=([^\n ]+)[ \t]*\r?$/gm,
+    ),
+  ]
+  for (const [, rev, version] of refs) {
+    if (!state || String(state.rev) !== rev) violations.push({ line: 0, code: 'expectedRev' })
+    if (!matchesHash(version, hash.full)) violations.push({ line: 0, code: 'policyHash' })
+  }
+  if (refs.length && !pins.length && input.stateDigest === undefined)
+    violations.push({ line: 0, code: 'stateDigest' })
+  if (input.stateDigest !== undefined) pins.push(input.stateDigest)
+  if (pins.length) {
+    const expected = state && digest(canonical(state))
+    if (!expected || pins.some((p) => p !== expected))
+      violations.push({ line: 0, code: 'stateDigest' })
+  }
   if (input.expectedRev !== undefined && input.expectedRev !== state?.rev)
     violations.push({ line: 0, code: 'expectedRev' })
   if (
+    state?.policyStale === true ||
+    (!!state?.recordedPolicyHash && !matchesHash(state.recordedPolicyHash, hash.full)) ||
     [input.policyHash, state?.policyHash].some((v) => v !== undefined && !matchesHash(v, hash.full))
   )
     violations.push({ line: 0, code: 'policyHash' })

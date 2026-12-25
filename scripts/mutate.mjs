@@ -8,6 +8,50 @@ try {
   for (const dir of ['src', 'test', 'scripts']) cpSync(dir, join(tmp, dir), { recursive: true })
   for (const [name, file, pattern, replacement, suite = 'core'] of [
     [
+      'small copy respects output-only constraints without assigning a skill',
+      'workflow.ts',
+      /skills:\s*uncertain\s*\|\|\s*inline/,
+      'skills: uncertain',
+      'delivery',
+    ],
+    [
+      'specialist returns distinguish a proposal from a measured check',
+      'delivery.ts',
+      /x\.status\s*===\s*'checked'\s*&&\s*!x\.observed/,
+      'false',
+      'delivery',
+    ],
+    [
+      'a bounded checkpoint detects same-revision lock drift',
+      'episode.ts',
+      /pins\.some\(\s*\(?p\)?\s*=>\s*p\s*!==\s*expected\)/,
+      'false',
+      'memory',
+    ],
+    [
+      'measured frames bind both file digests',
+      'measurements.ts',
+      /a\.artifact\s*!==\s*b\.artifactAfter/,
+      'false',
+      'delivery',
+    ],
+    ['no samples cannot pass screening', 'media.ts', /p\.checks\s*===\s*0/, 'false', 'delivery'],
+    ['formal copy stays with its writer', 'delivery.ts', /!major\s*\?/, 'true ?', 'delivery'],
+    [
+      'missing usage never counts as savings',
+      'outcomes.ts',
+      /row\.quality\s*<\s*peer\.quality/,
+      'false',
+      'delivery',
+    ],
+    [
+      'approvals never merge',
+      'delivery.ts',
+      /row\.kind\s*===\s*'approval'\s*\?\s*i\s*:\s*null/,
+      'null',
+      'delivery',
+    ],
+    [
       'unknown !== fresh',
       'snapshot.ts',
       /if \(!ack\) return 'unknown'/,
@@ -42,13 +86,7 @@ try {
       'true',
       'roles',
     ],
-    [
-      'handoffs require every field',
-      'handoff.ts',
-      /bytes > checkpointLimit/,
-      'false',
-      'roles',
-    ],
+    ['handoffs require every field', 'handoff.ts', /bytes > checkpointLimit/, 'false', 'roles'],
     [
       'budget stops before the next request at the exact cap',
       'budget.ts',

@@ -254,8 +254,8 @@ test('handoffs use the newest open turn, independent of closed history, old peak
   const row = result.rows[0]
   assert.equal(row.reportedContext.peak, 800000)
   assert.equal(row.context.peak, 450050)
-  assert.equal(row.chats, 64)
-  assert.equal(row.status, 'partial')
+  assert.equal(row.chats, 65)
+  assert.equal(row.status, 'ok')
   assert.deepEqual(row.pressure, { open: 6, measured: 3, prepare: 0, handoff: 2 })
   assert.deepEqual(
     row.attention.map((x) => [x.action, x.tokens, x.kind]),

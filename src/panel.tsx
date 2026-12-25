@@ -1,3 +1,4 @@
+import { inboxView } from './operations-view'
 import { insights, refreshInsights } from './insights'
 import { beginHandoff, workbench } from './workbench'
 import {
@@ -91,7 +92,7 @@ function confirm(ticket: string) {
     set(board, await plugin.request('fleet'))
   })
 }
-function open(kind: 'chat' | 'workspace' | 'file' | 'linked', id: string, index?: number) {
+function open(kind: 'desk' | 'chat' | 'workspace' | 'file' | 'linked', id: string, index?: number) {
   return run(async () => {
     await plugin.request('open', { kind, id, ...(index === undefined ? {} : { index }) })
   })
@@ -124,7 +125,14 @@ function content(s: Board) {
       beginHandoff()
       set(page, 'Plan')
     })
-  if (p === 'Plan') return workbench(s)
+  if (p === 'Plan')
+    return workbench(s, (enabled) =>
+      run(async () => {
+        const result = await plugin.request('sharedEpisodes', { enabled })
+        set(board, await plugin.request('fleet'))
+        if (result.enabled !== enabled) throw Error('Refresh the local workspace and try again.')
+      }),
+    )
   if (p === 'Manage')
     return (
       <Stack gap="md">
@@ -329,7 +337,8 @@ function content(s: Board) {
         </Button>
       </Stack>
     )
-  const inbox = s.inbox.filter((i) => match(i.name, i.title, i.status, i.decision)),
+  const focus = inboxView(s, !!q, (id) => open('desk', id), read(busy))
+  const inbox = focus.items.filter((i) => match(i.name, i.title, i.status, i.decision)),
     fleet = s.fleet.filter((x) => match(x.name, x.agent, x.model, x.server, x.latest)),
     routines = s.routines.filter((x) => match(x.name, x.model, ...x.flags))
   const total = p === 'Inbox' ? inbox.length : p === 'Fleet' ? fleet.length : routines.length
@@ -348,7 +357,8 @@ function content(s: Board) {
       />
       {p === 'Inbox' && (
         <Stack gap="md">
-          {(s.pending ?? []).slice(0, 8).map((x, i) => (
+          {focus.banner}
+          {(s.pending ?? []).map((x, i) => (
             <Callout key={String(i)} title="Pending ask" tone="warning">
               {x}
             </Callout>
@@ -448,7 +458,7 @@ function content(s: Board) {
                 </Badge>
               </Row>
               <Text>
-                {x.server || 'Local'} ·{' '}
+                {x.server || s.assignments?.find((a) => a.id === x.id)?.role || 'Local'} ·{' '}
                 {x.paused === null ? 'Unknown' : x.paused ? 'Paused' : 'Enabled'} · {x.chats ?? '—'}{' '}
                 chats
               </Text>
@@ -461,6 +471,26 @@ function content(s: Board) {
                     {size(x.prose.bytes)} / {size(s.budget)} · {x.prose.skills} skills ·{' '}
                     {x.prose.backups} backups
                   </Text>
+                  {x.prose.resident && (
+                    <Text muted size="sm">
+                      Resident{' '}
+                      {x.prose.resident.residentBytes === null
+                        ? 'unknown'
+                        : size(x.prose.resident.residentBytes)}{' '}
+                      · {x.prose.resident.topics} topic files
+                    </Text>
+                  )}
+                  {!!x.prose.resident?.covered && (
+                    <Text tone="warning" size="sm">
+                      {x.prose.resident.covered} possible topic copies · review MEMORY.md L
+                      {x.prose.resident.reviewLines.join(', L')}
+                    </Text>
+                  )}
+                  {x.prose.resident?.partial && (
+                    <Text muted size="xs">
+                      Partial topic scan
+                    </Text>
+                  )}
                   <Text>
                     Tidy · {x.latest} · {x.errors ?? '—'} past errors
                   </Text>

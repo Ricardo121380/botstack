@@ -17,6 +17,7 @@ import {
   Collapsible,
   Input,
 } from 'orca'
+import { refreshFlow, flowCard } from './operations-view'
 import type { Board } from './protocol'
 import type { Adoption, WindowDays } from './adoption'
 import type { Ledger } from './ledger'
@@ -39,6 +40,7 @@ export async function refreshInsights() {
   set(problem, '')
   try {
     if (read(mode) === 'Usage') set(data, await plugin.request('adoption', { days: read(days) }))
+    else if (read(mode) === 'Flow') await refreshFlow(read(days))
     else if (read(mode) === 'Setup') {
       set(ready, null)
       set(ready, await plugin.request('readiness'))
@@ -427,6 +429,26 @@ function usage(s: Board, report: Adoption, draft: () => void) {
                         : 'No calls'}
               </Badge>
             </Row>
+            {r.snapshots && (
+              <Text size="sm" tone={r.snapshots.stale ? 'warning' : 'neutral'}>
+                Recent open chats · {r.snapshots.matched} match · {r.snapshots.stale} changed ·{' '}
+                {r.snapshots.unknown} unknown
+              </Text>
+            )}
+            {r.snapshots && r.snapshots.stale > 0 && (
+              <Text size="xs" muted>
+                Changed since load · {r.snapshots.staleSoul} identity · {r.snapshots.staleMemory}{' '}
+                memory. Recheck in a fresh chat.
+              </Text>
+            )}
+            {r.workers && (
+              <Text size="sm" tone={r.workers.usage.failed ? 'danger' : 'neutral'}>
+                Linked work · {r.workers.sessions} sessions · {r.workers.usage.calls}{' '}
+                {r.workers.usage.calls === 1 ? 'call' : 'calls'} · {r.workers.usage.failed} failed ·{' '}
+                {r.workers.usage.totalReads} skill reads
+                {r.workers.partial ? ' · limited' : ''}
+              </Text>
+            )}
             {r.memory && (
               <Text size="sm" tone={r.memory.conflicts ? 'warning' : 'neutral'}>
                 Instructions · {r.memory.freshness} · {r.memory.conflicts} memory conflicts
@@ -547,9 +569,9 @@ function usage(s: Board, report: Adoption, draft: () => void) {
       )}
       <Text muted size="xs">
         Handoff hints use the last completed turn in each recent open chat. Historical peaks include
-        closed chats. Context snapshots do not measure billed totals. Read and call counts cover
-        BotStack only. Missing events are possible. Failed % excludes unresolved calls. A blocked
-        verdict can be a successful tool call.
+        closed chats. Context snapshots do not measure billed totals. Main totals exclude linked
+        work. Snapshot matches do not establish policy approval. Failed % excludes unresolved calls.
+        A blocked verdict can be a successful tool call.
       </Text>
     </Stack>
   )
@@ -565,7 +587,7 @@ export function insights(s: Board, draft: () => void) {
     <Stack gap="sm">
       <Row wrap gap="xs" justify="between">
         <Row gap="xs" wrap>
-          {['Usage', 'Setup', 'Budget', 'Quality'].map((k) => (
+          {['Usage', 'Flow', 'Setup', 'Budget', 'Quality'].map((k) => (
             <Button
               key={k}
               size="sm"
@@ -580,7 +602,7 @@ export function insights(s: Board, draft: () => void) {
             </Button>
           ))}
         </Row>
-        {which === 'Usage' && (
+        {(which === 'Usage' || which === 'Flow') && (
           <Row gap="xs">
             {([1, 7, 30] as const).map((d) => (
               <Button
@@ -607,11 +629,13 @@ export function insights(s: Board, draft: () => void) {
       {busy && <Text muted>Reading local activity…</Text>}
       {which === 'Usage'
         ? report && report.days === read(days) && usage(s, report, draft)
-        : which === 'Setup'
-          ? setup && setupSummary(s, setup)
-          : which === 'Budget'
-            ? bill && budgetCard(s, bill)
-            : scores && scorecard(scores)}
+        : which === 'Flow'
+          ? flowCard(s, read(days))
+          : which === 'Setup'
+            ? setup && setupSummary(s, setup)
+            : which === 'Budget'
+              ? bill && budgetCard(s, bill)
+              : scores && scorecard(scores)}
       {!busy && (read(problem) || (report?.offline && which === 'Usage')) && (
         <Button variant="outline" onPress={refreshInsights}>
           Retry

@@ -1,5 +1,9 @@
 # Scoped tools and matched chat reviews
 
+## Choose a role
+
+Start with one [desk and a matching kit](DELIVERY.md#choose-a-desk). If a desk only needs writing support, preview the two-tool writing profile. The existing registration is preserved until an approved change. Use new isolated chats to check that the host loaded the intended files. Preserve the first response and the delivery outcome separately. A response found only in a local transcript counts as undelivered. A later explicit reply test cannot replace that result.
+
 ## Choose a data boundary
 
 Open **Manage**, choose one local bot, pick an MCP profile and press **Preview MCP**. Check the target, tool names and access before confirming. Skill sync has a separate preview. Changing a selection does not edit the bot. A new panel selection starts with `evidence`. The plugin-level server still offers all 13 tools to agents allowed to inherit it.

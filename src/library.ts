@@ -1,4 +1,28 @@
 export const skills = {
+  'delivery-lead': [
+    'Coordinate a production revision. 统筹改版、合并同轮待决项、短交接。',
+    'Handle a small copy option inline. Delegate only a new deliverable or independent check. Send revision, state pointer, policy hash, allowed delta, locks, evidence and stop condition. Split picture and sound if independent. Assign one writer per output. Recheck the integrated export with an independent reviewer. Return a single decision card per owner, revision and gate. Never merge approvals between gates. Escalate conflicting instructions or two unchanged failures. Never authorize publication.',
+  ],
+  'story-edit': [
+    'Dialogue, subtext, scene options and independent story reads. 对白、潜台词与独立审读。',
+    'For a small change, supply the line and one filmable beat inline. Keep the character’s private intention distinct from their words. Honor locked facts, voice, length and forbidden wording. When requested, vary the dramatic mechanism across alternatives. Name the visible cue that changes interpretation. Leave formal copy to its assigned writer. A reviewer must not grade their own draft.',
+  ],
+  'shot-continuity': [
+    'Shot continuity, staging and reverse angles. 景别、反打与镜头连续性。',
+    'Track blocking in world space, anatomical sides, eyelines, light and travel across both cameras. Plan an establishing view, a motivated transition and a matching reverse. Recompose asymmetric subjects. Check actual sampled frames on each side of every cut and in motion. Report the revision, affected frames, unresolved risks and evidence. Zero samples or missing angles cannot pass. Keep approval independent.',
+  ],
+  'sound-sync': [
+    'Picture edits and sound alignment. 声画同步、剪点与底声。',
+    'Pin fps and time origin. At each visible transient compute the cumulative signed insertions and removals before its original frame. Convert only after adding offsets. Bridge room tone and protect words and tails. Verify before and after each cut plus the end on the actual export. A known wrong offset must fail. Report measured deltas or mark them unknown. Loudness alone cannot confirm sync.',
+  ],
+  'independent-review': [
+    'Independent artifact review and sign-off. 成片盲审、抽样与退回。',
+    'Require the intended revision and artifact digest. Reject stale probes or zero observations. Check mechanical evidence first, including a named failing control. Blind review sees the final artifact and agreed rubric, never source or author opinions. State the specific cut, measurable defect, smallest correction and retest. Separate technical review from owner authorization. Report repeated non-progress to the coordinator.',
+  ],
+  'release-review': [
+    'Release readiness and decision batching. 授权、交付与同轮选项。',
+    'Require written scope and real end-to-end access evidence. Keep drafts internal until explicit approval. Group choices only for the same owner, stage and revision. Give a recommendation per choice, evidence, responsible party, blocker and next safe action. Preserve separate authorization steps. A review cannot post, schedule, sign or grant permission.',
+  ],
   'poteto-bot-core': [
     'Complex planning, handoffs and parallel changes. 复杂任务规划、多人拆分、协作交接。',
     'For a handoff, prefer one coordinate_work call if listed. For ambiguous work use pstack_route instead. Read the chosen schema first. Sanitize inputs. If absent, reason locally. Freeze baseline and noise. Give shared files one named integrator, other writers isolated scopes, and a merge order. State original targets again in independent replay, with one variable changed per run. Define a measurable stop and reversible fallback. Preserve constraints. No dispatch without authority.',
@@ -25,6 +49,12 @@ export const skills = {
   ],
 }
 export const kits = {
+  lead: ['delivery-lead'],
+  writing: ['story-edit'],
+  picture: ['shot-continuity'],
+  sound: ['sound-sync'],
+  review: ['independent-review'],
+  release: ['ketchup-brief', 'release-review'],
   engineering: ['poteto-bot-core', 'empirical-verify'],
   research: ['reframe-sharpen', 'empirical-verify'],
   coordination: ['poteto-bot-core', 'ketchup-brief'],

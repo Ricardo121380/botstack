@@ -11,8 +11,6 @@ try {
   console.log(JSON.stringify(result))
   if (!passed(result.verdict)) process.exitCode = 2
 } catch {
-  console.error(
-    'Invalid input. Supply up to 1 MiB of JSON for check_benchmark, verify_empirically or coordinate_work.',
-  )
+  console.error('Invalid input. Supply up to 1 MiB of JSON to a documented local check.')
   process.exitCode = 1
 }

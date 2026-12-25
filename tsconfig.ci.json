@@ -24,6 +24,8 @@
     "src/history.ts",
     "src/ledger.ts",
     "src/preflight.ts",
-    "src/adoption.ts"
+    "src/adoption.ts",
+    "src/operations.ts",
+    "src/delivery.ts"
   ]
 }

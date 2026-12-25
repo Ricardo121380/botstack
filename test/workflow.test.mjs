@@ -13,6 +13,11 @@ import { verify } from '../src/evidence.ts'
 const file = (path) => fileURLToPath(new URL(path, import.meta.url))
 const sha = (s) => createHash('sha256').update(s).digest('hex')
 const cases = {
+  'story-edit': ['改对白的潜台词', 'rewrite dialogue'],
+  'shot-continuity': ['重做反打', 'reverse shot'],
+  'sound-sync': ['口型错位', 'dialogue delayed by two frames'],
+  'media-review': ['成片签收', 'review a final cut'],
+  'release-review': ['发布前复核书面授权', 'check written clearance'],
   'bug-fix': ['修复列表崩溃', 'fix broken list'],
   'perf-issue': ['加载性能优化', 'slow query'],
   feature: ['新增导出功能', 'implement export'],
@@ -23,9 +28,9 @@ const cases = {
   'autonomous-run': ['过夜运行', 'overnight maintenance'],
   'prose-diet': ['记忆治理', 'memory audit'],
 }
-test('nine bilingual playbooks cover all 24 principles without universal injection', () => {
+test('fourteen bilingual playbooks cover all 24 principles without universal injection', () => {
   const rules = new Set()
-  assert.equal(playbooks.length, 9)
+  assert.equal(playbooks.length, 14)
   for (const [book, goals] of Object.entries(cases))
     for (const goal of goals) {
       const plan = route(goal)
@@ -118,7 +123,12 @@ test('evidence rejects changed probes, wrong stages, fast errors and reused rece
 })
 const a = { id: 'one', task: 'View', scope: 'src/view', model: 'codex' }
 const b = { id: 'two', task: 'Store', scope: 'src/store', model: 'gpt-6' }
-const base = { goal: 'Build views', shards: [a, b], constraints: ['Keep APIs stable'], judge: 'gemini' }
+const base = {
+  goal: 'Build views',
+  shards: [a, b],
+  constraints: ['Keep APIs stable'],
+  judge: 'gemini',
+}
 test('parallel planning respects scope, graph, fan-out and read-only constraints', () => {
   const p = coordinate(base)
   assert.deepEqual(p.waves, [['one', 'two']])
@@ -154,7 +164,13 @@ test('independent review requires fresh integrated evidence and a separate judge
       { id: 'two', status: 'done', map: [row('b')] },
     ],
     integrated: [row('all')],
-    review: { model: 'gemini', decision: 'pass', blind: true, reversed: true, artifact: sha('judge') },
+    review: {
+      model: 'gemini',
+      decision: 'pass',
+      blind: true,
+      reversed: true,
+      artifact: sha('judge'),
+    },
   }
   assert.equal(coordinate(complete).status, 'evidence-consistent')
   assert.equal(coordinate({ ...complete, judge: 'gpt-6' }).status, 'judge-required')
@@ -165,7 +181,10 @@ test('independent review requires fresh integrated evidence and a separate judge
     coordinate({ ...complete, review: { ...complete.review, decision: 'revise' } }).status,
     'revise',
   )
-  assert.equal(coordinate({ ...complete, results: [{ id: 'one', status: 'done' }] }).status, 'blocked')
+  assert.equal(
+    coordinate({ ...complete, results: [{ id: 'one', status: 'done' }] }).status,
+    'blocked',
+  )
 })
 test('local proof runner captures a real pass, assertion failure and restoration', (t) => {
   const runner = file('../scripts/prove.mjs'),
@@ -217,7 +236,7 @@ test('stdio exposes the same assessment and planning results as the pure API', (
     .trim()
     .split('\n')
     .map((x) => JSON.parse(x).result)
-  assert.equal(output[0].serverInfo.version, '0.6.0')
+  assert.equal(output[0].serverInfo.version, '0.7.0')
   assert.equal(output[1].tools.length, 13)
   assert.deepEqual(JSON.parse(output[2].content[0].text), coordinate(base))
   assert.equal(JSON.parse(output[3].content[0].text).verdict, 'evidence-consistent')
@@ -226,7 +245,10 @@ test('stdio exposes the same assessment and planning results as the pure API', (
 })
 
 test('compound prompts preserve bounded coordination and stop conditions', () => {
-  const request = promptDecision('并行修复崩溃并过夜运行', 'launch', { ...defaults, contract: true })
+  const request = promptDecision('并行修复崩溃并过夜运行', 'launch', {
+    ...defaults,
+    contract: true,
+  })
   assert.match(request.prompt, /Only delegate if authorized/)
   assert.match(request.prompt, /Stop repeated non-progress/)
   assert.ok(request.prompt.length < 520)

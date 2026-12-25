@@ -1,11 +1,39 @@
+import { measurements, type Measurements } from './measurements.ts'
+import { compareOutcomes } from './outcomes.ts'
+import { type Screening, screen, type Retiming, retime } from './media.ts'
+import {
+  returnNote,
+  type ReturnNote,
+  delivery,
+  batchDecisions,
+  type Delta,
+  type Choice,
+} from './delivery.ts'
 import { benchmark, type Benchmark } from './benchmark.ts'
 import { verify } from './evidence.ts'
 import { coordinate, type Team } from './team.ts'
 
-// Run supplied data through the same gates as MCP. Omit repeated prompts and user text.
+// Validate supplied data locally. Only explicit planning actions return a draft.
 export function preflight(kind: string, input: unknown) {
   if (!input || typeof input !== 'object' || Array.isArray(input))
     throw Error('Supply a JSON object')
+  if (kind === 'draft_report') return { ...returnNote(input as ReturnNote), modelCalls: 0 }
+  if (kind === 'check_media') return { ...measurements(input as Measurements), modelCalls: 0 }
+  if (kind === 'compare_outcomes')
+    return { ...compareOutcomes(input as Parameters<typeof compareOutcomes>[0]), modelCalls: 0 }
+  if (kind === 'screen_export') return { ...screen(input as Screening), modelCalls: 0 }
+  if (kind === 'retime') return { ...retime(input as Retiming), verdict: 'plan', modelCalls: 0 }
+  if (kind === 'draft_handoff') {
+    const x = delivery(input as Delta)
+    return { ...x, verdict: x.action === 'escalate' ? 'blocked' : 'plan', modelCalls: 0 }
+  }
+  if (kind === 'batch_decisions')
+    return {
+      batches: batchDecisions((input as { choices: Choice[] }).choices),
+      verdict: 'plan',
+      modelCalls: 0,
+      approved: false,
+    }
   if (kind === 'check_benchmark') {
     const { verdict, unit, attempts, baseline, candidate, target, remaining, problems } = benchmark(
       input as Benchmark,
@@ -58,8 +86,16 @@ export function preflight(kind: string, input: unknown) {
       integration,
     }
   }
-  throw Error('Use check_benchmark, verify_empirically or coordinate_work')
+  throw Error('Unknown local check')
 }
 export function passed(verdict: string) {
-  return verdict === 'threshold-met' || verdict === 'evidence-consistent'
+  return [
+    'threshold-met',
+    'evidence-consistent',
+    'ready-for-review',
+    'measurement-consistent',
+    'plan',
+    'proposal',
+    'reported',
+  ].includes(verdict)
 }

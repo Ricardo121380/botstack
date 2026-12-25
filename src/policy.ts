@@ -3,6 +3,7 @@ import { resolve, isAbsolute } from 'node:path'
 import { digest, regular, within } from './local.ts'
 
 export type Policy = {
+  bots?: Record<string, { id: string; role: string }>
   bannedModels?: string[]
   bannedEfforts?: string[]
   bannedRules?: string[]
@@ -72,7 +73,10 @@ export function checkedPolicy(value: unknown): Policy {
       Object.entries(t).some(([key, v]) =>
         key.startsWith('rotateOn')
           ? typeof v !== 'boolean'
-          : typeof v !== 'number' || !Number.isFinite(v) || v <= 0 || (key.endsWith('Ratio') && v > 1),
+          : typeof v !== 'number' ||
+            !Number.isFinite(v) ||
+            v <= 0 ||
+            (key.endsWith('Ratio') && v > 1),
       ))
   )
     throw Error('Invalid thresholds')
@@ -120,12 +124,24 @@ export function lintPolicyText(text: string, policy: Policy) {
           match.index! + match[0].length,
           match.index! + match[0].length + 96,
         )
+        const oldModel =
+          code === 'model' &&
+          ((/^[\s`'"]*(?:(?:已|现已)?(?:淘汰|撤销|禁用|废弃|停用)|(?:切换|迁移|升级|更换)(?:为|到|至)|\b(?:retired|deprecated|banned|disabled)\b)/i.test(
+            after,
+          ) &&
+            !/(?:使用|启用|选择|派发|改为|切换为|指派|\buse|\bassign|\bmodel\s*=)\s*[`'"]?$/i.test(
+              before,
+            )) ||
+            /(?:常规禁|禁用|严禁|禁止使用|禁用模型|\bbanned)(?:[\s`'"：:]*[a-zA-Z0-9_.-]+[\s`'"]*、)*[\s`'"：:]*$/i.test(
+              before,
+            ))
         const flag = /--(?:model|effort)(?:\s*=\s*|\s+)["'`]?$/i.test(before)
         if (
           !flag &&
-          (/^\s*(?:(?:low|medium|high|xhigh|max|ultra)\s*)?(?:改为|改用|转为|→|->|已废弃|已撤销)/.test(
-            after,
-          ) ||
+          (oldModel ||
+            /^[\s`'"]*(?:(?:low|medium|high|xhigh|max|ultra)\s*)?(?:改为|改用|转为|→|->|已废弃|已撤销)/.test(
+              after,
+            ) ||
             /(?:禁止|禁用|严禁|不得|不用|不要|不可|不挂|停用|撤销|废弃|覆盖旧版|0\s*%|\b(?:ban(?:ned)?|never|avoid|not|disable[d]?|obsolete|revoke[d]?|replace)\b)\s*(?:(?:再|使用|启用|选择|指定|挂|模型|use|using|model|effort|of|the)\s*)*[:：=\s"'`]*$/i.test(
               before,
             ))

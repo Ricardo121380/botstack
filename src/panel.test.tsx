@@ -1,6 +1,15 @@
 import { assert, mockHost, mount, test } from 'orca/testing'
 import * as panel from './panel'
-import { demo, empty, sampleUsage, sampleQuality, sampleBudget, sampleSetup } from './fixtures'
+import {
+  demo,
+  empty,
+  sampleUsage,
+  sampleFlow,
+  sampleQuality,
+  sampleBudget,
+  sampleSetup,
+} from './fixtures'
+import { residentAudit } from './resident'
 import { audit } from './core'
 import { fields } from './handoff'
 test('Setup presents verified registrations separately from calls and excludes remote bots', async () => {
@@ -26,7 +35,13 @@ test('Setup presents verified registrations separately from calls and excludes r
 })
 test('Manage chooses limited MCP scope and requires a separate confirmation', async () => {
   const board = demo()
-  board.fleet[0].prose = { ...audit([]), backups: 0, skills: 0, skipped: 0 }
+  board.fleet[0].prose = {
+    ...audit([]),
+    resident: residentAudit([]),
+    backups: 0,
+    skills: 0,
+    skipped: 0,
+  }
   let writes = 0
   const view = await mount(panel, {
     host: mockHost({
@@ -299,8 +314,260 @@ test('Fleet reports memory conflicts and Plan previews one verified episode', as
     await view.press({ text: 'Fleet' })
     assert.ok(view.find({ text: /MEMORY.md 1 conflicts/ }))
     await view.press({ text: 'Plan' })
+    await view.toggle({ type: 'Collapsible', label: 'Episode blackboards · 1' })
     await view.press({ text: 'Preview episode handoff' })
     assert.ok(String(view.find({ type: 'CodeView' })?.props.code).includes('plan/STATE.json'))
+    assert.deepEqual(view.errors, [])
+  } finally {
+    await view.unmount()
+  }
+})
+
+test('front desk keeps specialist decisions and reveals folded work in searches', async () => {
+  const fleet = demo()
+  fleet.inbox[1].owner = '2'
+  fleet.inbox[3].owner = '2'
+  const visits: unknown[] = []
+  const view = await mount(panel, {
+    host: mockHost({
+      requests: {
+        fleet,
+        open: (r) => {
+          visits.push(r)
+          return { opened: true }
+        },
+      },
+    }),
+  })
+  try {
+    assert.ok(view.find({ text: 'Front desk' }))
+    assert.deepEqual(visits, [])
+    await view.press({ type: 'Button', text: 'Atlas' })
+    assert.deepEqual(visits, [{ kind: 'desk', id: '0' }])
+    assert.equal(view.find({ type: 'Button', text: 'Cedar' }), null)
+    assert.ok(view.find({ text: 'Choose a retry budget' }))
+    assert.ok(view.find({ text: 'Design review' }))
+    assert.equal(view.find({ text: 'Rebuild the search index' }), null)
+    await view.press({ text: 'Show 1 more' })
+    assert.ok(view.find({ text: 'Rebuild the search index' }))
+    await view.press({ text: 'Focus' })
+    await view.type({ label: 'Filter' }, 'search index')
+    assert.ok(view.find({ text: 'Rebuild the search index' }))
+    assert.deepEqual(view.errors, [])
+  } finally {
+    await view.unmount()
+  }
+})
+test('flow panel labels missing receipts without hiding replies', async () => {
+  const view = await mount(panel, {
+    host: mockHost({
+      requests: {
+        fleet: demo(),
+        adoption: sampleUsage(),
+        flow: sampleFlow(),
+        runCosts: {
+          runs: 5,
+          known: 0,
+          costed: 0,
+          estimatedUsd: 0,
+          tokens: 0,
+          cacheRead: 0,
+          skipped: 4,
+          failed: 1,
+          partial: true,
+        },
+      },
+    }),
+  })
+  try {
+    await view.press({ text: 'Adoption' })
+    await view.press({ text: 'Flow' })
+    assert.ok(view.find({ text: /7 owner replies/ }))
+    assert.ok(view.find({ text: /14 recorded questions · 3 multi-question asks/ }))
+    await view.toggle({ type: 'Collapsible', label: 'Activity by bot' })
+    assert.ok(view.find({ text: /1 unanswered · 0 over/ }))
+    await view.press({ text: 'Read runs' })
+    assert.ok(view.find({ text: /Token count unknown/ }))
+    assert.ok(view.find({ text: /Cost unknown/ }))
+    assert.equal(view.find({ text: /\$0\.0000/ }), null)
+    assert.deepEqual(view.errors, [])
+  } finally {
+    await view.unmount()
+  }
+})
+test('retiming and short handoffs remain preview actions', async () => {
+  const view = await mount(panel, {
+    host: mockHost({
+      requests: {
+        fleet: demo(),
+        draftDelivery: () => ({
+          lane: 'front',
+          approved: false,
+          dispatched: false,
+          role: 'coordinator',
+          bytes: 20,
+          action: 'inline',
+          text: 'Read the fixed line.',
+          bound: false,
+          executed: false,
+        }),
+        draftReport: () => ({
+          text: 'Evidence observations 0',
+          verdict: 'blocked',
+          bytes: 23,
+          approved: false,
+          executed: false,
+          dispatched: false,
+        }),
+        batchDecisions: () => [
+          {
+            owner: 'reviewer',
+            kind: 'approval',
+            project: 'sample',
+            gate: 'export',
+            revision: 2,
+            choices: [{ question: 'Send?', recommendation: 'Hold' }],
+            approved: false,
+          },
+        ],
+        screenExport: () => ({
+          consistent: false,
+          executed: false,
+          verdict: 'unverified',
+          missing: ['timing'],
+          problems: [],
+          approved: false,
+        }),
+        checkMedia: () => ({
+          executed: false,
+          verdict: 'blocked',
+          samples: 0,
+          problems: ['Insufficient or impossible sample count'],
+          approved: false,
+        }),
+        retime: () => ({
+          anchors: [{ frame: 30, delta: 5, milliseconds: 200, target: 35, deleted: false }],
+          observations: 0,
+          approved: false,
+        }),
+      },
+    }),
+  })
+  try {
+    await view.press({ text: 'Plan' })
+    await view.press({ text: 'Timing' })
+    await view.press({ text: 'Load example' })
+    await view.press({ text: 'Check Timing' })
+    assert.ok(String(view.find({ type: 'CodeView' })?.props.code).includes('35'))
+    await view.press({ text: 'Delta' })
+    assert.equal(view.find({ type: 'CodeView' }), null)
+    assert.equal(view.find({ label: 'Request JSON' })?.props.value, '')
+    for (const [name, status] of [
+      ['Delta', 'Unverified draft'],
+      ['Choices', 'Separate approval required'],
+      ['Report', 'Evidence observations 0'],
+      ['Screening', 'Missing probe · timing'],
+      ['Media', 'blocked · 0 frames sampled'],
+    ]) {
+      if (name !== 'Delta') await view.press({ text: name })
+      await view.press({ text: 'Load example' })
+      await view.press({ text: 'Check ' + name })
+      assert.ok(String(view.find({ type: 'CodeView' })?.props.code).includes(status))
+    }
+    assert.deepEqual(view.errors, [])
+  } finally {
+    await view.unmount()
+  }
+})
+test('the checked episode form keeps a writer assignment explicit and invalidates changed output', async () => {
+  let calls = 0
+  const view = await mount(panel, {
+    host: mockHost({
+      requests: {
+        fleet: demo(),
+        draftDelivery: (payload) => {
+          assert.ok('episodeId' in payload)
+          if (!('episodeId' in payload)) throw Error('unbound')
+          assert.equal(payload.episodeId, 'sample')
+          assert.equal(payload.draft.revision, 3)
+          assert.equal(payload.draft.role, 'writer')
+          assert.equal(payload.draft.formal, true)
+          assert.equal(payload.draft.scope, 'Draft')
+          calls++
+          return {
+            text: 'Pinned brief',
+            bytes: 12,
+            lane: 'on-demand',
+            action: 'handoff',
+            role: 'writer',
+            dispatched: false,
+            approved: false,
+            executed: false,
+            bound: true,
+          }
+        },
+      },
+    }),
+  })
+  try {
+    await view.press({ text: 'Plan' })
+    await view.toggle({ type: 'Collapsible', label: 'Episode blackboards · 1' })
+    await view.press({ text: 'Draft from this revision' })
+    assert.ok(view.find({ text: 'Preview delta' })?.props.disabled)
+    await view.select({ label: 'Requested role' }, 'writer')
+    await view.toggle({ type: 'Checkbox', label: 'Formal, complex or independent assignment' })
+    for (const [label, value] of [
+      ['What changes?', 'New scene'],
+      ['Where may work happen?', 'Draft'],
+      ['What stays locked?', 'Credits'],
+      ['Evidence to return', 'First page'],
+      ['When to stop', 'No authority'],
+    ])
+      await view.type({ label }, value)
+    await view.press({ text: 'Preview delta' })
+    assert.equal(calls, 1)
+    assert.ok(String(view.find({ type: 'CodeView' })?.props.code).includes('Pinned brief'))
+    await view.type({ label: 'What changes?' }, 'Other change')
+    assert.equal(view.find({ type: 'CodeView' }), null)
+    await view.press({ text: 'Discard' })
+    assert.equal(view.find({ label: 'What changes?' }), null)
+    assert.deepEqual(view.errors, [])
+  } finally {
+    await view.unmount()
+  }
+})
+
+test('switching to a registered policy workspace is explicit and reversible', async () => {
+  const inputs: boolean[] = []
+  let state = false
+  const view = await mount(panel, {
+    host: mockHost({
+      requests: {
+        fleet: () => ({
+          ...demo(),
+          sharedAvailable: true,
+          sharedSelected: state,
+          episodes: state ? demo().episodes : [],
+        }),
+        sharedEpisodes: ({ enabled }) => {
+          inputs.push(enabled)
+          state = enabled
+          return { enabled }
+        },
+      },
+    }),
+  })
+  try {
+    await view.press({ text: 'Plan' })
+    assert.deepEqual(inputs, [])
+    await view.press({ text: 'Read shared projects' })
+    assert.ok(view.find({ text: 'Policy workspace' }))
+    await view.toggle({ type: 'Collapsible', label: 'Episode blackboards · 1' })
+    await view.press({ text: 'Draft from this revision' })
+    assert.ok(view.find({ label: 'What changes?' }))
+    await view.press({ text: 'Use current workspace' })
+    assert.equal(view.find({ label: 'What changes?' }), null)
+    assert.deepEqual(inputs, [true, false])
     assert.deepEqual(view.errors, [])
   } finally {
     await view.unmount()

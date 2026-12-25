@@ -10,15 +10,109 @@ import {
   Textarea,
   Row,
   Select,
+  Checkbox,
+  Input,
   CodeView,
   Badge,
   Box,
   Separator,
   Callout,
+  Collapsible,
 } from 'orca'
-import { route, playbooks } from './workflow'
+import { route, playbooks, goalLimit, desks, type Desk } from './workflow'
 import { checkpoint, fields, type Checkpoint } from './handoff'
 import type { Board } from './protocol'
+const media = {
+  width: 320,
+  height: 180,
+  fps: 25,
+  durationSec: 4,
+  fileSizeBytes: 45000,
+  hasAudio: false,
+}
+const extras = {
+  Media: {
+    hint: 'Check measured dimensions, duration, frame rate, audio and sample count against pinned values. Uses supplied data only.',
+    sample: {
+      expected: {
+        ...media,
+        revision: 2,
+        minimumFrames: 4,
+        artifact: 'a'.repeat(64),
+        probeHash: 'b'.repeat(64),
+      },
+      observed: {
+        revision: 2,
+        exit: 0,
+        artifactBefore: 'a'.repeat(64),
+        artifactAfter: 'a'.repeat(64),
+        probeHash: 'b'.repeat(64),
+        report: { schemaVersion: '1.0', media, tonal: { sampledFrames: 0 } },
+      },
+    },
+  },
+
+  Delta: {
+    hint: 'Preview a short, revision-bound handoff. Use a relative state pointer. No dispatch.',
+    sample: {
+      role: 'writer',
+      revision: 2,
+      policyHash: 'c'.repeat(12),
+      state: 'sample/plan/STATE.json',
+      change: 'Suggest one alternative line',
+      scope: 'Draft only',
+      locks: 'No edits to the release copy',
+      evidence: 'Two variants',
+      stop: 'Stop if a locked line changes',
+    },
+  },
+  Report: {
+    hint: 'Return a short specialist note to the coordinator. Use the assigned revision and artifact hash as the expected pair. A proposal is untested.',
+    sample: {
+      role: 'audio',
+      revision: 2,
+      expectedRevision: 2,
+      artifact: 'b'.repeat(64),
+      expectedArtifact: 'b'.repeat(64),
+      status: 'checked',
+      change: 'Check the transition',
+      observed: 0,
+      evidence: 'No timestamps yet',
+      blocker: null,
+      next: 'Sample both sides of the edit',
+    },
+  },
+  Choices: {
+    hint: 'Group choices for one owner, project, gate and revision. Approvals stay separate.',
+    sample: {
+      choices: ['Title', 'Color'].map((question) => ({
+        owner: 'editor',
+        project: 'sample',
+        revision: 2,
+        gate: 'draft',
+        kind: 'choice',
+        question,
+        recommendation: 'A',
+      })),
+    },
+  },
+  Timing: {
+    hint: 'Use original frame positions. Positive deltas insert frames. Negative deltas delete frames.',
+    sample: { fps: 25, edits: [{ frame: 30, delta: 5 }], anchors: [29, 30, 49] },
+  },
+  Screening: {
+    hint: 'Assess a blinded export receipt. Supply every required probe and its negative control. No automatic sign-off.',
+    sample: {
+      revision: 2,
+      author: 'maker',
+      reviewer: 'checker',
+      blind: true,
+      artifact: 'b'.repeat(64),
+      required: ['timing'],
+      probes: [],
+    },
+  },
+}
 const example = 'Reduce search latency while preserving result order.'
 const goal = atom(''),
   choice = atom('auto'),
@@ -30,6 +124,129 @@ const goal = atom(''),
 const options = (keys: string[]) => keys.map((value) => ({ value, label: value }))
 const emptyDraft: Checkpoint = { goal: '', scope: '', proof: '', next: '', stop: '' }
 const draft = atom<Checkpoint>(emptyDraft)
+
+const fieldLabel = {
+  change: 'What changes?',
+  scope: 'Where may work happen?',
+  locks: 'What stays locked?',
+  evidence: 'Evidence to return',
+  stop: 'When to stop',
+}
+const blank = {
+  change: '',
+  scope: '',
+  locks: '',
+  evidence: '',
+  stop: '',
+  role: 'coordinator' as Desk,
+  formal: false,
+}
+const selected = atom<{ id: string; name: string; policyHash: string; revision: number } | null>(
+  null,
+)
+const delta = atom(blank)
+function startDelta(s: Board, e: NonNullable<Board['episodes']>[number], suggested?: Desk) {
+  if (!s.policyHash || e.policyStale || !e.consistent) return
+  clear()
+  set(input, '')
+  set(mode, 'Delta')
+  set(selected, { id: e.id, name: e.name, revision: e.rev, policyHash: s.policyHash })
+  set(delta, {
+    ...blank,
+    role: suggested ?? 'coordinator',
+    change: read(goal).length <= 500 && !/[\r\n]/.test(read(goal)) ? read(goal).trim() : '',
+  })
+}
+function deltaForm(s: Board, origin: NonNullable<ReturnType<typeof activeOrigin>>) {
+  const v = read(delta)
+  const valid =
+    s.policyHash === origin.policyHash &&
+    s.episodes?.some(
+      (e) => e.id === origin.id && e.rev === origin.revision && e.consistent && !e.policyStale,
+    )
+  const fieldKeys = Object.keys(fieldLabel) as (keyof typeof fieldLabel)[]
+  const ready = valid && fieldKeys.every((k) => v[k].trim())
+  const update = (patch: Partial<typeof blank>) => {
+    clear()
+    set(delta, { ...read(delta), ...patch })
+  }
+  return (
+    <Stack gap="sm">
+      <Text weight="semibold">
+        {origin.name} · rev {origin.revision}
+      </Text>
+      {!valid && (
+        <Text tone="warning">State changed. Select a current revision to start again.</Text>
+      )}
+      <Select
+        label="Requested role"
+        options={options(desks)}
+        value={v.role}
+        disabled={read(busy)}
+        onChange={(role) => update({ role: role as Desk, formal: false })}
+      />
+      {v.role === 'writer' && (
+        <Checkbox
+          label="Formal, complex or independent assignment"
+          checked={v.formal}
+          disabled={read(busy)}
+          onChange={(formal) => update({ formal })}
+        />
+      )}
+      {v.role === 'writer' && !v.formal && (
+        <Text muted size="sm">
+          Small wording options stay with the coordinator.
+        </Text>
+      )}
+      {v.role === 'judge' && (
+        <Text tone="warning">
+          Use only the blind package. Remove names, source details and conclusions.
+        </Text>
+      )}
+      {fieldKeys.map((k) => (
+        <Input
+          key={k}
+          label={fieldLabel[k]}
+          value={v[k]}
+          maxLength={k === 'change' ? 500 : 240}
+          disabled={read(busy)}
+          onChange={(value) => update({ [k]: value })}
+        />
+      ))}
+      <Text muted size="sm">
+        Preview only. Recheck revision and locks before dispatch.
+      </Text>
+      <Row wrap>
+        <Button
+          disabled={read(busy) || !ready}
+          onPress={() =>
+            inspect({
+              episodeId: origin.id,
+              draft: { ...v, policyHash: origin.policyHash, revision: origin.revision },
+            })
+          }
+        >
+          Preview delta
+        </Button>
+        <Button
+          disabled={read(busy)}
+          variant="outline"
+          onPress={() => {
+            clear()
+            set(selected, null)
+            set(delta, blank)
+            set(input, '')
+          }}
+        >
+          Discard
+        </Button>
+      </Row>
+    </Stack>
+  )
+}
+function activeOrigin() {
+  return read(selected)
+}
 export function beginHandoff() {
   set(mode, 'Handoff')
   clear()
@@ -120,7 +337,7 @@ async function previewBrief() {
     set(busy, false)
   }
 }
-async function inspect() {
+async function inspect(bound?: unknown) {
   if (read(busy)) return
   clear()
   set(busy, true)
@@ -133,7 +350,7 @@ async function inspect() {
       })
       set(result, response.rewrite)
     } else {
-      const payload = JSON.parse(read(input))
+      const payload = bound ?? JSON.parse(read(input))
       if (read(mode) === 'p95') {
         const v = await plugin.request('benchmark', payload)
         set(
@@ -167,8 +384,75 @@ async function inspect() {
           ].join('\n'),
         )
       } else {
-        const team = await plugin.request('team', payload)
-        set(result, JSON.stringify(team, null, 2).slice(0, 15500))
+        let out: string
+        if (read(mode) === 'Delta') {
+          const x = await plugin.request('draftDelivery', payload)
+          out = [
+            x.action + ' · ' + x.role + ' · ' + x.bytes + ' B',
+            x.bound
+              ? 'State checked. Recheck before sending.'
+              : 'Unverified draft. Confirm revision and policy.',
+            'No message sent.',
+            '',
+            x.text,
+          ].join('\n')
+        } else if (read(mode) === 'Report') {
+          const x = await plugin.request('draftReport', payload)
+          out = x.text + '\n\nDraft only. No message sent or approval granted.'
+        } else if (read(mode) === 'Choices') {
+          const groups = await plugin.request('batchDecisions', payload)
+          out =
+            groups
+              .map((g) =>
+                [
+                  g.kind === 'approval' ? 'Separate approval required' : 'Options for review',
+                  g.owner + ' · ' + g.project + ' · ' + g.gate + ' · rev ' + g.revision,
+                  ...g.choices.map(
+                    (q, i) => String(i + 1) + '. ' + q.question + ' → ' + q.recommendation,
+                  ),
+                ].join('\n'),
+              )
+              .join('\n\n') + '\n\nNo message sent or decision recorded.'
+        } else if (read(mode) === 'Timing') {
+          const t = await plugin.request('retime', payload)
+          out = [
+            'Original → target frame · plan only',
+            ...t.anchors.map(
+              (a) =>
+                a.frame +
+                ' → ' +
+                (a.deleted
+                  ? 'deleted'
+                  : a.target +
+                    ' · ' +
+                    (a.delta! > 0 ? '+' : '') +
+                    a.delta +
+                    ' frames · ' +
+                    Number(a.milliseconds!.toFixed(3)) +
+                    ' ms'),
+            ),
+          ].join('\n')
+        } else if (read(mode) === 'Media') {
+          const c = await plugin.request('checkMedia', payload)
+          out = [
+            c.verdict + ' · ' + (c.samples ?? 'unknown') + ' frames sampled',
+            ...c.problems,
+            'Supplied measurements only. No approval.',
+          ].join('\n')
+        } else if (read(mode) === 'Screening') {
+          const t = await plugin.request('screenExport', payload)
+          out = [
+            t.verdict,
+            ...t.problems,
+            ...t.missing.map((m) => 'Missing probe · ' + m),
+            'Review the evidence before sign-off. No approval.',
+          ].join('\n')
+        } else {
+          out = JSON.stringify(await plugin.request('team', payload), null, 2)
+        }
+        if (out.length > 32000)
+          throw Error('Response exceeds the preview limit. Use the local checker for full output.')
+        set(result, out)
       }
     }
   } catch (e) {
@@ -184,11 +468,14 @@ async function inspect() {
     set(busy, false)
   }
 }
-export function workbench(s: Board) {
+export function workbench(s: Board, selectWorkspace: (value: boolean) => Promise<void>) {
   const value = read(goal),
     book = read(choice),
-    current = read(mode)
+    current = read(mode),
+    extra = extras[current as keyof typeof extras],
+    origin = activeOrigin()
   const plan = route(value.trim() ? value : example, book === 'auto' ? undefined : book)
+  const suggested = value.trim() ? plan.desk : undefined
   return (
     <Stack gap="md">
       <Row justify="between" wrap>
@@ -198,7 +485,7 @@ export function workbench(s: Board) {
         </Badge>
       </Row>
       <Row gap="xs" wrap>
-        {['Route', 'Evidence', 'p95', 'Team', 'Handoff'].map((k) => (
+        {['Route', 'Evidence', 'p95', 'Team', 'Handoff', ...Object.keys(extras)].map((k) => (
           <Button
             key={k}
             size="sm"
@@ -214,38 +501,76 @@ export function workbench(s: Board) {
           </Button>
         ))}
       </Row>
-      {!!s.episodes?.length && (
-        <Stack gap="xs">
-          <Heading level={3}>Episode blackboards</Heading>
-          {s.episodes.map((e) => (
-            <Box key={e.id} background="muted" padding="sm" gap="xs">
-              <Text weight="semibold">
-                {e.name} · rev {e.rev} · {e.active} active decisions
-              </Text>
-              <Text tone={e.policyStale || !e.consistent ? 'warning' : 'neutral'}>
-                {e.policyStale ? 'Policy stale' : 'Policy current'} ·{' '}
-                {e.consistent ? 'Projection verified' : 'Reconcile decisions'}
-              </Text>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={read(busy) || !e.consistent || e.policyStale}
-                onPress={() => episodeBrief(e.id)}
-              >
-                Preview episode handoff
-              </Button>
-            </Box>
-          ))}
-        </Stack>
-      )}
-      {current === 'Handoff' ? (
+      {s.sharedAvailable &&
+        (current === 'Delta' || current === 'Route' || current === 'Handoff') && (
+          <Row justify="between" wrap>
+            <Text size="sm" muted>
+              {s.sharedSelected ? 'Policy workspace' : 'Current workspace'}
+            </Text>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={read(busy)}
+              onPress={async () => {
+                set(busy, true)
+                clear()
+                set(selected, null)
+                set(delta, blank)
+                try {
+                  await selectWorkspace(!s.sharedSelected)
+                } finally {
+                  set(busy, false)
+                }
+              }}
+            >
+              {s.sharedSelected ? 'Use current workspace' : 'Read shared projects'}
+            </Button>
+          </Row>
+        )}
+      {!!s.episodes?.length &&
+        (current === 'Delta' || current === 'Handoff' || current === 'Route') && (
+          <Collapsible
+            title={'Episode blackboards · ' + s.episodes.length}
+            defaultOpen={current !== 'Route' && !origin}
+          >
+            {s.episodes.map((e) => (
+              <Box key={e.id} background="muted" padding="sm" gap="xs">
+                <Text weight="semibold">
+                  {e.name} · rev {e.rev} · {e.active} active decisions
+                </Text>
+                <Text tone={e.policyStale || !e.consistent ? 'warning' : 'neutral'}>
+                  {e.policyStale ? 'Policy stale' : 'Policy current'} ·{' '}
+                  {e.consistent ? 'Projection verified' : 'Reconcile decisions'}
+                </Text>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={read(busy) || !e.consistent || e.policyStale}
+                  onPress={() => episodeBrief(e.id)}
+                >
+                  Preview episode handoff
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={read(busy) || !e.consistent || e.policyStale || !s.policyHash}
+                  onPress={() => startDelta(s, e, suggested)}
+                >
+                  Draft from this revision
+                </Button>
+              </Box>
+            ))}
+          </Collapsible>
+        )}
+      {current === 'Delta' && origin ? (
+        deltaForm(s, origin)
+      ) : current === 'Handoff' ? (
         handoffForm()
       ) : current === 'Route' ? (
         <Stack gap="sm">
           <Textarea
             label="Goal"
             rows={3}
-            maxLength={4000}
+            maxLength={goalLimit}
             value={value}
             disabled={read(busy)}
             placeholder="What should change? What must stay true?"
@@ -280,33 +605,43 @@ export function workbench(s: Board) {
                 <Text weight="semibold">{plan.playbook}</Text>
                 <Badge tone={plan.tier === 'high' ? 'warning' : 'accent'}>{plan.scope}</Badge>
               </Row>
+              {plan.source === 'ambiguous' && (
+                <Text tone="warning">Mixed assignment. Keep the existing recipient.</Text>
+              )}
+              {suggested && <Text weight="semibold">Suggested desk · {suggested}</Text>}
               {plan.steps.map((step, i) => (
                 <Text key={step}>
                   {i + 1}. {step}
                 </Text>
               ))}
               <Separator />
-              <Text weight="semibold">Return evidence</Text>
+              <Text weight="semibold">{plan.inline ? 'Deliverable' : 'Return evidence'}</Text>
               <Text>{plan.evidence}</Text>
-              <Text muted size="xs">
-                {plan.principles.join(' · ')}
-              </Text>
+              {!!value.trim() && (
+                <Text muted size="xs">
+                  {plan.principles.join(' · ')}
+                </Text>
+              )}
             </Box>
           )}
-          <Button disabled={read(busy) || !value.trim()} onPress={inspect}>
-            Rewrite goal
-          </Button>
-          <Button
-            variant="outline"
-            disabled={read(busy) || !value.trim() || book !== 'auto'}
-            onPress={previewBrief}
-          >
-            Preview lean advice
-          </Button>
-          <Text size="xs" muted>
-            Choose auto for a preview. Lean advice is for analysis of supplied material. Tool
-            requests keep the standard header.
-          </Text>
+          {!!value.trim() && (
+            <Stack gap="sm">
+              <Button disabled={read(busy) || !value.trim()} onPress={() => inspect()}>
+                Rewrite goal
+              </Button>
+              <Button
+                variant="outline"
+                disabled={read(busy) || !value.trim() || book !== 'auto'}
+                onPress={previewBrief}
+              >
+                Preview lean advice
+              </Button>
+              <Text size="xs" muted>
+                Choose auto for a preview. Lean advice is for analysis of supplied material. Tool
+                requests keep the standard header.
+              </Text>
+            </Stack>
+          )}
         </Stack>
       ) : (
         <Stack gap="sm">
@@ -314,12 +649,27 @@ export function workbench(s: Board) {
             Local check · no model or network request
           </Text>
           <Text muted>
-            {current === 'p95'
-              ? 'Freeze the sample count. Include every duration and use null for failures. Partial p95 cannot decide the result.'
-              : current === 'Evidence'
-                ? 'Paste the proof JSON from scripts/prove.mjs or a Feature Map. This checks supplied evidence only.'
-                : 'Paste a coordinate_work request with goal and shards. Include results to review progress. No workers are launched.'}
+            {extra
+              ? extra.hint
+              : current === 'p95'
+                ? 'Freeze the sample count. Include every duration and use null for failures. Partial p95 cannot decide the result.'
+                : current === 'Evidence'
+                  ? 'Paste the proof JSON from scripts/prove.mjs or a Feature Map. This checks supplied evidence only.'
+                  : 'Paste a coordinate_work request with goal and shards. Include results to review progress. No workers are launched.'}
           </Text>
+          {extra && (
+            <Button
+              disabled={read(busy)}
+              size="sm"
+              variant="outline"
+              onPress={() => {
+                clear()
+                set(input, JSON.stringify(extra.sample, null, 2))
+              }}
+            >
+              Load example
+            </Button>
+          )}
           {current === 'p95' && (
             <Button
               size="sm"
@@ -360,12 +710,14 @@ export function workbench(s: Board) {
               set(input, v)
             }}
           />
-          <Button disabled={!read(input).trim() || read(busy)} onPress={inspect}>
-            {current === 'p95'
-              ? 'Compare p95'
-              : current === 'Evidence'
-                ? 'Check evidence'
-                : 'Plan and review'}
+          <Button disabled={!read(input).trim() || read(busy)} onPress={() => inspect()}>
+            {extra
+              ? 'Check ' + current
+              : current === 'p95'
+                ? 'Compare p95'
+                : current === 'Evidence'
+                  ? 'Check evidence'
+                  : 'Plan and review'}
           </Button>
         </Stack>
       )}
@@ -374,7 +726,18 @@ export function workbench(s: Board) {
           {read(error)}
         </Callout>
       )}
-      {read(result) && <CodeView code={read(result)} wrap />}
+      {read(result) &&
+        !(
+          current === 'Delta' &&
+          origin &&
+          !s.episodes?.some(
+            (e) =>
+              e.id === origin.id &&
+              e.consistent &&
+              !e.policyStale &&
+              s.policyHash === origin.policyHash,
+          )
+        ) && <CodeView code={read(result)} wrap />}
     </Stack>
   )
 }

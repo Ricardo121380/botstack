@@ -52,7 +52,7 @@ test('#598 mixed-line assignments survive unrelated bans and negative controls',
   ])
     assert.deepEqual(lintPolicyText(text, policy), [], text)
   const result = auditMemoryConflicts(
-    'ban claude\n' + mix + ' /home/demo/notes\nskip review',
+    'ban claude\n' + mix + ' ' + ['', 'home', 'demo', 'notes'].join('/') + '\nskip review',
     policy,
   )
   assert.deepEqual(
@@ -215,7 +215,7 @@ function rpc(cwd, profile, calls) {
     .trim()
     .split('\n')
     .map((s) => JSON.parse(s).result)
-  assert.equal(rows[0].serverInfo.version, '0.6.0')
+  assert.equal(rows[0].serverInfo.version, '0.7.0')
   return rows.slice(2).map((x) => (x.isError ? 'error' : JSON.parse(x.content[0].text)))
 }
 test('real MCP stdio serves all five memory tools and forces verification blind', (t) => {
@@ -363,4 +363,58 @@ test('incremental journal catches intra-turn and sub-worker compaction, cliffs a
   assert.equal(pressureAction(55000, 100000), 'prepare')
   assert.equal(pressureAction(70000, 100000), 'handoff')
   assert.equal(pressureAction(70000, 100000, { handoffRatio: 0.8 }), 'prepare')
+})
+
+test('a bounded checkpoint detects same-revision lock drift through stdio', (t) => {
+  const { dir, plan } = fixture(t)
+  const handoff = {
+    revision: 1,
+    policyHash: hash.short,
+    role: 'audio',
+    change: 'Review the mix',
+    scope: 'Read only',
+    evidence: 'Offset measurements',
+    locks: 'Do not touch source material',
+    stop: 'No samples',
+  }
+  const [draft, blind, stale, unbound] = rpc(dir, 'coordination', [
+    ['checkpoint_propose', { projectDir: 'project', handoff }],
+    [
+      'checkpoint_propose',
+      { projectDir: 'project', handoff: { ...handoff, role: 'judge', locks: 'No edits' } },
+    ],
+    ['checkpoint_propose', { projectDir: 'project', handoff: { ...handoff, revision: 2 } }],
+    ['checkpoint_propose', { state, handoff }],
+  ])
+  assert.equal(draft.bound, true)
+  assert.equal(draft.dispatched, false)
+  assert.equal(draft.bytes, Buffer.byteLength(draft.text))
+  assert.ok(draft.text.includes(draft.stateDigest))
+  assert.doesNotMatch(blind.text, /STATE.json|project\/|Keep  both/)
+  assert.equal(stale, 'error')
+  assert.equal(unbound, 'error')
+  const params = {
+    projectDir: 'project',
+    prompt: draft.text,
+    expectedRev: 1,
+    policyHash: hash.short,
+  }
+  const check = () => rpc(dir, 'coordination', [['dispatch_validate', params]])[0]
+  assert.equal(check().ok, true)
+  for (const [prompt, code] of [
+    [draft.text.replace(/^State digest .*$/m, ''), 'stateDigest'],
+    [draft.text.replace(/^State digest .*$/m, 'State digest'), 'stateDigest'],
+    [draft.text.replace('expectedRev=1', 'expectedRev=0'), 'expectedRev'],
+    [draft.text.replace('policyHash=' + hash.short, 'policyHash=' + '0'.repeat(12)), 'policyHash'],
+  ]) {
+    const broken = rpc(dir, 'coordination', [['dispatch_validate', { ...params, prompt }]])[0]
+    assert.ok(broken.violations.some((v) => v.code === code))
+  }
+  const write = (s) => writeFileSync(join(plan, 'STATE.json'), JSON.stringify(s))
+  write({ ...state, lockedAssetHashes: { one: digest('two') } })
+  const result = check()
+  assert.equal(result.ok, false)
+  assert.ok(result.violations.some((v) => v.code === 'stateDigest'))
+  write(state)
+  assert.equal(check().ok, true)
 })

@@ -1,6 +1,16 @@
-import { loadPolicy, policyHash } from './policy.ts'
+import { measurements } from './measurements.ts'
+import { openDesk, flow, runCosts, roleMap } from './operations.ts'
+import { returnNote, batchDecisions, delivery, boundDelivery, type Assignment } from './delivery.ts'
+import { retime, screen } from './media.ts'
+import { canonical, loadPolicy, policyHash } from './policy.ts'
 import { inspectMemory, type Fingerprint } from './snapshot.ts'
-import { discoverEpisodes, projectPath, readEpisode, decisions } from './episode.ts'
+import {
+  registeredPolicyRoot,
+  discoverEpisodes,
+  projectPath,
+  readEpisode,
+  decisions,
+} from './episode.ts'
 import { proposeCheckpoint } from './checkpoint.ts'
 import { adoption, openContextChat, type Adoption, type WindowDays } from './adoption.ts'
 import { readiness } from './readiness.ts'
@@ -55,17 +65,42 @@ export default async function activate(orca: OrcaWorkerApi) {
   const workspace = () =>
     active && (!active.hostId || active.hostId === 'local') ? active.path : undefined
   const rules = () => loadPolicy(workspace(), config.policyPath)
+  let assignments: Assignment[] = []
   let instructions = new Map<string, { key?: string; ack?: Fingerprint }>()
   let usage: Adoption | undefined
   let memory: Board['memory'] = []
   let episodes: Board['episodes'] = []
   let hash = ''
   const projects = new Map<string, string>()
+  let shared: { path: string; file: string; context: string } | undefined
+  const canReadShared = () =>
+    !!workspace() && !!config.policyPath && orca.host.has('workspace.list')
+  async function registered() {
+    if (!canReadShared()) return
+    const list = await orca.host.call('workspace.list', {})
+    return registeredPolicyRoot(config.policyPath, list.workspaces)
+  }
+  orca.panels.handle('sharedEpisodes', async ({ enabled }) => {
+    if (typeof enabled !== 'boolean') throw Error('Choose a workspace view')
+    if (pending) await pending
+    if (enabled) {
+      const a = await current()
+      if (!a || a.id !== active?.id || a.path !== workspace()) throw Error('Refresh workspace')
+      const rootPath = await registered()
+      if (!rootPath || rootPath === a.path)
+        throw Error('Select a separate registered local policy workspace')
+      shared = { path: rootPath, file: config.policyPath, context: a.id }
+    } else shared = undefined
+    await refresh()
+    return { enabled: !!shared }
+  })
   function inspectWorkspace() {
-    const rootPath = workspace()
+    const rootPath = shared?.path ?? workspace()
     projects.clear()
     episodes = []
+    assignments = []
     const policy = rules()
+    assignments = roleMap(policy, root)
     const h = policyHash(policy)
     hash = h.short
     memory = homes(root).map((b) => ({
@@ -95,10 +130,22 @@ export default async function activate(orca: OrcaWorkerApi) {
       }
     }
   }
-  orca.panels.handle('episodeBrief', async ({ id }) => {
+  async function verifiedEpisode(id: string) {
     const dir = projects.get(id),
-      base = workspace()
-    if (!base || !dir || (await current())?.id !== active?.id) throw Error('Refresh workspace')
+      base = shared?.path ?? workspace()
+    const context = await current()
+    if (
+      !base ||
+      !dir ||
+      !context ||
+      context.id !== active?.id ||
+      context.path !== workspace() ||
+      (shared &&
+        (shared.file !== config.policyPath ||
+          shared.context !== context.id ||
+          (await registered()) !== base))
+    )
+      throw Error('Refresh workspace')
     const { state, consistent, policyStale } = readEpisode(
       projectPath(base, dir),
       'compact',
@@ -106,6 +153,10 @@ export default async function activate(orca: OrcaWorkerApi) {
     )
     if (!consistent || policyStale || digest(JSON.stringify([base, dir, state])) !== id)
       throw Error('Refresh and reconcile episode')
+    return { state, dir }
+  }
+  orca.panels.handle('episodeBrief', async ({ id }) => {
+    const { state, dir } = await verifiedEpisode(id)
     const proposal = proposeCheckpoint(state, 'handoff', {
       statePath: (dir === '.' ? '' : dir.replaceAll('\\', '/') + '/') + 'plan/STATE.json',
     })
@@ -166,6 +217,26 @@ export default async function activate(orca: OrcaWorkerApi) {
   orca.panels.handle('budget', () => ledger(root.data))
   orca.panels.handle('quality', () => history(root.data))
   orca.panels.handle('benchmark', benchmark)
+  orca.panels.handle('flow', ({ days }) => flow(days, root))
+  orca.panels.handle('runCosts', ({ days }) => runCosts(days, root))
+  orca.panels.handle('draftDelivery', async (input) => {
+    if ('episodeId' in input) {
+      const { state, dir } = await verifiedEpisode(input.episodeId)
+      return boundDelivery(
+        input.draft,
+        dir,
+        state.rev,
+        policyHash(rules()).full,
+        digest(canonical(state)),
+      )
+    }
+    return { ...delivery(input), bound: false, executed: false }
+  })
+  orca.panels.handle('draftReport', returnNote)
+  orca.panels.handle('batchDecisions', ({ choices }) => batchDecisions(choices))
+  orca.panels.handle('retime', (input) => retime(input))
+  orca.panels.handle('checkMedia', (input) => measurements(input))
+  orca.panels.handle('screenExport', (input) => screen(input))
   orca.panels.handle('team', (input) => coordinate(input))
   orca.panels.handle('workflow', ({ goal, playbook }) => ({
     plan: route(goal, playbook),
@@ -292,6 +363,13 @@ export default async function activate(orca: OrcaWorkerApi) {
     if (!pending)
       pending = (async () => {
         active = await current().catch(() => undefined)
+        if (
+          shared &&
+          (active?.id !== shared.context ||
+            config.policyPath !== shared.file ||
+            (await registered().catch(() => undefined)) !== shared.path)
+        )
+          shared = undefined
         last = await snapshot(root, cli, config.byteLimit, active)
         try {
           inspectWorkspace()
@@ -380,9 +458,12 @@ export default async function activate(orca: OrcaWorkerApi) {
     }
     return {
       ...s,
+      assignments,
       policyHash: hash,
       memory,
       episodes,
+      sharedAvailable: canReadShared(),
+      sharedSelected: !!shared,
       policy: policy(),
       stats: { ...stats },
       routes,
@@ -452,6 +533,14 @@ export default async function activate(orca: OrcaWorkerApi) {
     }
   })
   orca.panels.handle('open', async ({ kind, id, index }) => {
+    if (kind === 'desk') {
+      const target = assignments.find((a) => a.id === id && a.lane === 'front')
+      if (!target || !last?.fleet.some((b) => !b.server && b.id === id))
+        throw Error('Refresh the front desk')
+      return openDesk(id, rules(), root, cli, () =>
+        roleMap(rules(), root).some((a) => a.id === id && a.role === target.role),
+      )
+    }
     const i = last?.inbox.find((x) => x.id === id)
     if (kind === 'chat' && i?.chat) {
       await cli(['bot', 'chats', 'open', i.chat, '--bot', local(i.owner).name, '--focus'])

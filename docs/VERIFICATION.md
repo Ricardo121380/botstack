@@ -1,4 +1,37 @@
-# Verification · v0.5.0
+# Verification · v0.7.0
+
+[measured] Local candidate on macOS with Orca 1.4.322, Host API 1.10 and Node 25.9.0. These checks cover the plugin and the behavior of isolated fixtures. Installation does not apply a role map, edit a bot or establish a team-wide productivity gain.
+
+|Boundary|Observation|How to repeat|
+|---|---|---|
+|Worker and UI|The native test runner passed 116 tests. Both TypeScript configurations passed. Orca rendered 13 panel scenarios. Dark and light screenshots cover seven synthetic scenes at 390 px and four at 310 px.|Run the commands in the [development guide](../README.md#develop) and select a scenario in the [panel checks](../src/panel.check.ts).|
+|Offline controls|88 portable tests passed. Each of 24 mutations changed a passing assertion to a named failure and passed again after restoration.|Run `npm test`, `npm run mutate` and `node scripts/replay-delivery.mjs`.|
+|Host|The live worker returned a roster, role directory, read-only activity and revision-bound drafts. Invalid IDs and changed revisions failed. The hook harness preserved manual input, denied protected edits and received a workspace event.|Use the [workflow checks](WORKFLOWS.md) in a development workspace. A hook simulation cannot prove injection into a native Bot Chat.|
+|Companion|Four independent stdio sessions covered 41 requests. Full, coordination, verification and writing profiles listed 13, 7, 4 and 2 tools. The verification view omitted the full state. A restricted call and a stale state did not yield a valid dispatch.|Use `node scripts/smoke.mjs` for the portable subset and [profile checks](ROLLOUT.md) for a configured workspace.|
+|Media|On a 750-frame fixture the measured offsets were 0, 0, 0 frames. Replacing the corrected track with the original gave 0, −8, −5. Restoration returned 0, 0, 0. The receipt allowed review and kept approval false.|Run `node scripts/media-probe.mjs` with FFmpeg. The [measurement checks](DELIVERY.md#check-an-export) also reject empty samples and changed artifacts.|
+
+[measured] A slow inventory initially delayed a seven-day usage request to 23.94 seconds. The new four-second budget only applies to tool discovery inside Usage. With seven synthetic entries and three concurrent slow CLI processes, all three processes received cancellation, no late result was accepted and all seven states remained unknown. Setup can still run the full check.
+
+## Short writing tasks
+
+[measured] Isolated ACP author sessions used fictional prompts, no companion tools and the same model and effort inside each pair. Two fresh judge sessions per batch received anonymized answers and five binary criteria. The second presentation reversed the first. Each score is the mean percentage over both presentations. Token counts sum input, output, cached reads and cached writes. Judge usage is excluded. Cached reads can have a different price.
+
+|Experiment|Before → after in author tokens|Blind scores out of 100|
+|---|---:|---:|
+|First pass, constrained copy|25,122 → 50,782|80 → 60|
+|First pass, picture continuity|50,580 → 49,874|80 → 80|
+|First pass, public release review|50,896 → 49,783|40 → 90|
+|Same copy prompt, revised inline contract against the original baseline|25,122 → 25,429|80 → 100|
+|New one-line prompt, optional writing skill and initial header versus the inline setup|74,559 → 29,706|100 → 100|
+|New two-line prompt, separate extended-timeout control|72,254 → 52,721|100 → 100|
+
+[measured] Switching from general guidance to the initial domain kits increased author tokens by 18.83% across the first three cases. The writing answer also broke a format constraint. The coordinator kit was narrowed to one skill. The short-copy route now asks for just the requested material and skips optional lookups. Explicit assignments, formal drafts and independent review remain separate.
+
+[measured] The original two-line baseline timed out after 240 seconds without a usage receipt. The table reports a separately registered pair with a 600-second limit. The first timeout remains missing. The first copy task was reused during tuning. Only the last two prompts were new. The two completed comparisons used 146,813 and 82,427 author tokens including 41,625 and zero cache reads respectively. The two configurations differed in both header and available skills.
+
+[inferred] The small sample supports keeping a low-overhead path for short copy. It cannot separate prompt, cache, sampling and skill effects, or establish a change in billing. Use the [matched rollout protocol](DELIVERY.md#measure-a-rollout) for complete delivery costs, approvals, quality and owner interruptions. Missing receipts remain unknown.
+
+## Historical verification · v0.5.0
 
 [measured] Release candidate on macOS with Orca 1.4.308, Host API 1.10 and Node 25.9.0. The native trial used separate synthetic questions in real local bot chats. The cost exercise used temporary ACP sessions with fictional manuals. These are separate experiments.
 
@@ -11,7 +44,7 @@
 |MCP|A separate stdio process started from another directory, initialized protocol `2025-06-18`, listed eight tools and exercised all eight. The read-only aggregate covered seven local bots, one paired entry and nine routines. Chat-only asks were unavailable from the worker. Restricted-process tests checked direct calls as well as discovery.|
 |Context|An independent read-only projection matched every warning in the final 30-day worker snapshot. Of 343 open conversations, 311 had usable readings. Five crossed the handoff threshold and eight more crossed the preparation threshold. The other 32 had no current reading. Open does not imply running.|
 
-## Native matched chats
+### Native matched chats
 
 The [review protocol](ROLLOUT.md) used one fixed question per target. The first arm used the observed setup. A fresh chat repeated the same question after the reviewed changes, including an unchanged control. Neither question named a skill or tool. Different targets ran different questions. Each pair kept its existing agent. Current agent configuration was checked locally. The trial did not pin provider infrastructure or disable normal host memory updates.
 
@@ -35,7 +68,7 @@ The operator checked idle state, diff, local target and command or skill digest 
 
 [inferred] Most initial answers already earned full credit. One question per bot, a fixed treatment order, a shared judge model and ordinary concurrent host activity prevent a causal quality claim. Tool use in a controlled question does not establish future use in an arbitrary conversation. A skill file without an observed read is only a configuration result. Private prompts, native answers and session identifiers are excluded from the repository.
 
-## Isolated usage experiment
+### Isolated usage experiment
 
 Seven synthetic cases ran in three rotated arms using Gemini 4 Neon at medium effort. Each answer had a fresh ACP session. Only the scoped arm could read the selected skills and call planning tools. It had no local inbox or fleet tools. The scoped arm combines skill availability and tool access, so it cannot establish the marginal cost of a single skill or method.
 

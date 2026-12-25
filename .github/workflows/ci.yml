@@ -18,4 +18,6 @@ jobs:
       - run: npm test
       - name: Recompute the blinded quality and cost decisions offline
         run: node scripts/replay.mjs && node scripts/replay-budget.mjs && node scripts/replay-scoped.mjs
+      - name: Verify handoff integrity and missing evidence
+        run: node scripts/replay-delivery.mjs
       - run: npm run mutate

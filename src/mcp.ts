@@ -1,6 +1,20 @@
+import { boundDelivery, type BoundDelta } from './delivery.ts'
 import { inspectMemory } from './snapshot.ts'
-import { checkedPolicy, loadPolicy, lintPolicyText, policyHash, matchesHash } from './policy.ts'
-import { projectPath, readEpisode, episodeState, validateDispatch } from './episode.ts'
+import {
+  canonical,
+  checkedPolicy,
+  loadPolicy,
+  lintPolicyText,
+  policyHash,
+  matchesHash,
+} from './policy.ts'
+import {
+  EpisodeError,
+  projectPath,
+  readEpisode,
+  episodeState,
+  validateDispatch,
+} from './episode.ts'
 import { proposeCheckpoint, receiptAck } from './checkpoint.ts'
 import { dirname, join, relative } from 'node:path'
 import { realpathSync } from 'node:fs'
@@ -21,6 +35,7 @@ import {
 } from './local.ts'
 import { goal, evidence, team, benchmarkSchema, memoryTools } from './schemas.ts'
 import { coordinate, type Team } from './team.ts'
+import { goalLimit } from './workflow.ts'
 import { serverProfile, toolProfiles } from './profiles.ts'
 const tool = (
   name: string,
@@ -93,20 +108,44 @@ function memoryCall(name: keyof typeof memoryTools, a: Record<string, unknown>) 
     return readEpisode(dir, view as 'compact' | 'full' | 'blind', hash.full)
   }
   const disk = dir ? readEpisode(dir, 'compact', hash.full) : undefined
-  if (disk && !disk.consistent) throw Error('Projection mismatch')
+  if (disk && !disk.consistent) throw new EpisodeError('PROJECTION_MISMATCH')
   const state = disk?.state ?? (a.state ? episodeState(a.state) : undefined)
   if (name === 'dispatch_validate') return validateDispatch(a as { prompt: string }, policy, state)
   if (name === 'checkpoint_propose') {
     if (!state) throw Error('Missing state')
     const base = dir ? relative(realpathSync(workspace), dir).replaceAll('\\', '/') : ''
+    if (a.handoff !== undefined) {
+      if (
+        !dir ||
+        !disk ||
+        disk.policyStale ||
+        a.state ||
+        (a.handoff as BoundDelta)?.revision !== state.rev ||
+        !matchesHash((a.handoff as BoundDelta)?.policyHash, hash.full)
+      )
+        throw new EpisodeError('STALE')
+      return boundDelivery(
+        a.handoff as BoundDelta,
+        base,
+        state.rev,
+        hash.full,
+        digest(canonical(state)),
+      )
+    }
     return {
       ...proposeCheckpoint(state, String(a.reason ?? 'handoff'), {
         statePath: (base ? base + '/' : '') + 'plan/STATE.json',
       }),
-      policyStale: !matchesHash(state.policyHash, hash.full),
+      policyStale:
+        disk?.policyStale === true ||
+        state.policyStale === true ||
+        !matchesHash(state.policyHash, hash.full),
     }
   }
   if (
+    disk?.policyStale === true ||
+    state?.policyStale === true ||
+    (!!state?.recordedPolicyHash && !matchesHash(state.recordedPolicyHash, hash.full)) ||
     !matchesHash(a.policyHash, hash.full) ||
     (state && (state.rev !== a.episodeRev || !matchesHash(state.policyHash, hash.full)))
   )
@@ -126,7 +165,7 @@ const tools = [
   ),
   tool(
     'pstack_route',
-    'Route a goal through nine workflows. Optional explicit playbook. Preserve read-only scope.',
+    'Route a goal through fourteen workflows. Optional explicit playbook. Preserve read-only scope.',
     goal,
     ['goal'],
   ),
@@ -182,7 +221,7 @@ const tools = [
   ),
   tool(
     'checkpoint_propose',
-    'Preview a continuation from projectDir or state. Never writes.',
+    'Preview a checkpoint, or supply projectDir and handoff for a short role-specific draft. No dispatch.',
     memoryTools.checkpoint_propose,
     [],
   ),
@@ -213,7 +252,12 @@ async function call(name: string, a: Record<string, unknown>) {
     return verify(a.map, a.claim as string | undefined)
   }
   for (const v of Object.values(a))
-    if (typeof v !== 'string' || !v.trim() || v.length > 4000) throw Error('Invalid argument')
+    if (
+      typeof v !== 'string' ||
+      !v.trim() ||
+      v.length > (name === 'pstack_route' || name === 'reframe_and_sharpen' ? goalLimit : 4000)
+    )
+      throw Error('Invalid argument')
   if (name === 'pstack_route') return route(String(a.goal), a.playbook as string | undefined)
   if (name === 'reframe_and_sharpen')
     return sharpen(String(a.goal), a.playbook as string | undefined)
@@ -295,7 +339,7 @@ for await (const line of createInterface({ input: process.stdin, crlfDelay: Infi
       result: {
         protocolVersion: versions.includes(p.protocolVersion) ? p.protocolVersion : versions[0],
         capabilities: { tools: {} },
-        serverInfo: { name: 'botstack', version: '0.6.0' },
+        serverInfo: { name: 'botstack', version: '0.7.0' },
       },
     })
   } else if (req.method === 'ping') send({ ...base, result: {} })
@@ -305,7 +349,7 @@ for await (const line of createInterface({ input: process.stdin, crlfDelay: Infi
     try {
       const result = await call(p.name, p.arguments ?? {})
       send({ ...base, result: { content: [{ type: 'text', text: JSON.stringify(result) }] } })
-    } catch {
+    } catch (e) {
       send({
         ...base,
         result: {
@@ -313,7 +357,10 @@ for await (const line of createInterface({ input: process.stdin, crlfDelay: Infi
           content: [
             {
               type: 'text',
-              text: 'Invalid arguments or unavailable local source. Check tools/list and bot aliases.',
+              text:
+                e instanceof EpisodeError
+                  ? JSON.stringify({ code: e.code, hint: e.message })
+                  : 'Invalid arguments or unavailable local source. Check tools/list and bot aliases.',
             },
           ],
         },

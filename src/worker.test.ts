@@ -216,3 +216,65 @@ test('strict policy guards automatic effort flags and prefixes clean prompts onc
     await w.deactivate()
   }
 })
+
+test('production requests return role, coverage gaps and timing without dispatch', async () => {
+  const w = await mountWorker(worker, { host: mockHost({ settings: { contract: true } }) })
+  try {
+    const v = await w.request('workflow', { goal: 'Review the final cut' })
+    assert.equal(v.plan.desk, 'judge')
+    const p = await w.request('draftDelivery', {
+      role: 'writer',
+      state: 'demo/plan/STATE.json',
+      policyHash: 'd'.repeat(12),
+      revision: 1,
+      change: 'Draft two lines',
+      scope: 'Read only',
+      locks: 'Credits',
+      evidence: 'Alternate readings',
+      stop: 'Meaning changes',
+    })
+    assert.equal(p.action, 'inline')
+    assert.equal(p.bound, false)
+    assert.equal(p.dispatched, false)
+    const x = await w.request('retime', {
+      fps: 25,
+      anchors: [100, 130],
+      edits: [{ frame: 101, delta: 3 }],
+    })
+    assert.equal(x.anchors[1].target, 133)
+    const y = await w.request('screenExport', {
+      author: 'creator',
+      reviewer: 'judge',
+      blind: true,
+      required: ['sync'],
+      revision: 1,
+      probes: [],
+      artifact: 'a'.repeat(64),
+    })
+    assert.equal(y.verdict, 'unverified')
+    const choice = {
+      owner: 'editor',
+      project: 'draft',
+      gate: 'story',
+      revision: 5,
+      kind: 'approval' as const,
+      question: 'Ready?',
+      recommendation: 'Hold',
+    }
+    assert.equal((await w.request('batchDecisions', { choices: [choice, choice] })).length, 2)
+    const event = await w.hooks.fire('agent.prompt.before', {
+      agent: 'codex',
+      prompt: '只读检查声画对齐',
+      terminalId: 'fixture',
+      inputKind: 'orchestration',
+    })
+    assert.ok(
+      event.kind === 'continue' &&
+        event.event.prompt.includes('sound-sync') &&
+        event.event.prompt.endsWith('只读检查声画对齐'),
+    )
+    assert.deepEqual(w.refusals, [])
+  } finally {
+    await w.deactivate()
+  }
+})

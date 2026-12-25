@@ -21,6 +21,8 @@ export function brief(prompt: string) {
     !explicit.test(prompt)
   ) {
     const plan = route(prompt)
+    if (plan.inline)
+      return { mode: 'standard', header: standard, bytes: standardBytes, standardBytes } as const
     const label = plan.source === 'fallback' ? 'task' : plan.playbook
     const hint =
       plan.source === 'fallback'

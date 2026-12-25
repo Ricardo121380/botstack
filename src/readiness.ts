@@ -41,7 +41,7 @@ function installed(dir: string) {
   return { matched, modified }
 }
 
-export async function readiness(root = roots(), run: Runner = cli) {
+export async function readiness(root = roots(), run: Runner = cli, signal?: AbortSignal) {
   const local = homes(root)
   const rows: Setup[] = local.map(({ id }) => ({ id, state: 'unknown', matched: [], modified: [] }))
   let cursor = 0
@@ -58,7 +58,10 @@ export async function readiness(root = roots(), run: Runner = cli) {
         continue
       try {
         Object.assign(row, installed(b.dir))
-        const t = await run(['bot', 'tools', '--bot', b.name])
+        // A Usage scan has a single deadline across the fleet. Setup runs a full check.
+        if (signal?.aborted) continue
+        const t = await run(['bot', 'tools', '--bot', b.name], signal)
+        if (signal?.aborted) continue
         const isServer = (x: { name: string }) => x.name === 'botstack'
         const own = t.own.filter(isServer),
           inherited = t.inherited.filter(isServer)

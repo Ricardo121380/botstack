@@ -1,6 +1,6 @@
-# Workflow guide · 0.5.0
+# Workflow guide · 0.7.0
 
-Open **Plan** in the BotStack sidebar. Route, Evidence, p95, Team and Handoff work locally. They do not start agents, change providers or publish results.
+Open **Plan** in the BotStack sidebar. The workflow tools and [delivery checks](DELIVERY.md) work locally. They do not start agents, change providers or publish results.
 
 See [Adoption and quality](ADOPTION.md) for measured usage, role kits, percentile checks and offline replay.
 
@@ -19,6 +19,11 @@ Enter a goal in English or Chinese. The live plan selects one primary workflow a
 
 |Playbook|Initial action|Evidence|
 |---|---|---|
+|story-edit|Identify intent, voice and locked facts|One filmable cue or an independent read|
+|shot-continuity|Pin anatomy, direction and camera axis|Frames from both views and the cut|
+|sound-sync|Work in original frame coordinates|Measured pre-cut, post-cut and tail offsets|
+|media-review|Pin the export revision and hash|Independent blind review and nonempty technical coverage|
+|release-review|Confirm scope and access|Written permission, an actual entry test and a separate release decision|
 |bug-fix|Reproduce against unchanged inputs|Failing fixture and passing replay|
 |perf-issue|Freeze comparable runs|Trace, spread and error counts|
 |feature|Define observable acceptance|Real path and negative control|
@@ -28,6 +33,8 @@ Enter a goal in English or Chinese. The live plan selects one primary workflow a
 |swarm|Map dependencies and writers|Shard evidence and integrated check|
 |autonomous-run|Set authority and stops|Progress record and blockers|
 |prose-diet|Count and classify|Blinded results and leakage audit|
+
+The direct goal limit is 16,384 JavaScript string units. On a structured handoff the first line has priority over incidental mentions in its context. A bracketed role such as `[artist]` or `role: audio` is a routing hint. A conflicting heading can return `source: ambiguous`, no desk and no optional tool suggestions. An explicit playbook still wins. There is no automatic reassignment. [Production examples](DELIVERY.md) cover the role map and receipts.
 
 The router is deterministic. It uses text cues and declared constraints, with a conservative fallback on unrecognized input. An explicit read-only instruction takes precedence over the playbook's write steps. On long prompts the hook uses the head and tail for routing and checks the entire prompt for read-only and verification markers. It keeps the original input intact.
 

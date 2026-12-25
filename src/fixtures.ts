@@ -66,6 +66,11 @@ export function demo(): Board {
     automation: '',
   }))
   return {
+    assignments: [
+      { id: '0', role: 'coordinator', lane: 'front' },
+      { id: '1', role: 'research', lane: 'front' },
+      { id: '2', role: 'judge', lane: 'independent' },
+    ],
     policyHash: 'a'.repeat(12),
     memory: [
       { id: '0', freshness: 'conflict', conflicts: 1, lines: [7] },
@@ -316,5 +321,86 @@ export function sampleBudget(): Ledger {
       suite: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
       losses: 3,
     },
+  }
+}
+
+export function sampleFlow(): import('./operations.ts').Flow {
+  return {
+    days: 7,
+    at: Date.now(),
+    answeredCards: 5,
+    questions: 14,
+    batched: 3,
+    unmeasuredAsks: 0,
+    reopened: 1,
+    longest: { roleId: '2', seconds: 1800 },
+    workload: {
+      linked: 18,
+      matched: 18,
+      failed: 2,
+      retries: 2,
+      completed: 15,
+      pending: 1,
+      cards: 6,
+      review: [
+        {
+          owner: '0',
+          number: 42,
+          replies: 2,
+          linked: 8,
+          matched: 8,
+          failed: 2,
+          retries: 2,
+          completed: 6,
+          pending: 0,
+        },
+      ],
+      partial: false,
+    },
+    chains: 6,
+    handoffs: 25,
+    retained: 23,
+    medianChars: 748,
+    long: 1,
+    repeat: 2,
+    unanswered: 1,
+    pending: 2,
+    replySeconds: 384,
+    decisions: 10,
+    answers: 7,
+    finished: 6,
+    missing: [],
+    members: [
+      {
+        id: '0',
+        answers: 5,
+        decisions: 7,
+        deliveries: 3,
+        handoffs: 18,
+        received: 7,
+        missing: 0,
+        overdue: 0,
+      },
+      {
+        id: '1',
+        answers: 2,
+        decisions: 3,
+        deliveries: 2,
+        handoffs: 4,
+        received: 9,
+        missing: 0,
+        overdue: 1,
+      },
+      {
+        id: '2',
+        answers: 0,
+        decisions: 0,
+        deliveries: 1,
+        handoffs: 3,
+        received: 9,
+        missing: 1,
+        overdue: 0,
+      },
+    ],
   }
 }

@@ -1,6 +1,14 @@
 # Changelog
 
-## 0.6.0 · Unreleased
+## 0.7.0 · 2026-12-26
+
+- Added optional front desks, specialized production kits and bilingual routing for writing, picture, sound, independent screening and release review. No existing bot is removed.
+- Added revision-bound handoffs, specialist returns, front desk chat shortcuts, isolated approvals and signed frame offsets. Existing media reports can be checked locally. A missing sample, stale artifact or failed control blocks review.
+- Added Flow with owner replies, observable wait times, explicit dispatch retries, workspace usage and coverage limits. A portable matched comparison keeps missing measurements unknown.
+- Fixed missed slash-named MCP calls, separate linked worker attribution, stale snapshot reporting, legacy policy wording and actionable workspace errors. Bound tool inventory time inside Usage and kept the full Setup check available.
+- Retained the full 13-tool catalog and existing host grants. Configuration changes still require a preview and confirmation.
+
+## 0.6.0 · 2026-12-15
 
 - Added canonical policy hashing, clause-level routing checks, optional automatic prompt pointers and memory freshness diagnostics.
 - Added incremental compaction and worker coverage, earlier context warnings and separate installation, discovery, invocation and acknowledgement evidence.

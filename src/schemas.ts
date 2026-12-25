@@ -1,5 +1,6 @@
+import { lanes } from './delivery.ts'
 import { checks, stages } from './evidence.ts'
-import { playbooks } from './workflow.ts'
+import { playbooks, goalLimit } from './workflow.ts'
 const string = { type: 'string', minLength: 1, maxLength: 2048 },
   integer = { type: 'integer' }
 const strings = { type: 'array', items: string }
@@ -30,7 +31,7 @@ const row = object({ ...Object.fromEntries(checks.map((k) => [k, string])), obse
 ])
 const map = { type: 'array', maxItems: 64, items: row }
 export const goal = {
-  goal: { ...string, maxLength: 4000 },
+  goal: { ...string, maxLength: goalLimit },
   playbook: { type: 'string', enum: playbooks },
 }
 export const evidence = { map, claim: stage }
@@ -114,11 +115,33 @@ export const memoryTools = {
     effort: string,
     role: string,
     expectedRev: rev,
+    stateDigest: string,
     policyHash,
     projectDir,
     state,
   },
-  checkpoint_propose: { projectDir, state, reason: string },
+  checkpoint_propose: {
+    projectDir,
+    state,
+    reason: string,
+    handoff: object(
+      {
+        revision: rev,
+        policyHash,
+        role: { type: 'string', enum: Object.keys(lanes) },
+        change: { ...string, maxLength: 500 },
+        scope: { ...string, maxLength: 240 },
+        locks: { ...string, maxLength: 240 },
+        evidence: { ...string, maxLength: 240 },
+        stop: { ...string, maxLength: 240 },
+        formal: { type: 'boolean' },
+        complex: { type: 'boolean' },
+        fingerprint: string,
+        prior: { ...strings, maxItems: 100 },
+      },
+      ['revision', 'policyHash', 'role', 'change', 'scope', 'locks', 'evidence', 'stop'],
+    ),
+  },
   receipt_ack: {
     bot: string,
     policyHash,

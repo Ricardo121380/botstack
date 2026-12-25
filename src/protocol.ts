@@ -1,3 +1,16 @@
+import type { measurements, Measurements } from './measurements.ts'
+import type {
+  ReturnNote,
+  returnNote,
+  Assignment,
+  BoundDelta,
+  Delta,
+  Choice,
+  delivery,
+  batchDecisions,
+} from './delivery.ts'
+import type { Flow, RunCosts } from './operations.ts'
+import type { Retiming, Screening, retime, screen } from './media.ts'
 import type { Adoption, WindowDays } from './adoption.ts'
 import type { Setup } from './readiness.ts'
 import type { Ledger } from './ledger.ts'
@@ -10,8 +23,11 @@ import type { route, verify } from './core.ts'
 import type { Action, Preview } from './library.ts'
 import type { Snapshot } from './local.ts'
 export type Board = Snapshot & {
+  assignments?: Assignment[]
   policyHash?: string
   memory?: { id: string; freshness: string; conflicts: number; lines: number[] }[]
+  sharedAvailable?: boolean
+  sharedSelected?: boolean
   episodes?: {
     id: string
     name: string
@@ -27,6 +43,18 @@ export type Board = Snapshot & {
 }
 declare module 'orca' {
   interface PluginRequests {
+    sharedEpisodes: { input: { enabled: boolean }; output: { enabled: boolean } }
+    flow: { input: { days: WindowDays }; output: Flow }
+    runCosts: { input: { days: WindowDays }; output: RunCosts }
+    draftDelivery: {
+      input: Delta | { episodeId: string; draft: BoundDelta }
+      output: ReturnType<typeof delivery> & { bound: boolean; executed: boolean }
+    }
+    draftReport: { input: ReturnNote; output: ReturnType<typeof returnNote> }
+    batchDecisions: { input: { choices: Choice[] }; output: ReturnType<typeof batchDecisions> }
+    checkMedia: { input: Measurements; output: ReturnType<typeof measurements> }
+    screenExport: { input: Screening; output: ReturnType<typeof screen> }
+    retime: { input: Retiming; output: ReturnType<typeof retime> }
     episodeBrief: { input: { id: string }; output: { text: string } }
     adoption: { input: { days: WindowDays }; output: Adoption }
     readiness: { output: Setup[] }
@@ -48,7 +76,7 @@ declare module 'orca' {
     preview: { input: Action; output: Preview }
     confirm: { input: { ticket: string }; output: { message: string } }
     open: {
-      input: { kind: 'chat' | 'workspace' | 'file' | 'linked'; id: string; index?: number }
+      input: { kind: 'desk' | 'chat' | 'workspace' | 'file' | 'linked'; id: string; index?: number }
       output: { opened: boolean }
     }
     metrics: {

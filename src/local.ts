@@ -1,3 +1,4 @@
+import { residentAudit } from './resident.ts'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { homedir } from 'node:os'
@@ -24,7 +25,8 @@ export const dirs = (p: string) => {
 }
 export function regular(p: string) {
   const stat = lstatSync(p)
-  if (!stat.isFile() || stat.size > 4 * 1024 * 1024) throw Error('Expected a regular file under 4 MiB')
+  if (!stat.isFile() || stat.size > 4 * 1024 * 1024)
+    throw Error('Expected a regular file under 4 MiB')
   return readFileSync(p, 'utf8')
 }
 export function within(base: string, target: string) {
@@ -70,7 +72,10 @@ export function inventory(dir: string, budget = limit) {
   const docs = names.flatMap((name, i) => {
     try {
       return [
-        { name: i < 2 && !name.includes('/') ? name : 'daily-' + i, text: regular(join(dir, name)) },
+        {
+          name: i < 2 && !name.includes('/') ? name : 'daily-' + i,
+          text: regular(join(dir, name)),
+        },
       ]
     } catch {
       skipped.push(name)
@@ -84,20 +89,27 @@ export function inventory(dir: string, budget = limit) {
           dirs(join(dir, 'skills', d.name)).some((f) => f.isFile() && f.name === 'SKILL.md'),
       ).length
     : 0
-  const backups = entries.filter((d) => d.isFile() && /\b(?:bak|backup)|\.old|~$/i.test(d.name)).length
+  const backups = entries.filter(
+    (d) => d.isFile() && /\b(?:bak|backup)|\.old|~$/i.test(d.name),
+  ).length
   return {
     ...audit(docs, budget),
+    resident: residentAudit(docs),
     backups,
     skills,
     skipped: skipped.length + ['SOUL.md', 'MEMORY.md'].filter((n) => !names.includes(n)).length,
   }
 }
-export async function cli(argv: string[]) {
+export async function cli(argv: string[], signal?: AbortSignal) {
   try {
     const { stdout } = await promisify(execFile)(
       process.env.ORCA_CLI_COMMAND || 'orca',
       [...argv, ...(argv[0] === 'agent' ? [] : ['--environment', 'local']), '--json'],
-      { timeout: 6500, maxBuffer: 8 * 1024 * 1024 },
+      {
+        signal,
+        timeout: argv[0] === 'bot' && argv[1] === 'tools' ? 20000 : 6500,
+        maxBuffer: 8 * 1024 * 1024,
+      },
     )
     const r = JSON.parse(stdout)
     if (r.ok) return r.result
@@ -133,7 +145,12 @@ type BotRow = {
   effort?: string
 }
 export type Workspace = { id: string; path: string; hostId?: string | null }
-export async function snapshot(root = roots(), run: Runner = cli, budget = limit, active?: Workspace) {
+export async function snapshot(
+  root = roots(),
+  run: Runner = cli,
+  budget = limit,
+  active?: Workspace,
+) {
   const missing: string[] = []
   async function attempt<T>(k: string, f: () => Promise<T>): Promise<T | null> {
     try {
@@ -144,29 +161,34 @@ export async function snapshot(root = roots(), run: Runner = cli, budget = limit
     }
   }
   const ask = (...a: string[]) => attempt(a.join(' '), () => run(a))
-  const sql = (db: string, q: string) => attempt(db, () => dbRows(join(root.data, db + '.sqlite'), q))
+  const sql = (db: string, q: string) =>
+    attempt(db, () => dbRows(join(root.data, db + '.sqlite'), q))
   const local = homes(root)
-  const [list, autos, triggers, asks, links, items, work, look, questions, files] = await Promise.all([
-    ask('bot', 'list'),
-    ask('automations', 'list'),
-    ask('automations', 'trigger-options'),
-    ask('bot', 'asks'),
-    sql('bot-items', "SELECT ref,item_uid FROM item_links WHERE kind='automation'"),
-    sql(
-      'bot-items',
-      "SELECT uid,number,owner_bot_id,chat_id,title,done_means,status,last_activity_at FROM items WHERE status IN ('needs_you','waiting','working') ORDER BY CASE status WHEN 'needs_you' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END,last_activity_at DESC",
-    ),
-    sql('bot-work', 'SELECT bot_id,count(*) AS n FROM bot_work WHERE current=1 GROUP BY bot_id'),
-    attempt('tidyUp', async () => JSON.parse(regular(join(root.data, 'bot-look-around.json'))).bots),
-    sql(
-      'bot-items',
-      "SELECT i.uid,e.data FROM items i JOIN item_events e ON e.id=i.question_event WHERE i.status='needs_you'",
-    ),
-    sql(
-      'bot-items',
-      "SELECT l.ref,l.item_uid FROM item_links l JOIN items i ON i.uid=l.item_uid WHERE l.kind='file' AND i.status IN ('needs_you','working','waiting')",
-    ),
-  ])
+  const [list, autos, triggers, asks, links, items, work, look, questions, files] =
+    await Promise.all([
+      ask('bot', 'list'),
+      ask('automations', 'list'),
+      ask('automations', 'trigger-options'),
+      ask('bot', 'asks'),
+      sql('bot-items', "SELECT ref,item_uid FROM item_links WHERE kind='automation'"),
+      sql(
+        'bot-items',
+        "SELECT uid,number,owner_bot_id,chat_id,title,done_means,status,last_activity_at FROM items WHERE status IN ('needs_you','waiting','working') ORDER BY CASE status WHEN 'needs_you' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END,last_activity_at DESC",
+      ),
+      sql('bot-work', 'SELECT bot_id,count(*) AS n FROM bot_work WHERE current=1 GROUP BY bot_id'),
+      attempt(
+        'tidyUp',
+        async () => JSON.parse(regular(join(root.data, 'bot-look-around.json'))).bots,
+      ),
+      sql(
+        'bot-items',
+        "SELECT i.uid,e.data FROM items i JOIN item_events e ON e.id=i.question_event WHERE i.status='needs_you'",
+      ),
+      sql(
+        'bot-items',
+        "SELECT l.ref,l.item_uid FROM item_links l JOIN items i ON i.uid=l.item_uid WHERE l.kind='file' AND i.status IN ('needs_you','working','waiting')",
+      ),
+    ])
   if (!Array.isArray(list?.bots)) missing.push('bot list')
   if (!Array.isArray(autos?.automations)) missing.push('automations list')
   const rows: BotRow[] = Array.isArray(list?.bots) ? [...list.bots] : []
@@ -179,9 +201,17 @@ export async function snapshot(root = roots(), run: Runner = cli, budget = limit
     const h = !b.server ? local.find((x) => x.id === b.id) : undefined
     const prose = h ? inventory(h.dir, budget) : null
     const tidy = look?.[b.id]?.tidyUp,
-      runs: Record<string, unknown>[] = [...(tidy?.runs ?? [])].sort((a, b) => a.startedAt - b.startedAt)
+      runs: Record<string, unknown>[] = [...(tidy?.runs ?? [])].sort(
+        (a, b) => a.startedAt - b.startedAt,
+      )
     const latest =
-      tidy && !b.server ? (runs.at(-1)?.error ? 'failed' : !tidy.last ? 'no summary' : 'ok') : 'unknown'
+      tidy && !b.server
+        ? runs.at(-1)?.error
+          ? 'failed'
+          : !tidy.last
+            ? 'no summary'
+            : 'ok'
+        : 'unknown'
     const score = prose
       ? Math.max(
           0,

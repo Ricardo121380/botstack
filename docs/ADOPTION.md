@@ -4,6 +4,8 @@
 
 Open **Adoption → Setup** to see matching commands and byte-identical bundled skills. A local difference can be intentional. Review it before syncing. An unknown result means the bot or tool inventory could not be verified. An unlisted server means the CLI reported no matching entry and disabled host inheritance. Only an exact command for this copy can earn a recognized local profile.
 
+In **Usage**, tool inventory lookups share a four-second deadline. Missing results stay unknown. Check **Setup** for a fresh inventory with the full per-command timeout. The deadline excludes the chat list and journal scan.
+
 Switch to **Usage**. Select 1, 7 or 30 rolling days, search for a bot, tool or skill and expand **Activity details**. Refresh reruns that view. Usage is local to the selected Orca host. Remote machines are excluded. Open **Quality** for the latest recorded comparison and recent history.
 
 The usage adapter obtains local chat IDs from `orca bot chats --bot NAME --all --json`. It verifies the returned name, skips ambiguous chat ownership and joins each ID to the current journal epoch. The read-only SQLite connection enforces query-only mode. Its projection covers visible root tool events, context counters, compaction markers and dispatched workers. Explicit synthetic flags separate test calls from production calls. Unmarked calls stay unclassified. Acked counts completed, non-synthetic receipts matching bot identity, policy and digest. The adapter discards any titles or recent text returned by the CLI. The panel receives local bot IDs, tool and skill names, counters, timestamps, coverage flags and opaque references for flagged chats.
@@ -21,7 +23,13 @@ Use **Draft handoff** or **Plan → Handoff** to capture the goal, authorized sc
 |Open chats measured|Recent open chats with a usable reading on their newest completed root turn. See [thresholds and coverage](BUDGET.md#read-the-counters).|
 |Partial / Unknown|A bounded sample with gaps, or unavailable evidence. No extrapolation to omitted events. A missing source cannot establish zero usage.|
 
-Tool history covers up to 64 recently active chats per bot, 500 recent tool rows per chat and 3,000 per bot. Handoff checks have an independent limit of 256 recent open chats per bot. Up to three chat queries and three setup queries can run together. Concurrent readers share the same pending window. The current window is queried only on view entry, selection or refresh. Journal schema is internal and was measured on Orca 1.4.308. Other providers may omit individual calls, wrap tools or load skills implicitly. These counts are lower bounds for supported formats. They cannot establish autonomous activation without a controlled prompt.
+Tool history considers up to 2,048 recently active chats per local bot and 50,000 candidate tool rows per bot, with a separate 50,000-row budget for linked sessions. Filtering runs before the cap, so unrelated tool noise does not hide a call. Direct `botstack/name`, namespaced MCP and supported structured execute events are recognized. Non-root activity and linked workers have separate totals. A session claimed by multiple bots cannot establish attribution. The linked traversal stops at 4,096 unique children per bot. Compaction signals retain their independent 128-session bound. Limits and unresolved links are marked.
+
+**Recent open chats** compares native identity and memory hashes with current file bytes. A difference can be an ordinary memory update. An unknown snapshot contributes no freshness claim. A matching file hash does not establish a policy acknowledgement. Validated receipts remain separate.
+
+Three chat and three setup queries may run concurrently. Concurrent readers share the pending window. Internal Orca journal formats can vary by provider and version. Counts are lower bounds. A controlled prompt and event evidence are needed to show voluntary tool use.
+
+**Flow** reads 1, 7 or 30 days of cross-bot handoffs, item activity and task-linked work. Open **Read runs** for automation receipts. [Interpret the coverage](DELIVERY.md#read-the-inbox-and-flow).
 
 ## Decide which skills to enable
 
@@ -29,6 +37,12 @@ Use **Manage → Role kit** to filter the library. Apply each skill separately a
 
 |Role|Starting selection|
 |---|---|
+|Lead|delivery-lead for coordination. Leave routine dialogue edits inline without another lookup.|
+|Writing|story-edit|
+|Picture|shot-continuity|
+|Sound|sound-sync|
+|Review|independent-review|
+|Release|ketchup-brief and release-review|
 |Engineering|poteto-bot-core for handoffs and empirical-verify for acceptance|
 |Research|reframe-sharpen for competing interpretations and empirical-verify for evidence|
 |Coordination|poteto-bot-core and ketchup-brief|

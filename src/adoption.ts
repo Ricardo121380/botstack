@@ -4,7 +4,7 @@ import { inspectMemory, type Fingerprint } from './snapshot.ts'
 import { readiness } from './readiness.ts'
 import { join } from 'node:path'
 import { lstatSync } from 'node:fs'
-import { cli, digest, homes, roots, type Roots, type Runner } from './local.ts'
+import { cli, digest, homes, roots, regular, type Roots, type Runner } from './local.ts'
 import { skills } from './library.ts'
 import { toolProfiles } from './profiles.ts'
 export const tools = toolProfiles.full
@@ -50,7 +50,9 @@ export function summarize(events: UsageEvent[], since: number, now: number) {
       !e.error
     )
       schemaReads++
-    const direct = String(e.name).match(/^mcp__botstack(?:_[a-f0-9]{8})?__([a-z_]+)$/i)
+    const direct =
+      String(e.name).match(/^mcp__botstack(?:_[a-f0-9]{8})?__([a-z_]+)$/i) ??
+      String(e.name).match(/^botstack(?:_[a-f0-9]{8})?\/([a-z_]+)$/i)
     const tool =
       direct?.[1] ??
       (e.name === 'execute' && /^botstack(?:_[a-f0-9]{8})?$/.test(e.server ?? '')
@@ -162,6 +164,15 @@ export function contextPressure(
   return { open: latest.length, measured, prepare, handoff }
 }
 type Row = {
+  snapshots?: {
+    open: number
+    matched: number
+    stale: number
+    unknown: number
+    staleSoul: number
+    staleMemory: number
+  }
+  workers?: { usage: ReturnType<typeof summarize>; sessions: number; partial: boolean }
   signals?: ReturnType<typeof emptyPressure>
   memory?: ReturnType<typeof inspectMemory>
   stages?: {
@@ -239,14 +250,15 @@ CASE json_extract(doc,'$.body.contextUsage.used.kind')
   WHEN 'estimate' THEN ${counter('window.tokens')}
 END AS window FROM recent ORDER BY ordinal DESC`
 const sql = `WITH recent AS (
-  SELECT ji.ordinal, ji.payload_json, ji.lifecycle_state
+  SELECT ji.ordinal, ji.payload_json, ji.lifecycle_state,ji.root
   FROM journal_items ji JOIN journal_chat_state js USING(session_id,epoch)
-  WHERE ji.session_id=? AND ji.kind='tool-call' AND ji.hidden=0 AND ji.root=1
+  WHERE ji.session_id=? AND ji.kind='tool-call' AND ji.hidden=0
+  AND (ji.payload_json LIKE '%botstack%' OR ji.payload_json LIKE '%SKILL.md%' OR instr(ji.payload_json,char(92)||'u')>0)
   ORDER BY ji.ordinal DESC LIMIT ?
 ), fields AS (
- SELECT CASE WHEN json_valid(payload_json) THEN payload_json END AS doc,lifecycle_state FROM recent
+ SELECT CASE WHEN json_valid(payload_json) THEN payload_json END AS doc,lifecycle_state,root FROM recent
 )
-SELECT json_extract(doc,'$.observedAt') AS at, json_extract(doc,'$.body.name') AS name,
+SELECT root, json_extract(doc,'$.observedAt') AS at, json_extract(doc,'$.body.name') AS name,
  coalesce(json_extract(doc,'$.body.state'),lifecycle_state) AS state,
  json_extract(doc,'$.body.input.ServerName') AS server,
  json_extract(doc,'$.body.input.ToolName') AS tool,
@@ -266,7 +278,12 @@ function confirmed(e: UsageEvent, id: string, name: string) {
   )
     return false
   try {
-    const output = JSON.parse(e.receipt)
+    const wrapper = JSON.parse(e.receipt)
+    let output = wrapper
+    if (typeof wrapper?.head === 'string') {
+      if (wrapper.truncated !== false || wrapper.digest !== digest(wrapper.head)) return false
+      output = JSON.parse(wrapper.head)
+    }
     const value = output.content?.[0]?.text ?? output[0]?.text ?? output
     const { bot, policyHash, episodeRev, stateDigest, ackDigest, status } =
       typeof value === 'string' ? JSON.parse(value) : value
@@ -297,6 +314,17 @@ function confirmed(e: UsageEvent, id: string, name: string) {
     }
   } catch {
     return false
+  }
+}
+const maxChats = 2048
+const maxMatches = 50000
+// Bot snapshot hashes are evidence of what the host recorded for that chat. They are
+// distinct from explicit policy receipts. Missing native keys never imply freshness.
+function fileHash(dir: string, name: string) {
+  try {
+    return digest(regular(join(dir, name)))
+  } catch {
+    return undefined
   }
 }
 export async function adoption(
@@ -344,19 +372,18 @@ export async function adoption(
               typeof c?.id === 'string' &&
               c.id &&
               Number.isFinite(c.lastActivityAt) &&
-              c.lastActivityAt >= since &&
-              c.lastActivityAt <= now,
+              c.lastActivityAt >= since,
           )
           .sort((x, y) => y.lastActivityAt - x.lastActivityAt)
         const ids = [...new Set(recent.map((c) => c.id))]
         row.skipped =
           chats.filter((c) => !c?.id || !Number.isFinite(c.lastActivityAt)).length +
-          Math.max(0, ids.length - 64)
+          Math.max(0, ids.length - maxChats)
         const open = new Map<string, number>()
         for (const c of recent)
           if (c.closed === false && !open.has(c.id)) open.set(c.id, c.lastActivityAt)
-        selected.set(b.id, { history: ids.slice(0, 64), open })
-        for (const id of ids) {
+        selected.set(b.id, { history: ids.slice(0, maxChats), open })
+        for (const id of new Set(chats.map((c) => c?.id).filter(Boolean))) {
           if (owners.has(id) && owners.get(id) !== b.id) duplicates.add(id)
           owners.set(id, b.id)
         }
@@ -364,7 +391,7 @@ export async function adoption(
     }
   }
   const [setup] = await Promise.all([
-    readiness(root, run),
+    readiness(root, run, AbortSignal.timeout(4000)),
     Promise.all(Array.from({ length: 3 }, collect)),
   ])
   try {
@@ -378,6 +405,49 @@ export async function adoption(
         exists = db.prepare(
           'SELECT 1 FROM journal_chat_state WHERE session_id=? AND epoch IS NOT NULL',
         )
+      const snap = db
+        .prepare("select 1 from sqlite_schema where name='agent_session_records'")
+        .get()
+        ? db.prepare(`SELECT json_extract(record_json,'$.botContextKeys.soul') as soul,
+             json_extract(record_json,'$.botContextKeys.memory') as memory
+          FROM agent_session_records WHERE session_id=? AND json_valid(record_json)`)
+        : undefined
+      const children =
+        db.prepare(`SELECT DISTINCT lower(json_extract(ji.payload_json,'$.body.worker.party.orcaSessionId')) child
+        FROM journal_items ji JOIN journal_chat_state js USING(session_id,epoch)
+        WHERE ji.session_id=? AND ji.kind='agent-start' AND ji.hidden=0 AND json_valid(ji.payload_json)
+        AND json_extract(ji.payload_json,'$.observedAt')<=? LIMIT 2049`)
+      const listed = new Set(owners.keys())
+      const childOwners = new Map<string, Set<string>>()
+      const childGroups = new Map<string, string[]>()
+      const limited = new Set<string>()
+      for (const [bid, group] of selected) {
+        const work: string[] = [],
+          seen = new Set<string>(),
+          queue = group.history.filter((id) => !duplicates.has(id))
+        for (let at = 0; at < queue.length; at++) {
+          const id = queue[at]
+          if (at % 16 === 15) await new Promise<void>((r) => setImmediate(r))
+          const links = children.all(id, now)
+          if (links.length > 2048) limited.add(bid)
+          for (const link of links) {
+            const c =
+              typeof link.child === 'string' ? link.child.replace(/^orca_session_id:/, '') : ''
+            if (!c || seen.has(c) || listed.has(c) || c === id) continue
+            if (seen.size >= 4096) {
+              limited.add(bid)
+              break
+            }
+            const ownerList = childOwners.get(c) ?? new Set<string>()
+            ownerList.add(bid)
+            childOwners.set(c, ownerList)
+            seen.add(c)
+            queue.push(c)
+            work.push(c)
+          }
+        }
+        childGroups.set(bid, work)
+      }
       for (const row of rows) {
         const group = selected.get(row.id)
         if (!group) continue
@@ -386,13 +456,52 @@ export async function adoption(
           ...duplicates,
           ...[...owners.keys()].filter((id) => owners.get(id) !== row.id),
         ])
-        const { result, instructionsKey } = scan(ids, excluded)
+        const { result, instructionsKey } = scan(ids.slice(0, 128), excluded)
+        if (ids.length > 128) result.partial = true
         row.signals = result
         const owner = bots.find((b) => b.id === row.id)!
         const events: UsageEvent[] = []
         const turns: Turn[] = []
         const newest = new Map<string, Turn | undefined>()
-        let budget = 3000
+        const workers: UsageEvent[] = []
+        const snapshots = {
+          open: group.open.size,
+          matched: 0,
+          stale: 0,
+          unknown: group.open.size,
+          staleSoul: 0,
+          staleMemory: 0,
+        }
+        const soul = fileHash(owner.dir, 'SOUL.md'),
+          memory = fileHash(owner.dir, 'MEMORY.md')
+        const workerCounts = { sessions: 0, partial: limited.has(row.id) }
+        let budget = maxMatches,
+          childBudget = maxMatches
+        function collectTools(id: string, child: boolean) {
+          const available = child ? childBudget : budget
+          if (available <= 0) {
+            if (child) workerCounts.partial = true
+            else row.skipped++
+            return
+          }
+          const items = stmt.all(id, available + 1) as unknown as (UsageEvent & { root: number })[]
+          if (items.length > available) {
+            if (child) workerCounts.partial = true
+            else row.skipped++
+          }
+          if (child) childBudget -= items.length
+          else budget -= items.length
+          for (const item of items.slice(0, available)) {
+            if (typeof item.name !== 'string' || !Number.isSafeInteger(item.at)) {
+              if (child) workerCounts.partial = true
+              else row.skipped++
+              continue
+            }
+            if (item.at < since || item.at > now) continue
+            if (child || item.root !== 1) workers.push(item)
+            else events.push(item)
+          }
+        }
         for (const id of ids) {
           if (duplicates.has(id) || !exists.get(id)) {
             row.skipped++
@@ -402,25 +511,40 @@ export async function adoption(
           const samples = context.all(id, 32) as unknown as Turn[]
           turns.push(...samples)
           newest.set(id, samples[0])
-          if (budget <= 0) {
-            row.skipped++
-            continue
-          }
-          const cap = Math.min(budget, 500)
-          const items = stmt.all(id, cap + 1) as unknown as UsageEvent[]
-          if (items.length > cap) row.skipped++
           row.chats++
-          budget -= Math.min(cap, items.length)
-          for (const item of items.slice(0, cap)) {
-            if (typeof item.name !== 'string' || !Number.isSafeInteger(item.at)) row.skipped++
-            else events.push(item)
+          collectTools(id, false)
+          if (group.open.has(id) && snap && soul && memory) {
+            const fp = snap.get(id)
+            if (
+              typeof fp?.soul === 'string' &&
+              typeof fp.memory === 'string' &&
+              [fp.soul, fp.memory].every((x) => /^[a-f0-9]{64}$/.test(x))
+            ) {
+              snapshots.unknown--
+              if (fp.soul === soul && fp.memory === memory) snapshots.matched++
+              else {
+                snapshots.stale++
+                if (fp.soul !== soul) snapshots.staleSoul++
+                if (fp.memory !== memory) snapshots.staleMemory++
+              }
+            }
           }
         }
+        row.snapshots = snapshots
+        for (const id of childGroups.get(row.id) ?? []) {
+          if (childOwners.get(id)?.size !== 1 || !exists.get(id)) {
+            workerCounts.partial = true
+            continue
+          }
+          if (++workerCounts.sessions % 10 === 0) await new Promise<void>((r) => setImmediate(r))
+          collectTools(id, true)
+        }
+        row.workers = { ...workerCounts, usage: summarize(workers, since, now) }
         row.context = contextEstimates(turns, since, now)
         row.reportedContext = contextEstimates(turns, since, now, 'report')
         // The tool budget must not hide older open conversations. Only fetch their last row.
         const open = [...group.open.keys()]
-        for (const id of open.slice(0, 256)) {
+        for (const id of open.slice(0, maxChats)) {
           if (newest.has(id) || duplicates.has(id)) continue
           if (newest.size % 16 === 15) await new Promise<void>((resolve) => setImmediate(resolve))
           newest.set(id, context.get(id, 1) as Turn | undefined)
