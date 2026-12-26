@@ -8,7 +8,7 @@ Both images are Orca-rendered sample scenarios. The installed panel reads the lo
 
 ## Install
 
-Use Orca 1.4.300 or newer, a current Node 24+ on PATH for stdio, and the Orca CLI. The 0.7.0 candidate was tested on macOS with Orca 1.4.322 and Host API 1.10. Internal journal fields can vary across Orca versions.
+Use Orca 1.4.300 or newer, a current Node 24+ on PATH for stdio, and the Orca CLI. Version 0.7.0 was tested on macOS with Orca 1.4.322 and Host API 1.10. Internal journal fields can vary across Orca versions.
 
 ```sh
 orca plugin install Ricardo121380/botstack
@@ -22,6 +22,7 @@ In **Inbox**, focus on the people responsible for coordination, research and pub
 
 - **Plan → Route** suggests a desk. A small wording change can stay with the coordinator. A formal draft or independent read goes to the writer. Picture and sound work can proceed separately. A reviewer sees the export and agreed criteria.
 - **Plan → Delta** produces a short draft. From a local chat, **Read shared projects** can load the registered policy workspace. Open **Episode blackboards** and choose **Draft from this revision** to fill in a short form. **Report** checks the specialist reply. **Choices** groups preferences for one decision maker. Each approval stays separate.
+- **Plan → Report** drafts a [reply format](docs/DELIVERY.md#check-a-reply) for fixed-length copy or a publication decision. Paste a reply to check counts, ownership and missing evidence. No model call or dispatch.
 - **Plan → Timing**, **Media** and **Screening** work with supplied measurements. Missing samples, stale reports and self-review cannot authorize delivery. See [commands and fixture](docs/DELIVERY.md#check-an-export).
 - **Adoption → Flow** shows owner replies, retained handoff lengths, delays, unanswered work, explicit retries and missing links. **Read runs** fetches reported automation usage by local bot and workspace. This excludes other work that lacks a cost receipt.
 

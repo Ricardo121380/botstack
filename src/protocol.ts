@@ -1,3 +1,4 @@
+import type { checkReturn, returnRequest, ReturnCheck, ReturnRequest } from './review.ts'
 import type { measurements, Measurements } from './measurements.ts'
 import type {
   ReturnNote,
@@ -50,6 +51,8 @@ declare module 'orca' {
       input: Delta | { episodeId: string; draft: BoundDelta }
       output: ReturnType<typeof delivery> & { bound: boolean; executed: boolean }
     }
+    returnRequest: { input: ReturnRequest; output: ReturnType<typeof returnRequest> }
+    checkReturn: { input: ReturnCheck; output: ReturnType<typeof checkReturn> }
     draftReport: { input: ReturnNote; output: ReturnType<typeof returnNote> }
     batchDecisions: { input: { choices: Choice[] }; output: ReturnType<typeof batchDecisions> }
     checkMedia: { input: Measurements; output: ReturnType<typeof measurements> }

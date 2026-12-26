@@ -4,6 +4,7 @@
 
 - Added optional front desks, specialized production kits and bilingual routing for writing, picture, sound, independent screening and release review. No existing bot is removed.
 - Added revision-bound handoffs, specialist returns, front desk chat shortcuts, isolated approvals and signed frame offsets. Existing media reports can be checked locally. A missing sample, stale artifact or failed control blocks review.
+- Added optional copy and release brief checks in Plan → Report and the portable CLI. The writer receives fixed limits. The coordinator can see missing proof, the responsible party and the final approval role.
 - Added Flow with owner replies, observable wait times, explicit dispatch retries, workspace usage and coverage limits. A portable matched comparison keeps missing measurements unknown.
 - Fixed missed slash-named MCP calls, separate linked worker attribution, stale snapshot reporting, legacy policy wording and actionable workspace errors. Bound tool inventory time inside Usage and kept the full Setup check available.
 - Retained the full 13-tool catalog and existing host grants. Configuration changes still require a preview and confirmation.

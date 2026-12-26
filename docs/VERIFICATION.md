@@ -4,13 +4,21 @@
 
 |Boundary|Observation|How to repeat|
 |---|---|---|
-|Worker and UI|The native test runner passed 116 tests. Both TypeScript configurations passed. Orca rendered 13 panel scenarios. Dark and light screenshots cover seven synthetic scenes at 390 px and four at 310 px.|Run the commands in the [development guide](../README.md#develop) and select a scenario in the [panel checks](../src/panel.check.ts).|
-|Offline controls|88 portable tests passed. Each of 24 mutations changed a passing assertion to a named failure and passed again after restoration.|Run `npm test`, `npm run mutate` and `node scripts/replay-delivery.mjs`.|
+|Worker and UI|The native test runner passed 119 tests. Both TypeScript configurations passed. Orca rendered 13 panel scenarios. Dark and light screenshots cover seven synthetic scenes at 390 px and four at 310 px.|Run the commands in the [development guide](../README.md#develop) and select a scenario in the [panel checks](../src/panel.check.ts).|
+|Offline controls|91 portable tests passed. Each of 26 mutations changed a passing assertion to a named failure and passed again after restoration.|Run `npm test`, `npm run mutate` and `node scripts/replay-delivery.mjs`.|
 |Host|The live worker returned a roster, role directory, read-only activity and revision-bound drafts. Invalid IDs and changed revisions failed. The hook harness preserved manual input, denied protected edits and received a workspace event.|Use the [workflow checks](WORKFLOWS.md) in a development workspace. A hook simulation cannot prove injection into a native Bot Chat.|
 |Companion|Four independent stdio sessions covered 41 requests. Full, coordination, verification and writing profiles listed 13, 7, 4 and 2 tools. The verification view omitted the full state. A restricted call and a stale state did not yield a valid dispatch.|Use `node scripts/smoke.mjs` for the portable subset and [profile checks](ROLLOUT.md) for a configured workspace.|
 |Media|On a 750-frame fixture the measured offsets were 0, 0, 0 frames. Replacing the corrected track with the original gave 0, −8, −5. Restoration returned 0, 0, 0. The receipt allowed review and kept approval false.|Run `node scripts/media-probe.mjs` with FFmpeg. The [measurement checks](DELIVERY.md#check-an-export) also reject empty samples and changed artifacts.|
 
 [measured] A slow inventory initially delayed a seven-day usage request to 23.94 seconds. The new four-second budget only applies to tool discovery inside Usage. With seven synthetic entries and three concurrent slow CLI processes, all three processes received cancellation, no late result was accepted and all seven states remained unknown. Setup can still run the full check.
+
+## Matched role trial
+
+[measured] Seven local roles answered one fictional case each in a fresh chat before and after a reviewed configuration change. Each pair used the same model and effort. Four separate cross-provider judging sessions reviewed anonymized answers on five binary criteria, reversing the presentation order. The threshold required at least 80/100, no decline and both critical criteria in each order. Five of seven pairs met it. Mean scores moved from 91.4 to 92.9. Direct replies to the originating request rose from five to six. One answer remained in the specialist chat in both rounds.
+
+[measured] The writing case missed a format constraint in both rounds. A publication case dropped from 100 to 80. Its role instructions and skill selection were restored and a fresh unstructured retest scored 80. In a **separate** retest, both cases scored 100 with an explicit response format. The restricted brief correctly reported missing proof. The local worker and CLI blocked it. Neither retest replaces the original pair. [Return checks](DELIVERY.md#check-a-reply) can catch missing fields or extra entries but cannot judge artistic quality or authenticate a claim.
+
+[measured] Explicit skill readers stayed at two of seven. Roles with recorded companion calls went from one to zero. Original tasks did not ask for those tools. No general rollout benefit was established. Owner time, cost per accepted job and handoff reduction need comparable completed jobs. A single case per role, a fixed before/after order and repeated prompts limit causal conclusions. Names, prompts, chat IDs, business records and responses stay outside the repository.
 
 ## Short writing tasks
 

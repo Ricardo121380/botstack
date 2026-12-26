@@ -222,6 +222,19 @@ test('production requests return role, coverage gaps and timing without dispatch
   try {
     const v = await w.request('workflow', { goal: 'Review the final cut' })
     assert.equal(v.plan.desk, 'judge')
+    const limits = { variants: 1, lines: 1, beats: 1, forbidden: [] }
+    const plan = await w.request('returnRequest', { kind: 'copy', limits })
+    assert.ok(plan.text.includes('variants'))
+    assert.equal(plan.dispatched, false)
+    const bad = await w.request('checkReturn', { kind: 'copy', limits, reply: { variants: [] } })
+    assert.equal(bad.verdict, 'blocked')
+    const ok = await w.request('checkReturn', {
+      kind: 'copy',
+      limits,
+      reply: { variants: [{ lines: ['Yes.'], beats: ['Nod.'], cue: 'Smile.' }] },
+    })
+    assert.equal(ok.verdict, 'ready-for-review')
+    assert.equal(ok.approved, false)
     const p = await w.request('draftDelivery', {
       role: 'writer',
       state: 'demo/plan/STATE.json',

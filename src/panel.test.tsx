@@ -12,6 +12,7 @@ import {
 import { residentAudit } from './resident'
 import { audit } from './core'
 import { fields } from './handoff'
+import { checkReturn, returnRequest } from './review'
 test('Setup presents verified registrations separately from calls and excludes remote bots', async () => {
   const view = await mount(panel, {
     host: mockHost({
@@ -411,6 +412,8 @@ test('retiming and short handoffs remain preview actions', async () => {
           bound: false,
           executed: false,
         }),
+        returnRequest,
+        checkReturn,
         draftReport: () => ({
           text: 'Evidence observations 0',
           verdict: 'blocked',
@@ -473,6 +476,34 @@ test('retiming and short handoffs remain preview actions', async () => {
       await view.press({ text: 'Load example' })
       await view.press({ text: 'Check ' + name })
       assert.ok(String(view.find({ type: 'CodeView' })?.props.code).includes(status))
+      if (name === 'Report') {
+        for (const [label, token, expected] of [
+          ['Copy limits', 'variants', 'ready-for-review'],
+          ['Release brief', 'approver', 'Missing rights evidence'],
+        ]) {
+          await view.press({ text: label })
+          assert.equal(view.find({ type: 'CodeView' }), null)
+          await view.press({ text: 'Draft instructions' })
+          assert.ok(String(view.find({ type: 'CodeView' })?.props.code).includes(token))
+          assert.equal(view.find({ label: 'Bot reply JSON' })?.props.value, '')
+          await view.press({ text: 'Try example' })
+          await view.press({ text: 'Check Report' })
+          const code = String(view.find({ type: 'CodeView' })?.props.code)
+          assert.ok(code.includes(expected))
+          assert.ok(code.includes('No approval granted'))
+          if (label === 'Copy limits') {
+            await view.type({ label: 'Forbidden phrases' }, 'nearly')
+            assert.equal(view.find({ type: 'CodeView' }), null)
+            await view.press({ text: 'Check Report' })
+            assert.ok(
+              String(view.find({ type: 'CodeView' })?.props.code).includes('forbidden wording'),
+            )
+          }
+          await view.press({ text: 'Clear reply' })
+          assert.equal(view.find({ label: 'Bot reply JSON' })?.props.value, '')
+          assert.equal(view.find({ type: 'CodeView' }), null)
+        }
+      }
     }
     assert.deepEqual(view.errors, [])
   } finally {

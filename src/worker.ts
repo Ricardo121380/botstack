@@ -1,3 +1,4 @@
+import { checkReturn, returnRequest } from './review.ts'
 import { measurements } from './measurements.ts'
 import { openDesk, flow, runCosts, roleMap } from './operations.ts'
 import { returnNote, batchDecisions, delivery, boundDelivery, type Assignment } from './delivery.ts'
@@ -233,6 +234,8 @@ export default async function activate(orca: OrcaWorkerApi) {
     return { ...delivery(input), bound: false, executed: false }
   })
   orca.panels.handle('draftReport', returnNote)
+  orca.panels.handle('returnRequest', returnRequest)
+  orca.panels.handle('checkReturn', checkReturn)
   orca.panels.handle('batchDecisions', ({ choices }) => batchDecisions(choices))
   orca.panels.handle('retime', (input) => retime(input))
   orca.panels.handle('checkMedia', (input) => measurements(input))

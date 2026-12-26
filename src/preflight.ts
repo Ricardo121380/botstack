@@ -1,3 +1,4 @@
+import { checkReturn, returnRequest, type ReturnCheck, type ReturnRequest } from './review.ts'
 import { measurements, type Measurements } from './measurements.ts'
 import { compareOutcomes } from './outcomes.ts'
 import { type Screening, screen, type Retiming, retime } from './media.ts'
@@ -17,6 +18,8 @@ import { coordinate, type Team } from './team.ts'
 export function preflight(kind: string, input: unknown) {
   if (!input || typeof input !== 'object' || Array.isArray(input))
     throw Error('Supply a JSON object')
+  if (kind === 'check_return') return checkReturn(input as ReturnCheck)
+  if (kind === 'return_request') return returnRequest(input as ReturnRequest)
   if (kind === 'draft_report') return { ...returnNote(input as ReturnNote), modelCalls: 0 }
   if (kind === 'check_media') return { ...measurements(input as Measurements), modelCalls: 0 }
   if (kind === 'compare_outcomes')

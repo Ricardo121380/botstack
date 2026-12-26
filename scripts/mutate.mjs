@@ -8,6 +8,20 @@ try {
   for (const dir of ['src', 'test', 'scripts']) cpSync(dir, join(tmp, dir), { recursive: true })
   for (const [name, file, pattern, replacement, suite = 'core'] of [
     [
+      'copy checks each variant against caller limits',
+      'review.ts',
+      /const beatsOk = list\(v\.beats, spec\.beats\)/,
+      'const beatsOk = true',
+      'delivery',
+    ],
+    [
+      'clearance requires both owners and an independent approval field',
+      'review.ts',
+      /!meaningful\(proof\.owner\)/,
+      'false',
+      'delivery',
+    ],
+    [
       'small copy respects output-only constraints without assigning a skill',
       'workflow.ts',
       /skills:\s*uncertain\s*\|\|\s*inline/,

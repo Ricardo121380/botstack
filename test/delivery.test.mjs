@@ -614,3 +614,125 @@ test('a single missing handoff in a multi-delivery comparison leaves the median 
   assert.equal(group([50]).verdict, 'threshold-met')
   assert.equal(group([51]).verdict, 'below-target')
 })
+
+const copy = {
+  kind: 'copy',
+  limits: { variants: 2, lines: 2, beats: 1, forbidden: ['inside', 'none'] },
+  reply: {
+    variants: [
+      { lines: ['Are you ready?', 'Almost.'], beats: ['Open the book.'], cue: 'Broken seal.' },
+      { lines: ['Finished?', 'Just now.'], beats: ['Fold the map.'], cue: 'Blank page.' },
+    ],
+  },
+}
+const clearance = {
+  kind: 'clearance',
+  reply: {
+    approver: 'Festival host',
+    rights: { owner: 'Licensing', evidence: 'grant-12', next: 'Check dates' },
+    access: { owner: 'Operator', evidence: 'receipt-4', observed: 2, next: 'Confirm the route' },
+    decision: 'Send for approval',
+    titles: ['Daylight', 'Outdoors'],
+    covers: ['River', 'Archive'],
+    hold: 'Draft only',
+  },
+}
+const check = (input) => preflight('check_return', input)
+test('copy checks each variant against caller limits', () => {
+  const good = check(copy)
+  assert.equal(good.verdict, 'ready-for-review')
+  assert.equal(good.approved, false)
+  for (const beats of [[], ['First', 'Second']]) {
+    const bad = structuredClone(copy)
+    bad.reply.variants[1].beats = beats
+    assert.equal(check(bad).verdict, 'blocked')
+    assert.deepEqual(check(bad).problems, ['Variant 2 · expected 1 action entries'])
+  }
+  for (const patch of [
+    { cue: '  ' },
+    { lines: ['first'] },
+    { lines: ['A', 'B\nC'] },
+    { lines: ['A', 'Ｎｏｎｅ'] },
+    { beats: ['I\u200BnSIDE'] },
+    { beats: [null] },
+    { actor: 'unexpected' },
+    { ...copy.reply.variants[0], cue: 'Same copy, different caption' },
+  ]) {
+    const bad = structuredClone(copy)
+    Object.assign(bad.reply.variants[1], patch)
+    assert.equal(check(bad).verdict, 'blocked')
+  }
+  const single = {
+    kind: 'copy',
+    limits: { ...copy.limits, variants: 1, beats: 0 },
+    reply: { variants: [{ lines: ['Ready?', 'I am.'], beats: [], cue: 'Pause.' }] },
+  }
+  assert.equal(check(single).verdict, 'ready-for-review')
+  assert.equal(check({ ...single, reply: copy.reply }).verdict, 'blocked')
+  assert.equal(check({ ...single, reply: null }).verdict, 'blocked')
+  assert.equal(check({ ...single, reply: { ...single.reply, limits: {} } }).verdict, 'blocked')
+})
+test('clearance requires both owners and an independent approval field', () => {
+  const good = check(clearance)
+  assert.equal(good.verdict, 'ready-for-review')
+  assert.deepEqual(
+    [good.approved, good.executed, good.dispatched, good.modelCalls],
+    [false, false, false, 0],
+  )
+  assert.doesNotMatch(JSON.stringify(good), /grant-12|receipt-4/)
+  const withFields = (patch) => check({ ...clearance, reply: { ...clearance.reply, ...patch } })
+  for (const key of ['rights', 'access']) {
+    const proof = clearance.reply[key]
+    for (const patch of [
+      { owner: 'TBD' },
+      { owner: '' },
+      { next: null },
+      { evidence: null },
+      { evidence: 'pending' },
+      { evidence: false },
+    ]) {
+      assert.equal(withFields({ [key]: { ...proof, ...patch } }).verdict, 'blocked')
+    }
+    assert.equal(withFields({ [key]: null }).verdict, 'blocked')
+  }
+  for (const patch of [
+    { approver: undefined },
+    { approver: '待定' },
+    { hold: ' ' },
+    { decision: '' },
+    { titles: ['A', 'a'] },
+    { covers: ['One'] },
+  ])
+    assert.equal(withFields(patch).verdict, 'blocked')
+  for (const observed of [undefined, null, 0, -1, 1.5, '1']) {
+    const bad = withFields({ access: { ...clearance.reply.access, observed } })
+    assert.equal(bad.verdict, 'blocked')
+    assert.deepEqual(bad.problems, ['No measured end-to-end access'])
+  }
+})
+test('drafting return instructions never includes the reply or changes approval', () => {
+  for (const input of [copy, clearance]) {
+    const result = preflight('return_request', input)
+    assert.equal(result.verdict, 'plan')
+    assert.match(result.text, input === copy ? /variants array of length 2/ : /approver/)
+    assert.doesNotMatch(result.text, /receipt-4|Broken seal/)
+    assert.deepEqual(
+      [result.approved, result.executed, result.dispatched, result.modelCalls],
+      [false, false, false, 0],
+    )
+  }
+  for (const patch of [
+    { variants: 0 },
+    { lines: 0, beats: 0 },
+    { lines: 1.2 },
+    { beats: 17 },
+    { forbidden: [''] },
+    { forbidden: ['token=' + 'x'.repeat(16)] },
+  ]) {
+    const input = { ...copy, limits: { ...copy.limits, ...patch } }
+    assert.throws(() => check(input))
+    assert.throws(() => preflight('return_request', input))
+  }
+  assert.throws(() => check({ ...copy, kind: 'unrecognized' }))
+  assert.throws(() => check({ ...clearance, approved: true }))
+})

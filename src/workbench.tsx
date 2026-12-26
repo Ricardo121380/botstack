@@ -9,6 +9,7 @@ import {
   Button,
   Textarea,
   Row,
+  Grid,
   Select,
   Checkbox,
   Input,
@@ -67,7 +68,7 @@ const extras = {
     },
   },
   Report: {
-    hint: 'Return a short specialist note to the coordinator. Use the assigned revision and artifact hash as the expected pair. A proposal is untested.',
+    hint: 'Check a specialist note against the assigned revision, or prepare a copy or release request. Nothing is sent.',
     sample: {
       role: 'audio',
       revision: 2,
@@ -112,6 +113,163 @@ const extras = {
       probes: [],
     },
   },
+}
+const reportSamples = {
+  'Copy limits': {
+    reply: {
+      variants: [
+        {
+          lines: ['A: Already?', 'B: Nearly.'],
+          beats: ['B folds the map.'],
+          cue: 'The last corner stays open.',
+        },
+        {
+          lines: ['A: Is it time?', 'B: You tell me.'],
+          beats: ['A uncovers a clock.'],
+          cue: 'The hands are missing.',
+        },
+      ],
+    },
+  },
+  'Release brief': {
+    reply: {
+      approver: 'Event host',
+      rights: { owner: 'Licensing', evidence: null, next: 'File the signed grant' },
+      access: { owner: 'Operations', evidence: null, observed: 0, next: 'Test a full booking' },
+      decision: 'Hold',
+      titles: ['Meet the makers', 'A day in the studio'],
+      covers: ['Work in progress', 'Visitor map'],
+      hold: 'Prepare internal drafts only',
+    },
+  },
+}
+type ReturnMode = keyof typeof reportSamples | 'Note'
+const reportMode = atom<ReturnMode>('Note')
+const spec = atom({ Variants: '2', Lines: '2', Actions: '1', Phrases: '' })
+function reportPayload() {
+  const key = read(reportMode)
+  if (key === 'Note') return
+  if (key === 'Release brief') return { kind: 'clearance' as const }
+  const count = (s: string) => (/^(0|[1-9][0-9]?)$/.test(s.trim()) ? Number(s) : -1)
+  const v = read(spec)
+  return {
+    kind: 'copy' as const,
+    limits: {
+      variants: count(v.Variants),
+      lines: count(v.Lines),
+      beats: count(v.Actions),
+      forbidden: v.Phrases.split(/[,，]/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+    },
+  }
+}
+function reportEditor() {
+  const selected = read(reportMode)
+  const v = read(spec)
+  return (
+    <Stack gap="sm">
+      <Row gap="xs" wrap>
+        {(['Note', 'Copy limits', 'Release brief'] as const).map((label) => (
+          <Button
+            size="sm"
+            key={label}
+            variant={label === selected ? 'outline' : 'ghost'}
+            disabled={read(busy)}
+            onPress={() => {
+              if (read(reportMode) === label) return
+              clear()
+              set(input, '')
+              set(reportMode, label)
+            }}
+          >
+            {label}
+          </Button>
+        ))}
+      </Row>
+      {selected !== 'Note' && read(error) && (
+        <Callout tone="warning" title="Check input">
+          {read(error)}
+        </Callout>
+      )}
+      {selected !== 'Note' && read(result) && <CodeView code={read(result)} wrap />}
+      {selected === 'Copy limits' && (
+        <Stack gap="sm">
+          <Text muted size="xs">
+            Line and action counts apply to each variant.
+          </Text>
+          <Grid columns={3} gap="sm">
+            {(['Variants', 'Lines', 'Actions'] as const).map((label) => (
+              <Input
+                key={label}
+                label={label}
+                value={v[label]}
+                maxLength={2}
+                disabled={read(busy)}
+                onChange={(next) => {
+                  clear()
+                  set(spec, { ...read(spec), [label]: next })
+                }}
+              />
+            ))}
+          </Grid>
+          <Input
+            label="Forbidden phrases"
+            placeholder="Separate with commas"
+            value={v.Phrases}
+            disabled={read(busy)}
+            maxLength={2560}
+            onChange={(next) => {
+              clear()
+              set(spec, { ...read(spec), Phrases: next })
+            }}
+          />
+        </Stack>
+      )}
+      {selected !== 'Note' && (
+        <Stack gap="sm">
+          {selected === 'Release brief' && (
+            <Text muted size="sm">
+              Name the final approver and both owners. Include evidence and a count of completed
+              access tests.
+            </Text>
+          )}
+          <Row wrap>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={read(busy)}
+              onPress={() => inspect(undefined, true)}
+            >
+              Draft instructions
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={read(busy) || !!read(input).trim()}
+              onPress={() => {
+                clear()
+                set(input, JSON.stringify(reportSamples[selected].reply, null, 2))
+              }}
+            >
+              Try example
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={read(busy) || !read(input)}
+              onPress={() => {
+                clear()
+                set(input, '')
+              }}
+            >
+              Clear reply
+            </Button>
+          </Row>
+        </Stack>
+      )}
+    </Stack>
+  )
 }
 const example = 'Reduce search latency while preserving result order.'
 const goal = atom(''),
@@ -337,7 +495,7 @@ async function previewBrief() {
     set(busy, false)
   }
 }
-async function inspect(bound?: unknown) {
+async function inspect(bound?: unknown, requestOnly = false) {
   if (read(busy)) return
   clear()
   set(busy, true)
@@ -350,7 +508,14 @@ async function inspect(bound?: unknown) {
       })
       set(result, response.rewrite)
     } else {
-      const payload = bound ?? JSON.parse(read(input))
+      const config = read(mode) === 'Report' ? reportPayload() : undefined
+      if (requestOnly && config) {
+        const draft = await plugin.request('returnRequest', config)
+        set(result, draft.text)
+        return
+      }
+      const raw = bound ?? JSON.parse(read(input))
+      const payload = config ? { ...config, reply: raw } : raw
       if (read(mode) === 'p95') {
         const v = await plugin.request('benchmark', payload)
         set(
@@ -396,6 +561,9 @@ async function inspect(bound?: unknown) {
             '',
             x.text,
           ].join('\n')
+        } else if (config) {
+          const x = await plugin.request('checkReturn', payload)
+          out = [x.verdict, ...x.problems, x.note, 'No approval granted.'].join('\n')
         } else if (read(mode) === 'Report') {
           const x = await plugin.request('draftReport', payload)
           out = x.text + '\n\nDraft only. No message sent or approval granted.'
@@ -473,6 +641,7 @@ export function workbench(s: Board, selectWorkspace: (value: boolean) => Promise
     book = read(choice),
     current = read(mode),
     extra = extras[current as keyof typeof extras],
+    structured = current === 'Report' && read(reportMode) !== 'Note',
     origin = activeOrigin()
   const plan = route(value.trim() ? value : example, book === 'auto' ? undefined : book)
   const suggested = value.trim() ? plan.desk : undefined
@@ -492,7 +661,9 @@ export function workbench(s: Board, selectWorkspace: (value: boolean) => Promise
             disabled={read(busy)}
             variant={k === current ? 'outline' : 'ghost'}
             onPress={() => {
+              if (read(mode) === k && k === 'Report') return
               set(mode, k)
+              set(reportMode, 'Note')
               clear()
               set(input, '')
             }}
@@ -648,16 +819,19 @@ export function workbench(s: Board, selectWorkspace: (value: boolean) => Promise
           <Text muted size="xs">
             Local check · no model or network request
           </Text>
-          <Text muted>
-            {extra
-              ? extra.hint
-              : current === 'p95'
-                ? 'Freeze the sample count. Include every duration and use null for failures. Partial p95 cannot decide the result.'
-                : current === 'Evidence'
-                  ? 'Paste the proof JSON from scripts/prove.mjs or a Feature Map. This checks supplied evidence only.'
-                  : 'Paste a coordinate_work request with goal and shards. Include results to review progress. No workers are launched.'}
-          </Text>
-          {extra && (
+          {!structured && (
+            <Text muted>
+              {extra
+                ? extra.hint
+                : current === 'p95'
+                  ? 'Freeze the sample count. Include every duration and use null for failures. Partial p95 cannot decide the result.'
+                  : current === 'Evidence'
+                    ? 'Paste the proof JSON from scripts/prove.mjs or a Feature Map. This checks supplied evidence only.'
+                    : 'Paste a coordinate_work request with goal and shards. Include results to review progress. No workers are launched.'}
+            </Text>
+          )}
+          {current === 'Report' && reportEditor()}
+          {extra && !structured && (
             <Button
               disabled={read(busy)}
               size="sm"
@@ -702,7 +876,7 @@ export function workbench(s: Board, selectWorkspace: (value: boolean) => Promise
           <Textarea
             rows={7}
             value={read(input)}
-            label="Request JSON"
+            label={structured ? 'Bot reply JSON' : 'Request JSON'}
             disabled={read(busy)}
             maxLength={15000}
             onChange={(v) => {
@@ -721,12 +895,13 @@ export function workbench(s: Board, selectWorkspace: (value: boolean) => Promise
           </Button>
         </Stack>
       )}
-      {read(error) && (
+      {!structured && read(error) && (
         <Callout tone="warning" title="Check input">
           {read(error)}
         </Callout>
       )}
-      {read(result) &&
+      {!structured &&
+        read(result) &&
         !(
           current === 'Delta' &&
           origin &&

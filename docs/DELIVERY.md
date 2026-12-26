@@ -72,6 +72,33 @@ A judge receives a blind package reference without the state path. The verificat
 
 `draft_report` accepts a background role, `revision` and `expectedRevision`, current and expected SHA-256 strings under `artifact` and `expectedArtifact`, `status` (checked, proposed or blocked), `change`, `observed`, `evidence`, `blocker` and `next`. Use null for an unknown observation count or no blocker. A claim of checked work with zero observations is blocked. A proposal stays a proposal. Both directions have a 1,600-byte ceiling.
 
+## Check a reply
+
+Use **Plan → Report → Copy limits** for a formal draft with a fixed format. Set the number of variants, lines and actions before asking for work. Add forbidden phrases separated by commas. **Draft instructions** prepares the response format. Attach it to the task yourself. Paste only the returned JSON into **Bot reply JSON**, then use **Check Report**. Switching formats clears the reply. **Try example** uses fictional data.
+
+For a publication decision, use **Release brief**. Specify who can give final approval. Each evidence record needs its own owner and next step. Use a short reference for a real record or null for missing evidence. Access also needs a positive integer count of observed end-to-end checks. A complete brief can correctly recommend holding the release and still show **blocked**.
+
+The same two checks work offline. Give `return_request` the format and the caller's limits. Add the unmodified answer under `reply` for `check_return`.
+
+```sh
+node scripts/check.mjs return_request <<'JSON'
+{"kind":"copy","limits":{"variants":1,"lines":2,"beats":1,"forbidden":["tomorrow"]}}
+JSON
+node scripts/check.mjs check_return <<'JSON'
+{"kind":"copy","limits":{"variants":1,"lines":2,"beats":1,"forbidden":["tomorrow"]},"reply":{"variants":[{"lines":["Ready?","Nearly."],"beats":["An envelope slips under the door."],"cue":"The seal has been opened."}]}}
+JSON
+```
+
+This brief exits 2. Both records are missing and no access test ran.
+
+```sh
+node scripts/check.mjs check_return <<'JSON'
+{"kind":"clearance","reply":{"approver":"Organizer","rights":{"owner":"Licensing","evidence":null,"next":"Obtain a signed grant"},"access":{"owner":"Operations","evidence":null,"observed":0,"next":"Test a booking"},"decision":"Hold","titles":["Open day","Studio tour"],"covers":["Map","Workshop"],"hold":"Internal drafts only"}}
+JSON
+```
+
+Use 1–16 variants, 0–16 lines and 0–16 actions per variant, with at least one line or action. Each string is a single entry of up to 500 UTF-16 code units. The checker normalizes width and case for literal matching in lines and actions. It rejects duplicate variants even if the cue differs. A reviewer still needs to spot compound actions, judge meaning, inspect references and obtain actual approval. These checks do not send messages, execute probes, run a model or sign a decision.
+
 ## Check an export
 
 Run the project's authorized probe on a pinned copy. Keep raw reports local. Send only the necessary fields to the offline checker. All local subcommands read a JSON object of at most 1 MiB from standard input. Exit 0 covers a valid plan, report or consistent evidence. Exit 2 means blocked, unverified or below target. Exit 1 indicates invalid input. No result grants approval.
