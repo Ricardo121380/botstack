@@ -25,6 +25,115 @@ export const defaults = {
   profiles: '{}',
 }
 export type Settings = typeof defaults
+function tokenizeShell(cmd: string): string[][] {
+  const segments: string[][] = []
+  let cur: string[] = []
+  let tok = ''
+  let hasTok = false
+  let quote: "'" | '"' | '' = ''
+  const pushTok = () => {
+    if (hasTok) {
+      cur.push(tok)
+      tok = ''
+      hasTok = false
+    }
+  }
+  const pushSeg = () => {
+    pushTok()
+    if (cur.length) {
+      segments.push(cur)
+      cur = []
+    }
+  }
+  for (let i = 0; i < cmd.length; i++) {
+    const ch = cmd[i]
+    if (quote === "'") {
+      if (ch === "'") quote = ''
+      else tok += ch
+      continue
+    }
+    if (quote === '"') {
+      if (ch === '"') quote = ''
+      else if (ch === '\\' && i + 1 < cmd.length && '"\\$`\n'.includes(cmd[i + 1])) {
+        tok += cmd[++i]
+      } else tok += ch
+      continue
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch
+      hasTok = true
+      continue
+    }
+    if (ch === '\\' && i + 1 < cmd.length) {
+      tok += cmd[++i]
+      hasTok = true
+      continue
+    }
+    if (ch === '\n' || ch === ';' || ch === '|') {
+      if (ch === '|' && cmd[i + 1] === '|') i++
+      pushSeg()
+      continue
+    }
+    if (ch === '&' && cmd[i + 1] === '&') {
+      i++
+      pushSeg()
+      continue
+    }
+    if (/\s/.test(ch)) {
+      pushTok()
+      continue
+    }
+    tok += ch
+    hasTok = true
+  }
+  pushSeg()
+  return segments
+}
+export function inspectInlineDispatch(cmd: string):
+  | { kind: 'launch' | 'orchestration'; flag: '--prompt' | '--body'; bytes: number }
+  | undefined {
+  let best:
+    | { kind: 'launch' | 'orchestration'; flag: '--prompt' | '--body'; bytes: number }
+    | undefined
+  for (const seg of tokenizeShell(cmd)) {
+    let i = 0
+    while (i < seg.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(seg[i])) i++
+    if (i + 2 >= seg.length) continue
+    const bin = (seg[i].split(/[\\/]/).at(-1) ?? '').toLowerCase()
+    if (
+      !/^(?:orca(?:\.exe)?|orca-dev|orca-ide|\$(?:\{)?(?:orca|orca_cli_command)(?:\})?)$/.test(bin)
+    )
+      continue
+    const sub = seg[i + 1],
+      act = seg[i + 2]
+    let kind: 'launch' | 'orchestration' | undefined
+    if (sub === 'orchestration' && ['send', 'reply', 'handoff'].includes(act))
+      kind = 'orchestration'
+    else if ((sub === 'agent' && act === 'launch') || (sub === 'worktree' && act === 'create'))
+      kind = 'launch'
+    if (!kind) continue
+    for (let j = i + 3; j < seg.length; j++) {
+      const arg = seg[j]
+      let flag: '--prompt' | '--body' | undefined
+      let val: string | undefined
+      if (arg === '--prompt' || arg === '--body') {
+        flag = arg
+        if (j + 1 < seg.length) val = seg[++j]
+      } else if (arg.startsWith('--prompt=')) {
+        flag = '--prompt'
+        val = arg.slice('--prompt='.length)
+      } else if (arg.startsWith('--body=')) {
+        flag = '--body'
+        val = arg.slice('--body='.length)
+      }
+      if (flag && val !== undefined) {
+        const bytes = Buffer.byteLength(val)
+        if (!best || bytes > best.bytes) best = { kind, flag, bytes }
+      }
+    }
+  }
+  return best
+}
 export function promptDecision(prompt: string, kind: string, s: Settings, policy: Policy = {}) {
   const automatic = ['launch', 'orchestration'].includes(kind) && !!prompt.trim()
   const policyConflict =
@@ -32,15 +141,21 @@ export function promptDecision(prompt: string, kind: string, s: Settings, policy
       ? 'Model or effort conflicts with policy'
       : undefined
   const budget = policy.handoffBudgetBytes ?? 1600
-  const bytes = kind === 'orchestration' && s.handoffGuard ? Buffer.byteLength(prompt) : 0
+  const guardKind = ['launch', 'orchestration'].includes(kind)
+  const bytes = guardKind && s.handoffGuard && prompt.trim() ? Buffer.byteLength(prompt) : 0
   const oversized =
-    kind === 'orchestration' && s.handoffGuard && bytes > budget
-      ? { bytes, limit: budget }
+    guardKind && s.handoffGuard && bytes > budget
+      ? { bytes, limit: budget, kind: kind as 'launch' | 'orchestration' }
       : undefined
   const warning =
     policyConflict ??
     (oversized
-      ? 'Handoff exceeds ' + budget + ' B (' + bytes + ' B). Shorten without dropping constraints.'
+      ? (kind === 'launch' ? 'Launch' : 'Handoff') +
+        ' prompt exceeds ' +
+        budget +
+        ' B (' +
+        bytes +
+        ' B). Shorten without dropping constraints.'
       : undefined)
   if (warning && s.strict) return { deny: warning, ...(oversized ? { oversized } : {}) }
   const clean =
@@ -125,6 +240,7 @@ export function monitor() {
     blocks: 0,
     warnings: 0,
     oversizedHandoffs: 0,
+    oversizedLaunches: 0,
     wouldBlock: 0,
     last: '',
   }
@@ -138,6 +254,7 @@ export function monitor() {
     },
     s: Settings,
     now = Date.now(),
+    policy: Policy = {},
   ) {
     if (!s.toolBefore) return {}
     if (e.terminalId && (protectedTerminals.get(e.terminalId) ?? 0) <= now)
@@ -160,6 +277,40 @@ export function monitor() {
     const cmd = String(input?.command ?? '')
     const path = String(input?.file_path ?? input?.path ?? input?.filePath ?? '')
     const shell = /bash|shell|exec|terminal/i.test(e.tool)
+    const budget = policy.handoffBudgetBytes ?? 1600
+    const inline = s.handoffGuard && shell && cmd ? inspectInlineDispatch(cmd) : undefined
+    let inlineWarning = ''
+    let inlineOversized:
+      | {
+          bytes: number
+          limit: number
+          kind: 'launch' | 'orchestration'
+          flag: '--prompt' | '--body'
+        }
+      | undefined
+    if (inline && inline.bytes > budget) {
+      stats.oversizedHandoffs++
+      if (inline.kind === 'launch') stats.oversizedLaunches++
+      inlineOversized = {
+        bytes: inline.bytes,
+        limit: budget,
+        kind: inline.kind,
+        flag: inline.flag,
+      }
+      inlineWarning =
+        'Inline ' +
+        inline.kind +
+        ' dispatch (' +
+        inline.flag +
+        ') exceeds ' +
+        budget +
+        ' B (' +
+        inline.bytes +
+        ' B). Shorten without dropping constraints.'
+      stats.warnings++
+      stats.last = inlineWarning
+      if (s.strict) problem = inlineWarning
+    }
     if (
       s.destructive &&
       shell &&
@@ -177,10 +328,13 @@ export function monitor() {
     )
       problem = 'Test files are protected'
     if (problem) {
-      if (/^(claude|claude-code)$/i.test(e.agent)) return { deny: problem }
+      if (/^(claude|claude-code)$/i.test(e.agent))
+        return { deny: problem, ...(inlineOversized ? { oversized: inlineOversized } : {}) }
       stats.wouldBlock++
       stats.last = problem + ' · observe only'
+      if (inlineOversized) return { warning: stats.last, oversized: inlineOversized }
     }
+    if (inlineWarning) return { warning: inlineWarning, oversized: inlineOversized }
     return {}
   }
   return { stats, before, verification }

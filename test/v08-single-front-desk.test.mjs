@@ -12,7 +12,7 @@ import {
   returnNote,
 } from '../src/delivery.ts'
 import { checkedPolicy } from '../src/policy.ts'
-import { promptDecision, defaults } from '../src/guards.ts'
+import { promptDecision, defaults, monitor, inspectInlineDispatch } from '../src/guards.ts'
 import { flow, precheckSavings } from '../src/operations.ts'
 import { preflight, passed } from '../src/preflight.ts'
 
@@ -209,6 +209,100 @@ test('handoff guard flags oversized orchestration prompts without truncation', (
   // Human driving prompts are never touched
   assert.deepEqual(
     promptDecision(big, 'driving', { ...defaults, handoffGuard: true, strict: true }, {}),
+    {},
+  )
+})
+
+test('handoff guard flags oversized launch prompts and inline CLI dispatches without truncation', () => {
+  const constraints = 'NEVER touch locked master; preserve independent blind review.'
+  const big = '汉'.repeat(560) + '\n' + constraints // 1680+ UTF-8 bytes
+  const warn = promptDecision(
+    big,
+    'launch',
+    { ...defaults, handoffGuard: true, contract: true },
+    {},
+  )
+  assert.match(warn.warning, /Launch prompt exceeds 1600 B/)
+  assert.equal(warn.oversized.bytes, Buffer.byteLength(big))
+  assert.equal(warn.oversized.kind, 'launch')
+  assert.equal(warn.deny, undefined)
+  // Full prompt and constraints preserved without silent truncation
+  assert.ok(warn.prompt.endsWith(big))
+  assert.ok(warn.prompt.includes(constraints))
+
+  const strict = promptDecision(
+    big,
+    'launch',
+    { ...defaults, handoffGuard: true, strict: true },
+    {},
+  )
+  assert.match(strict.deny, /1600 B/)
+  assert.equal(strict.oversized.kind, 'launch')
+
+  // Custom policy handoffBudgetBytes is honored for launch prompts too
+  const medium = 'a'.repeat(950)
+  assert.ok(
+    promptDecision(medium, 'launch', { ...defaults, handoffGuard: true }, { handoffBudgetBytes: 900 })
+      .oversized,
+  )
+  assert.equal(
+    promptDecision('a'.repeat(850), 'launch', { ...defaults, handoffGuard: true }, { handoffBudgetBytes: 900 })
+      .oversized,
+    undefined,
+  )
+
+  // Inline CLI inspection parses quoted/chained orca commands without false positives
+  const launchCmd = `cd /tmp && "/Applications/Orca.app/Contents/Resources/bin/orca" agent launch --agent codex --prompt '${big}'`
+  const mailCmd = `orca orchestration send --to bot:abc --type handoff --body="${big}"`
+  const fileCmd = `orca orchestration send --to bot:abc --type handoff --body-file /tmp/note.md`
+  const echoCmd = `echo "orca agent launch --prompt '${big}'"`
+  assert.equal(inspectInlineDispatch(launchCmd)?.kind, 'launch')
+  assert.equal(inspectInlineDispatch(launchCmd)?.bytes, Buffer.byteLength(big))
+  assert.equal(inspectInlineDispatch(mailCmd)?.kind, 'orchestration')
+  assert.equal(inspectInlineDispatch(fileCmd), undefined)
+  assert.equal(inspectInlineDispatch(echoCmd), undefined)
+
+  // monitor().before warns on oversized inline dispatches in default mode and denies in strict mode (blocking agents)
+  const m = monitor()
+  const baseEv = {
+    agent: 'claude',
+    terminalId: 't1',
+    workspaceId: 'w1',
+    tool: 'Bash',
+    input: { command: launchCmd },
+  }
+  const w1 = m.before(baseEv, { ...defaults, handoffGuard: true }, 1000)
+  assert.match(w1.warning, /Inline launch dispatch \(--prompt\) exceeds 1600 B/)
+  assert.equal(w1.deny, undefined)
+  assert.equal(m.stats.oversizedHandoffs, 1)
+  assert.equal(m.stats.oversizedLaunches, 1)
+
+  const denied = m.before(
+    { ...baseEv, input: { command: mailCmd } },
+    { ...defaults, handoffGuard: true, strict: true },
+    2000,
+  )
+  assert.match(denied.deny, /Inline orchestration dispatch \(--body\) exceeds 1600 B/)
+  assert.equal(m.stats.oversizedHandoffs, 2)
+  assert.equal(m.stats.oversizedLaunches, 1)
+
+  // Observe-only agent records wouldBlock instead of deny
+  const obs = m.before(
+    { ...baseEv, agent: 'codex', input: { command: launchCmd } },
+    { ...defaults, handoffGuard: true, strict: true },
+    3000,
+  )
+  assert.equal(obs.deny, undefined)
+  assert.match(obs.warning, /observe only/)
+  assert.equal(m.stats.wouldBlock, 1)
+
+  // Short inline dispatch passes cleanly
+  assert.deepEqual(
+    m.before(
+      { ...baseEv, input: { command: `orca agent launch --agent codex --prompt 'pointer+delta'` } },
+      { ...defaults, handoffGuard: true, strict: true },
+      4000,
+    ),
     {},
   )
 })

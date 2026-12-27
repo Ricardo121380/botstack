@@ -236,7 +236,7 @@ test('stdio exposes the same assessment and planning results as the pure API', (
     .trim()
     .split('\n')
     .map((x) => JSON.parse(x).result)
-  assert.equal(output[0].serverInfo.version, '0.8.0')
+  assert.equal(output[0].serverInfo.version, '0.8.1')
   assert.equal(output[1].tools.length, 14)
   assert.deepEqual(JSON.parse(output[2].content[0].text), coordinate(base))
   assert.equal(JSON.parse(output[3].content[0].text).verdict, 'evidence-consistent')

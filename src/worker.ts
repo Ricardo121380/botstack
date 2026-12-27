@@ -346,7 +346,10 @@ export default async function activate(orca: OrcaWorkerApi) {
           ? rules()
           : {}
       const d = promptDecision(e.prompt, e.inputKind, config, policy)
-      if ('oversized' in d && d.oversized) stats.oversizedHandoffs++
+      if ('oversized' in d && d.oversized) {
+        stats.oversizedHandoffs++
+        if (d.oversized.kind === 'launch') stats.oversizedLaunches++
+      }
       if ('warning' in d && d.warning) {
         stats.warnings++
         stats.last = d.warning
@@ -378,8 +381,9 @@ export default async function activate(orca: OrcaWorkerApi) {
   )
   orca.hooks.on('agent.tool.before', (e) =>
     decide(() => {
-      const d = before(e, config)
-      if (d.deny) return deny(d.deny)
+      const d = before(e, config, Date.now(), config.handoffGuard ? rules() : {})
+      if ('warning' in d && d.warning) setImmediate(status)
+      if ('deny' in d && d.deny) return deny(d.deny)
     }),
   )
   orca.hooks.on('agent.tool.after', () => {

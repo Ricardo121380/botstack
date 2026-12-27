@@ -291,3 +291,63 @@ test('production requests return role, coverage gaps and timing without dispatch
     await w.deactivate()
   }
 })
+
+test('handoffGuard warns on oversized launch prompts and inline CLI dispatches in worker hooks without truncation', async () => {
+  const big = 'y'.repeat(1700) + '\nNEVER drop acceptance criteria.'
+  const wWarn = await mountWorker(worker, {
+    host: mockHost({ settings: { handoffGuard: true, strict: false, contract: true } }),
+  })
+  try {
+    const launchRes = await wWarn.hooks.fire('agent.prompt.before', {
+      agent: 'codex',
+      terminalId: 'launch-warn',
+      inputKind: 'launch',
+      prompt: big,
+    })
+    assert.ok(launchRes.kind === 'continue' && launchRes.event.prompt.endsWith(big))
+    const toolRes = await wWarn.hooks.fire('agent.tool.before', {
+      agent: 'claude',
+      terminalId: 'launch-warn',
+      workspaceId: null,
+      tool: 'Bash',
+      input: { command: `orca orchestration send --to bot:abc --type handoff --body '${big}'` },
+    })
+    assert.equal(toolRes.kind, 'continue')
+    const board = await wWarn.request('fleet')
+    assert.equal(board.stats.oversizedHandoffs, 2)
+    assert.equal(board.stats.oversizedLaunches, 1)
+    assert.ok(Number(board.stats.warnings) >= 2)
+  } finally {
+    await wWarn.deactivate()
+  }
+
+  const wStrict = await mountWorker(worker, {
+    host: mockHost({ settings: { handoffGuard: true, strict: true } }),
+  })
+  try {
+    const deniedLaunch = await wStrict.hooks.fire('agent.prompt.before', {
+      agent: 'codex',
+      terminalId: 'launch-strict',
+      inputKind: 'launch',
+      prompt: big,
+    })
+    assert.equal(deniedLaunch.kind, 'deny')
+    const deniedTool = await wStrict.hooks.fire('agent.tool.before', {
+      agent: 'claude',
+      terminalId: 'launch-strict',
+      workspaceId: null,
+      tool: 'Bash',
+      input: { command: `orca agent launch --agent codex --prompt '${big}'` },
+    })
+    assert.equal(deniedTool.kind, 'deny')
+    const drivingOk = await wStrict.hooks.fire('agent.prompt.before', {
+      agent: 'codex',
+      terminalId: 'launch-strict',
+      inputKind: 'driving',
+      prompt: big,
+    })
+    assert.equal(drivingOk.kind, 'continue')
+  } finally {
+    await wStrict.deactivate()
+  }
+})

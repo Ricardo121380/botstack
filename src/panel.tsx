@@ -157,7 +157,7 @@ function content(s: Board) {
                         : key === 'launchTrace'
                           ? 'Launch trace'
                           : key === 'handoffGuard'
-                            ? 'Short handoff guard (1.6 KiB)'
+                            ? 'Short dispatch guard (launch + handoff, 1.6 KiB)'
                             : 'Verification test guard'}
                   </Text>
                   <Button

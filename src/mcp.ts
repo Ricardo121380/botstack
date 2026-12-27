@@ -360,7 +360,7 @@ for await (const line of createInterface({ input: process.stdin, crlfDelay: Infi
       result: {
         protocolVersion: versions.includes(p.protocolVersion) ? p.protocolVersion : versions[0],
         capabilities: { tools: {} },
-        serverInfo: { name: 'botstack', version: '0.8.0' },
+        serverInfo: { name: 'botstack', version: '0.8.1' },
       },
     })
   } else if (req.method === 'ping') send({ ...base, result: {} })

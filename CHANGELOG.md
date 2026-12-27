@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1 · 2026-12-28
+
+- Extended `handoffGuard` (`1,600 B` UTF-8 ceiling, never truncating constraints) in `agent.prompt.before` to cover both `launch` (`orca agent launch` / `worktree create`) and `orchestration` prompts, while leaving human `driving` prompts untouched.
+- Added linear-time inline CLI dispatch inspection (`inspectInlineDispatch`) in `agent.tool.before` to warn or block oversized inline `--prompt` / `--body` flags on `orca orchestration send|reply|handoff`, `orca agent launch`, and `orca worktree create` shell calls without mutating commands.
+- Added worker telemetry (`oversizedLaunches`) alongside `oversizedHandoffs`, plus unit, worker-hook, and mutation tests (34 mutants total).
+
 ## 0.8.0 · 2026-12-27
 
 - Converged default production topology to a strict single front desk (`coordinator` only; `publishing` and `research` fold into background specialists, with optional `policy.frontDesks` override).

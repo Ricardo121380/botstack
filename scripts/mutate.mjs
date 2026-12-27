@@ -179,6 +179,20 @@ try {
       'v08-single-front-desk',
     ],
     [
+      'handoff guard flags oversized launch prompts and inline CLI dispatches without truncation',
+      'guards.ts',
+      /const guardKind = \['launch', 'orchestration'\]\.includes\(kind\)/,
+      "const guardKind = kind === 'orchestration'",
+      'v08-single-front-desk',
+    ],
+    [
+      'handoff guard flags oversized launch prompts and inline CLI dispatches without truncation',
+      'guards.ts',
+      /if\s*\(inline && inline\.bytes > budget\)/,
+      'if (false)',
+      'v08-single-front-desk',
+    ],
+    [
       'incremental sync, projection guard, proposal queue, revocation, isolation and budget cap',
       'memory-context.ts',
       /params\.profile\s*===\s*'verification'\s*\|\|\s*params\.profile\s*===\s*'evidence'/,
