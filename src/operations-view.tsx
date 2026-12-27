@@ -16,7 +16,7 @@ import {
   Collapsible,
 } from 'orca'
 import type { Board } from './protocol'
-import type { Flow, RunCosts } from './operations'
+import { precheckSavings, type Flow, type RunCosts } from './operations'
 import type { WindowDays } from './adoption'
 
 const all = atom(false)
@@ -40,6 +40,7 @@ export function inboxView(
       ? s.inbox
       : s.inbox.filter((i) => i.status !== 'working' || !back.has(i.owner))
   const hidden = s.inbox.length - items.length
+  const pendingProposals = s.memoryMeta?.totals.pendingProposals ?? 0
   const banner = names.length ? (
     <Box background="muted" padding="sm" gap="xs" radius="md">
       <Row justify="between" wrap>
@@ -65,6 +66,9 @@ export function inboxView(
       </Row>
       <Text size="xs" muted>
         Open a home chat. Decisions and waits stay visible.
+        {pendingProposals > 0
+          ? ' · ' + pendingProposals + ' memory proposal' + (pendingProposals === 1 ? '' : 's') + ' in Manage'
+          : ''}
       </Text>
     </Box>
   ) : null
@@ -153,6 +157,28 @@ export function flowCard(s: Board, days: WindowDays) {
                 Median length {x.medianChars ?? 'unknown'} chars · {x.retained} retained · {x.long}{' '}
                 over 4k
               </Text>
+              {x.medianBytes != null && (
+                <Text muted>
+                  UTF-8 median {x.medianBytes} B · p95 {x.p95Bytes ?? '—'} B · {x.over1600 ?? 0}{' '}
+                  over 1.6 KiB
+                </Text>
+              )}
+              {x.wakeup && x.wakeup.coverage === 'observed' && (
+                <Text tone={x.wakeup.unawakened ? 'warning' : 'neutral'}>
+                  Front-desk wake-ups · {x.wakeup.coordinatorWoken}/{x.wakeup.backgroundReturns}{' '}
+                  woken · {x.wakeup.unawakened} stalled
+                  {x.wakeup.medianWakeSeconds != null
+                    ? ' · median ' + x.wakeup.medianWakeSeconds + 's'
+                    : ''}
+                </Text>
+              )}
+              {x.receiverReads && x.receiverReads.coverage === 'observed' && (
+                <Text muted>
+                  Receiver file reads · {x.receiverReads.totalReads} across{' '}
+                  {x.receiverReads.sessions} runs (median {x.receiverReads.medianPerSession ?? '—'})
+                  {x.receiverReads.partial ? ' · partial' : ''}
+                </Text>
+              )}
             </Box>
           )}
           <Text size="xs" muted>
@@ -193,17 +219,23 @@ export function flowCard(s: Board, days: WindowDays) {
             </Button>
           </Row>
           {read(problem) && <Text tone="warning">Run history unavailable. Refresh to retry.</Text>}
-          {r && (
+          {r && (() => {
+            const savings = precheckSavings(r)
+            return (
             <Stack gap="xs">
               <Text tone={r.partial ? 'warning' : 'neutral'}>
-                {r.known}/{r.runs} with usage · {r.skipped} precheck skips · {r.failed} dispatch
-                failures{r.partial ? ' · partial' : ''}
+                {r.known}/{r.runs} with usage · {r.skipped} precheck skips
+                {savings.skipRate !== null ? ' (' + savings.skipRate + '%)' : ''} · {r.failed}{' '}
+                dispatch failures{r.partial ? ' · partial' : ''}
               </Text>
               <Text>
                 {r.known ? r.tokens.toLocaleString() + ' known tokens' : 'Token count unknown'} ·{' '}
                 {r.costed
                   ? '$' + r.estimatedUsd.toFixed(4) + ' estimated for ' + r.costed + ' runs'
                   : 'Cost unknown'}
+                {savings.estimatedSavedTokens !== null
+                  ? ' · ~' + savings.estimatedSavedTokens.toLocaleString() + ' tokens saved by precheck'
+                  : ''}
               </Text>
               {r.groups?.slice(0, 8).map((g, i) => (
                 <Stack gap="xs" key={String(i)}>
@@ -223,7 +255,8 @@ export function flowCard(s: Board, days: WindowDays) {
                 automation runs only. Missing usage is excluded. Chat context is separate.
               </Text>
             </Stack>
-          )}
+            )
+          })()}
           <Separator />
           <Collapsible title="Activity by bot">
             {x.members.map((m) => {

@@ -4,6 +4,8 @@ import { digest, regular, within } from './local.ts'
 
 export type Policy = {
   bots?: Record<string, { id: string; role: string }>
+  frontDesks?: string[]
+  handoffBudgetBytes?: number
   bannedModels?: string[]
   bannedEfforts?: string[]
   bannedRules?: string[]
@@ -64,6 +66,31 @@ export function checkedPolicy(value: unknown): Policy {
         list.some((x) => typeof x !== 'string' || !x.trim() || x.length > 128))
     )
       throw Error('Invalid ban list')
+  const validRoles = new Set([
+    'coordinator',
+    'publishing',
+    'research',
+    'artist',
+    'audio',
+    'judge',
+    'writer',
+  ])
+  if (
+    p.frontDesks !== undefined &&
+    (!Array.isArray(p.frontDesks) ||
+      !p.frontDesks.length ||
+      p.frontDesks.length > 7 ||
+      new Set(p.frontDesks).size !== p.frontDesks.length ||
+      p.frontDesks.some((r) => typeof r !== 'string' || !validRoles.has(r)))
+  )
+    throw Error('Invalid frontDesks')
+  if (
+    p.handoffBudgetBytes !== undefined &&
+    (!Number.isSafeInteger(p.handoffBudgetBytes) ||
+      p.handoffBudgetBytes < 400 ||
+      p.handoffBudgetBytes > 4000)
+  )
+    throw Error('Invalid handoffBudgetBytes')
   const t = p.contextThresholds
   if (
     t !== undefined &&

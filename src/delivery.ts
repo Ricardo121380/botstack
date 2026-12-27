@@ -3,19 +3,31 @@ import { sha } from './evidence.ts'
 import type { Policy } from './policy.ts'
 
 // A directory is a view. It does not transfer any write grant or change Orca membership.
+// Strict single front desk by default: only the coordinator faces the owner daily.
 export const lanes = {
   coordinator: 'front',
-  publishing: 'front',
-  research: 'front',
+  publishing: 'specialist',
+  research: 'specialist',
   artist: 'specialist',
   audio: 'specialist',
   judge: 'independent',
   writer: 'on-demand',
 } as const
 export type Job = keyof typeof lanes
-export type Assignment = { id: string; role: Job; lane: (typeof lanes)[Job] }
+export type Lane = (typeof lanes)[Job]
+export type Assignment = { id: string; role: Job; lane: Lane }
+export function frontDeskRoles(policy?: Policy): Set<Job> {
+  if (
+    Array.isArray(policy?.frontDesks) &&
+    policy.frontDesks.length > 0 &&
+    policy.frontDesks.every((r) => typeof r === 'string' && Object.hasOwn(lanes, r))
+  )
+    return new Set(policy.frontDesks as Job[])
+  return new Set<Job>(['coordinator'])
+}
 export function directory(policy: Policy, ids: string[]): Assignment[] {
   const allowed = new Set(ids)
+  const fronts = frontDeskRoles(policy)
   const match = new Map<string, Assignment | null>()
   for (const b of Object.values(policy.bots ?? {})) {
     if (!b || !allowed.has(b.id)) continue
@@ -25,7 +37,12 @@ export function directory(policy: Policy, ids: string[]): Assignment[] {
       continue
     }
     const job = role as Job
-    match.set(b.id, { id: b.id, role: job, lane: lanes[job] })
+    const lane: Lane = fronts.has(job)
+      ? 'front'
+      : lanes[job] === 'front'
+        ? 'specialist'
+        : lanes[job]
+    match.set(b.id, { id: b.id, role: job, lane })
   }
   return [...match.values()].filter((x): x is Assignment => x != null)
 }
@@ -37,6 +54,9 @@ export type Choice = {
   recommendation: string
   kind: 'choice' | 'approval'
   project: string
+  task?: string
+  decisionId?: string
+  sourceRole?: Job
 }
 export type Delta = {
   revision: number
@@ -67,6 +87,7 @@ const clean = (v: string, limit = 240) => {
     throw Error('Use a short single line without credentials or private paths')
   return v.trim()
 }
+const normalizeKey = (s: string) => s.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase()
 export function batchDecisions(requests: Choice[]) {
   if (!Array.isArray(requests) || !requests.length || requests.length > 64)
     throw Error('Supply 1–64 choices')
@@ -74,6 +95,8 @@ export function batchDecisions(requests: Choice[]) {
   for (const [i, v] of requests.entries()) {
     if (!v || !uint(v.revision) || !['choice', 'approval'].includes(v.kind))
       throw Error('Invalid revision or decision')
+    if (v.sourceRole !== undefined && (typeof v.sourceRole !== 'string' || !Object.hasOwn(lanes, v.sourceRole)))
+      throw Error('Invalid source role')
     const row: Choice = {
       project: clean(v.project, 80),
       owner: clean(v.owner, 80),
@@ -82,6 +105,9 @@ export function batchDecisions(requests: Choice[]) {
       kind: v.kind,
       question: clean(v.question),
       recommendation: clean(v.recommendation),
+      ...(v.task !== undefined ? { task: clean(v.task, 80) } : {}),
+      ...(v.decisionId !== undefined ? { decisionId: clean(v.decisionId, 80) } : {}),
+      ...(v.sourceRole !== undefined ? { sourceRole: v.sourceRole } : {}),
     }
     // A sign-off is never bundled, even if it concerns the same gate.
     const k = JSON.stringify([
@@ -90,20 +116,184 @@ export function batchDecisions(requests: Choice[]) {
       row.gate,
       row.revision,
       row.kind === 'approval' ? i : null,
+      row.kind === 'choice' ? (row.task ?? null) : null,
     ])
     const entries = groups.get(k) ?? []
     entries.push(row)
     groups.set(k, entries)
   }
-  return [...groups.values()].map((group) => ({
-    project: group[0].project,
-    owner: group[0].owner,
-    gate: group[0].gate,
-    revision: group[0].revision,
-    kind: group[0].kind,
-    choices: group.map(({ question, recommendation }) => ({ question, recommendation })),
+  return [...groups.values()].map((group) => {
+    const first = group[0]
+    if (first.kind === 'approval') {
+      return {
+        project: first.project,
+        owner: first.owner,
+        gate: first.gate,
+        revision: first.revision,
+        ...(first.task ? { task: first.task } : {}),
+        kind: first.kind,
+        choices: group.map(({ question, recommendation, decisionId, sourceRole }) => ({
+          question,
+          recommendation,
+          ...(decisionId ? { decisionId } : {}),
+          ...(sourceRole ? { sources: [sourceRole] } : {}),
+        })),
+        duplicatesMerged: 0,
+        approved: false,
+      }
+    }
+    const dedup = new Map<
+      string,
+      {
+        question: string
+        recommendation: string
+        decisionId?: string
+        sources: Job[]
+        alternatives: string[]
+        conflict: boolean
+      }
+    >()
+    let duplicatesMerged = 0
+    for (const item of group) {
+      const dk = item.decisionId
+        ? 'id:' + normalizeKey(item.decisionId)
+        : 'q:' + normalizeKey(item.question)
+      const prev = dedup.get(dk)
+      if (!prev) {
+        dedup.set(dk, {
+          question: item.question,
+          recommendation: item.recommendation,
+          ...(item.decisionId ? { decisionId: item.decisionId } : {}),
+          sources: item.sourceRole ? [item.sourceRole] : [],
+          alternatives: [item.recommendation],
+          conflict: false,
+        })
+      } else {
+        duplicatesMerged++
+        if (item.sourceRole && !prev.sources.includes(item.sourceRole))
+          prev.sources.push(item.sourceRole)
+        if (!prev.alternatives.some((a) => normalizeKey(a) === normalizeKey(item.recommendation))) {
+          prev.alternatives.push(item.recommendation)
+          prev.conflict = true
+        }
+      }
+    }
+    return {
+      project: first.project,
+      owner: first.owner,
+      gate: first.gate,
+      revision: first.revision,
+      ...(first.task ? { task: first.task } : {}),
+      kind: first.kind,
+      choices: [...dedup.values()].map(
+        ({ question, recommendation, decisionId, sources, alternatives, conflict }) => ({
+          question,
+          recommendation,
+          ...(decisionId ? { decisionId } : {}),
+          ...(sources.length ? { sources } : {}),
+          ...(conflict ? { conflict: true, alternatives } : {}),
+        }),
+      ),
+      duplicatesMerged,
+      approved: false,
+    }
+  })
+}
+export type DecisionReply = {
+  project: string
+  owner: string
+  gate: string
+  revision: number
+  policyHash: string
+  expectedRevision: number
+  expectedPolicyHash: string
+  kind: 'choice' | 'approval'
+  decisions: {
+    decisionId: string
+    chosen: string
+    targets: Job[]
+  }[]
+}
+export function routeDecisionReply(input: DecisionReply) {
+  if (!input || !['choice', 'approval'].includes(input.kind))
+    throw Error('Supply decision kind, revision, policy hash and decisions')
+  if (input.kind === 'approval')
+    throw Error('Approvals require independent native sign-off and cannot be routed in batch')
+  const hashRx = /^([\da-f]{12}|[\da-f]{64})$/
+  if (
+    !uint(input.revision) ||
+    !uint(input.expectedRevision) ||
+    typeof input.policyHash !== 'string' ||
+    !hashRx.test(input.policyHash) ||
+    typeof input.expectedPolicyHash !== 'string' ||
+    !hashRx.test(input.expectedPolicyHash) ||
+    !Array.isArray(input.decisions) ||
+    !input.decisions.length ||
+    input.decisions.length > 32
+  )
+    throw Error('Invalid decision reply payload')
+  const project = clean(input.project, 80),
+    owner = clean(input.owner, 80),
+    gate = clean(input.gate, 80)
+  const problems: string[] = []
+  const policyMatches =
+    input.policyHash === input.expectedPolicyHash ||
+    input.policyHash === input.expectedPolicyHash.slice(0, 12) ||
+    input.expectedPolicyHash === input.policyHash.slice(0, 12)
+  if (input.revision !== input.expectedRevision) problems.push('Revision mismatch')
+  if (!policyMatches) problems.push('Policy hash mismatch')
+  const routes: {
+    role: Job
+    decisionId: string
+    chosen: string
+    expectedRevision: number
+    policyHash: string
+    readbackRequired: boolean
+    dispatched: false
+    executed: false
+    approved: false
+  }[] = []
+  const seenIds = new Set<string>()
+  for (const item of input.decisions) {
+    if (!item || !Array.isArray(item.targets) || !item.targets.length || item.targets.length > 6)
+      throw Error('Each decision requires 1–6 background targets')
+    const decisionId = clean(item.decisionId, 80),
+      chosen = clean(item.chosen)
+    if (seenIds.has(normalizeKey(decisionId))) throw Error('Duplicate decisionId in reply')
+    seenIds.add(normalizeKey(decisionId))
+    const uniqueTargets = new Set<Job>()
+    for (const role of item.targets) {
+      if (typeof role !== 'string' || !Object.hasOwn(lanes, role) || lanes[role as Job] === 'front')
+        throw Error('Reply targets must be background roles')
+      if (uniqueTargets.has(role as Job)) throw Error('Duplicate target role for decision')
+      uniqueTargets.add(role as Job)
+      routes.push({
+        role: role as Job,
+        decisionId,
+        chosen,
+        expectedRevision: input.expectedRevision,
+        policyHash: input.policyHash,
+        readbackRequired: true,
+        dispatched: false,
+        executed: false,
+        approved: false,
+      })
+    }
+  }
+  return {
+    verdict: problems.length ? 'blocked' : 'ready-to-route',
+    problems,
+    project,
+    owner,
+    gate,
+    revision: input.revision,
+    policyHash: input.policyHash,
+    routes: problems.length ? [] : routes,
+    readbackRequired: true,
+    dispatched: false,
+    executed: false,
     approved: false,
-  }))
+  }
 }
 export type BoundDelta = Omit<Delta, 'state'>
 export function boundDelivery(
@@ -260,6 +450,14 @@ export type ReturnNote = {
   evidence: string
   blocker: string | null
   next: string
+  project?: string
+  task?: string
+  policyHash?: string
+  expectedPolicyHash?: string
+  decisionId?: string
+  receiptId?: string
+  deliveryMode?: 'reply' | 'handoff'
+  wakeCoordinator?: boolean
 }
 export function returnNote(x: ReturnNote) {
   if (
@@ -274,22 +472,51 @@ export function returnNote(x: ReturnNote) {
     !sha.test(x.artifact) ||
     typeof x.expectedArtifact !== 'string' ||
     !sha.test(x.expectedArtifact) ||
-    (x.observed !== null && !uint(x.observed))
+    (x.observed !== null && !uint(x.observed)) ||
+    (x.deliveryMode !== undefined && !['reply', 'handoff'].includes(x.deliveryMode)) ||
+    (x.wakeCoordinator !== undefined && typeof x.wakeCoordinator !== 'boolean')
   )
     throw Error('Supply a background role, status, observations and pinned artifact versions')
+  const hashRx = /^([\da-f]{12}|[\da-f]{64})$/
+  if (
+    (x.policyHash !== undefined && (typeof x.policyHash !== 'string' || !hashRx.test(x.policyHash))) ||
+    (x.expectedPolicyHash !== undefined &&
+      (typeof x.expectedPolicyHash !== 'string' || !hashRx.test(x.expectedPolicyHash)))
+  )
+    throw Error('Invalid policy hash on return note')
   const change = clean(x.change),
     evidence = clean(x.evidence),
     next = clean(x.next)
   const blocker = x.blocker === null ? null : clean(x.blocker)
+  const project = x.project !== undefined ? clean(x.project, 80) : undefined
+  const task = x.task !== undefined ? clean(x.task, 80) : undefined
+  const decisionId = x.decisionId !== undefined ? clean(x.decisionId, 80) : undefined
+  const receiptId = x.receiptId !== undefined ? clean(x.receiptId, 80) : undefined
   if (x.status === 'blocked' && !blocker) throw Error('Explain the blocker')
   const problems: string[] = []
   if (x.expectedRevision !== x.revision || x.expectedArtifact !== x.artifact)
     problems.push('Artifact or revision mismatch')
+  if (
+    x.policyHash &&
+    x.expectedPolicyHash &&
+    x.policyHash !== x.expectedPolicyHash &&
+    x.policyHash !== x.expectedPolicyHash.slice(0, 12) &&
+    x.expectedPolicyHash !== x.policyHash.slice(0, 12)
+  )
+    problems.push('Policy hash mismatch')
   if (blocker) problems.push(blocker)
   if (x.status === 'checked' && !x.observed) problems.push('No observations for the claimed check')
   const verdict = problems.length ? 'blocked' : x.status === 'proposed' ? 'proposal' : 'reported'
+  const meta = [
+    project,
+    task,
+    x.policyHash ? 'policyHash=' + x.policyHash : undefined,
+    decisionId ? 'decision=' + decisionId : undefined,
+    receiptId ? 'receipt=' + receiptId : undefined,
+  ].filter(Boolean)
   const text = [
     '[' + x.role + '] ' + verdict + ' · rev ' + x.revision + ' · ' + x.artifact,
+    ...(meta.length ? ['Bind ' + meta.join(' · ')] : []),
     'Change ' + change,
     'Evidence ' + evidence + ' · observations ' + (x.observed ?? 'unknown'),
     'Blockers ' + (problems.join(' · ') || 'none reported'),
@@ -297,5 +524,19 @@ export function returnNote(x: ReturnNote) {
   ].join('\n')
   const bytes = new TextEncoder().encode(text).length
   if (bytes > 1600) throw Error('Return note exceeds 1,600 bytes')
-  return { verdict, text, bytes, dispatched: false, approved: false, executed: false }
+  return {
+    verdict,
+    text,
+    bytes,
+    wakeMode: x.deliveryMode ?? 'reply',
+    wakeRequired: x.wakeCoordinator ?? true,
+    ...(project ? { project } : {}),
+    ...(task ? { task } : {}),
+    ...(x.policyHash ? { policyHash: x.policyHash } : {}),
+    ...(decisionId ? { decisionId } : {}),
+    ...(receiptId ? { receiptId } : {}),
+    dispatched: false,
+    approved: false,
+    executed: false,
+  }
 }

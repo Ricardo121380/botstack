@@ -8,12 +8,13 @@ export const planning = [
   'policy_check',
   'dispatch_validate',
   'checkpoint_propose',
+  'project_context',
 ]
 export const toolProfiles = {
   evidence: ['verify_empirically', 'policy_check'],
   verification: ['verify_empirically', 'check_benchmark', 'policy_check', 'episode_read'],
-  research: ['reframe_and_sharpen', 'verify_empirically'],
-  writing: ['pstack_route', 'reframe_and_sharpen'],
+  research: ['reframe_and_sharpen', 'verify_empirically', 'project_context'],
+  writing: ['pstack_route', 'reframe_and_sharpen', 'project_context'],
   coordination: [
     'coordinate_work',
     'bot_ketchup',
@@ -22,8 +23,9 @@ export const toolProfiles = {
     'dispatch_validate',
     'checkpoint_propose',
     'receipt_ack',
+    'project_context',
   ],
-  publishing: ['bot_ketchup', 'verify_empirically'],
+  publishing: ['bot_ketchup', 'verify_empirically', 'project_context'],
   planning,
   full: [
     ...planning,

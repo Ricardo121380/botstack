@@ -215,7 +215,7 @@ function rpc(cwd, profile, calls) {
     .trim()
     .split('\n')
     .map((s) => JSON.parse(s).result)
-  assert.equal(rows[0].serverInfo.version, '0.7.0')
+  assert.equal(rows[0].serverInfo.version, '0.8.0')
   return rows.slice(2).map((x) => (x.isError ? 'error' : JSON.parse(x.content[0].text)))
 }
 test('real MCP stdio serves all five memory tools and forces verification blind', (t) => {

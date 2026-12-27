@@ -476,6 +476,53 @@ async function episodeBrief(id: string) {
     set(busy, false)
   }
 }
+async function resumeProject(id: string) {
+  if (read(busy)) return
+  beginHandoff()
+  set(busy, true)
+  try {
+    const ctx = await plugin.request('resumeProject', { id })
+    const lines = [
+      'Resume preview · coverage=' +
+        ctx.coverage +
+        ' · ' +
+        ctx.budget.usedTokens +
+        '/' +
+        ctx.budget.maxTokens +
+        ' tokens' +
+        (ctx.degraded ? ' · degraded (' + (ctx.reason ?? 'fallback') + ')' : ''),
+      ctx.state
+        ? 'State · ' +
+          ctx.state.episode +
+          ' rev ' +
+          ctx.state.rev +
+          ' · gate ' +
+          (ctx.state.currentGate ?? '—') +
+          ' · ' +
+          ctx.state.activeDecisionIds.length +
+          ' active decisions'
+        : 'State unavailable',
+      ...ctx.snippets.map(
+        (sn, i) =>
+          String(i + 1) +
+          '. [' +
+          sn.relPath +
+          ' rev ' +
+          sn.sourceRev +
+          ' · ' +
+          sn.tokens +
+          ' tok] ' +
+          sn.text,
+      ),
+      'Preview only. No message sent.',
+    ]
+    set(result, lines.join('\n\n'))
+  } catch {
+    set(error, 'Resume preview unavailable. Refresh workspace and check project state.')
+  } finally {
+    set(busy, false)
+  }
+}
 async function previewBrief() {
   if (read(busy)) return
   clear()
@@ -720,6 +767,14 @@ export function workbench(s: Board, selectWorkspace: (value: boolean) => Promise
                   onPress={() => episodeBrief(e.id)}
                 >
                   Preview episode handoff
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={read(busy) || !e.consistent || e.policyStale}
+                  onPress={() => resumeProject(e.id)}
+                >
+                  Resume project
                 </Button>
                 <Button
                   size="sm"

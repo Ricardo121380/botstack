@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 · 2026-12-27
+
+- Converged default production topology to a strict single front desk (`coordinator` only; `publishing` and `research` fold into background specialists, with optional `policy.frontDesks` override).
+- Extended background `returnNote` receipts with project/task/policyHash/decisionId/receiptId binding and wake-capable delivery modes (`reply` / `handoff`), added cross-specialist ordinary choice deduplication in `batchDecisions`, and added `routeDecisionReply` with hard refusal for batch-routing approvals.
+- Added opt-in/default `handoffGuard` (`1,600 B` UTF-8 ceiling on orchestration prompts without silent truncation), plus Flow telemetry for UTF-8 handoff p50/p95 bytes, front-desk wake-up completion/stalls, receiver extra file reads, and honest precheck skip savings.
+- Integrated device-local Hindsight single-project long-term memory (`src/hindsight.ts`, `src/memory-store.ts`, `src/memory-context.ts`): canonical realpath project registration, isolated per-project banks + strict tag matching, projection-checked incremental hash indexing, separate Bot proposal queue, immediate 0ms local tombstoning + remote document deletion (`pending_remote_cleanup` when offline/unsupported), and read-only `project_context` MCP tool (`<=3` snippets, `<=600` memory tokens, `<=1,200` total tokens, graceful `state_only` degradation, hard-disabled for `verification` and `evidence` blind-review profiles).
+- Extended Plan with bounded `Resume project` read-only previews and Manage with preview/60s-confirm controls for memory sync, proposal approval/rejection, and immediate revocation. Full MCP now lists 14 tools; retained all existing host capabilities.
+- Added automated tracked-repository privacy hygiene gate (`test/hygiene.test.mjs`), 12-scenario Hindsight integration suite with 6 negative controls, and 6 new security mutation checks (32 total).
+
 ## 0.7.0 · 2026-12-26
 
 - Added optional front desks, specialized production kits and bilingual routing for writing, picture, sound, independent screening and release review. No existing bot is removed.

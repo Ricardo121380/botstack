@@ -150,4 +150,9 @@ export const memoryTools = {
     projectDir,
     synthetic: { type: 'boolean' },
   },
+  project_context: {
+    projectDir,
+    intent: { type: 'string', enum: ['resume', 'lookup'] },
+    query: { ...string, maxLength: 512 },
+  },
 }

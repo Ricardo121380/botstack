@@ -42,6 +42,8 @@ const page = atom('section', 'Inbox', { persist: 'plugin' }),
   profile = atom<ToolProfile>('evidence'),
   skill = atom('poteto-bot-core'),
   fact = atom(''),
+  revokeKind = atom<'document' | 'decision' | 'proposal' | 'project'>('decision'),
+  revokeId = atom(''),
   count = atom(12)
 const options = (values: string[]) => values.map((value) => ({ label: value, value }))
 async function run(f: () => Promise<void>) {
@@ -142,7 +144,9 @@ function content(s: Board) {
             <Text muted>
               Terminal launches and orchestration only. Personal prompts stay unchanged.
             </Text>
-            {(['contract', 'leanAdvice', 'launchTrace', 'protectVerification'] as const).map(
+            {(
+              ['contract', 'leanAdvice', 'launchTrace', 'protectVerification', 'handoffGuard'] as const
+            ).map(
               (key) => (
                 <Row key={key} justify="between" wrap>
                   <Text>
@@ -152,7 +156,9 @@ function content(s: Board) {
                         ? 'Lean advice (needs contract)'
                         : key === 'launchTrace'
                           ? 'Launch trace'
-                          : 'Verification test guard'}
+                          : key === 'handoffGuard'
+                            ? 'Short handoff guard (1.6 KiB)'
+                            : 'Verification test guard'}
                   </Text>
                   <Button
                     size="sm"
@@ -322,6 +328,84 @@ function content(s: Board) {
             </Button>
           ))}
         </Row>
+        <Separator />
+        <Heading level={3}>Project memory</Heading>
+        <Text muted size="sm">
+          {s.memoryMeta
+            ? (s.memoryMeta.configured
+                ? 'Hindsight ' + s.memoryMeta.endpointMode
+                : 'Endpoint unconfigured') +
+              ' · ' +
+              s.memoryMeta.totals.activeBlocks +
+              ' active blocks · ' +
+              s.memoryMeta.totals.pendingProposals +
+              ' proposals · ' +
+              s.memoryMeta.totals.pendingCleanup +
+              ' pending cleanup'
+            : 'Memory store unavailable'}
+        </Text>
+        {(s.memoryMeta?.projects ?? []).map((mp) => (
+          <Row key={mp.projectId} justify="between" wrap>
+            <Text size="sm">
+              {mp.label} ({mp.status}) · {mp.activeBlocks} blocks
+            </Text>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={mp.status !== 'active'}
+              onPress={() => propose('memory_sync', mp.projectId)}
+            >
+              Preview sync
+            </Button>
+          </Row>
+        ))}
+        {(s.memoryMeta?.pendingProposalList ?? []).map((pr) => (
+          <Box key={pr.proposalId} background="muted" padding="sm" radius="md" gap="xs">
+            <Text size="sm" weight="semibold">
+              {pr.authorRole} · rev {pr.sourceRev}
+            </Text>
+            <Text size="sm">{pr.summary}</Text>
+            <Row gap="xs" wrap>
+              <Button
+                size="sm"
+                variant="outline"
+                onPress={() => propose('memory_approve', pr.proposalId)}
+              >
+                Preview approve
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onPress={() => propose('memory_reject', pr.proposalId)}
+              >
+                Reject
+              </Button>
+            </Row>
+          </Box>
+        ))}
+        <Select
+          label="Revoke target"
+          value={read(revokeKind)}
+          options={options(['decision', 'document', 'proposal', 'project'])}
+          onChange={(v) => set(revokeKind, v as 'document' | 'decision' | 'proposal' | 'project')}
+        />
+        <Input
+          label="Target ID"
+          placeholder="decisionId, documentId, proposalId or projectId"
+          value={read(revokeId)}
+          onChange={(v) => {
+            set(preview, null)
+            set(revokeId, v)
+          }}
+        />
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!read(revokeId).trim()}
+          onPress={() => propose('memory_revoke', read(revokeKind), read(revokeId).trim())}
+        >
+          Preview revoke
+        </Button>
         <Separator />
         <Heading level={3}>Host health</Heading>
         <Text>

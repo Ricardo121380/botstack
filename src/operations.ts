@@ -35,6 +35,9 @@ export type Flow = {
   handoffs: number
   retained: number
   medianChars: number | null
+  medianBytes?: number | null
+  p95Bytes?: number | null
+  over1600?: number
   long: number
   repeat: number
   pending: number
@@ -45,6 +48,20 @@ export type Flow = {
   finished: number
   missing: string[]
   workload?: Workload
+  wakeup?: {
+    backgroundReturns: number
+    coordinatorWoken: number
+    unawakened: number
+    medianWakeSeconds: number | null
+    coverage: 'observed' | 'no-front-desk' | 'unavailable'
+  }
+  receiverReads?: {
+    sessions: number
+    totalReads: number
+    medianPerSession: number | null
+    partial: boolean
+    coverage: 'observed' | 'unavailable'
+  }
   questions?: number
   batched?: number
   unmeasuredAsks?: number
@@ -57,6 +74,11 @@ const median = (list: number[]) => {
   const s = [...list].sort((a, b) => a - b),
     i = Math.floor(s.length / 2)
   return Math.round((s[i] + s[s.length - 1 - i]) / 2)
+}
+const p95 = (list: number[]) => {
+  if (!list.length) return null
+  const s = [...list].sort((a, b) => a - b)
+  return Math.round(s[Math.ceil(0.95 * s.length) - 1])
 }
 const utc = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ')
 const ms = (s: unknown) => (typeof s === 'string' ? Date.parse(s.replace(' ', 'T') + 'Z') : NaN)
@@ -115,7 +137,12 @@ export async function openDesk(
   return { opened: true }
 }
 // Only the aggregate projection leaves the worker. Neither questions nor mail bodies cross the bridge.
-export async function flow(days: WindowDays, root = roots(), now = Date.now()): Promise<Flow> {
+export async function flow(
+  days: WindowDays,
+  root = roots(),
+  now = Date.now(),
+  policy?: Policy,
+): Promise<Flow> {
   if (![1, 7, 30].includes(days)) throw Error('Use 1, 7 or 30 days')
   const since = now - days * 86400000
   const group = new Map(homes(root).map((x) => [x.id, metrics(x.id)]))
@@ -127,6 +154,9 @@ export async function flow(days: WindowDays, root = roots(), now = Date.now()): 
     handoffs: 0,
     retained: 0,
     medianChars: null,
+    medianBytes: null,
+    p95Bytes: null,
+    over1600: 0,
     long: 0,
     repeat: 0,
     pending: 0,
@@ -140,16 +170,19 @@ export async function flow(days: WindowDays, root = roots(), now = Date.now()): 
   const ids = [...group.keys()]
   if (!ids.length) return summary
   const marks = ids.map(() => '?').join(',')
+  const frontIds = new Set(
+    policy ? directory(policy, ids).filter((a) => a.lane === 'front').map((a) => a.id) : [],
+  )
   try {
     const rows = await query(join(root.data, 'orchestration.db'), (db) =>
       db
         .prepare(
           `
-  SELECT b.from_bot_id sender,b.to_bot_id target,b.root_key chain,b.created_at sent,
-     length(m.body) chars, x.outcome, x.recorded_at answered
+  SELECT b.from_bot_id sender,b.to_bot_id target,b.purpose,b.root_key chain,b.created_at sent,
+     length(m.body) chars, length(cast(m.body as blob)) bytes, x.outcome, x.recorded_at answered
   FROM bot_requests b LEFT JOIN messages m ON m.id=b.message_id
   LEFT JOIN bot_request_outcomes x ON x.message_id=b.message_id
-  WHERE b.purpose='handoff' AND b.from_bot_id<>b.to_bot_id
+  WHERE b.purpose IN ('handoff','question') AND b.from_bot_id<>b.to_bot_id
     AND b.from_bot_id IN (${marks}) AND b.to_bot_id IN (${marks})
     AND b.created_at>=? AND b.created_at<? ORDER BY b.created_at LIMIT 50001`,
         )
@@ -158,14 +191,31 @@ export async function flow(days: WindowDays, root = roots(), now = Date.now()): 
     if (rows.length > 50000) summary.missing.push('Handoff limit')
     const latency = new Map<string, number[]>()
     const sizes: number[] = [],
+      byteSizes: number[] = [],
       waits: number[] = [],
+      wakeWaits: number[] = [],
       chains = new Set<string>(),
       previous = new Map<string, number>()
+    let backgroundReturns = 0,
+      coordinatorWoken = 0,
+      unawakened = 0
     for (const r of rows.slice(0, 50000)) {
-      const a = group.get(String(r.sender))!,
-        b = group.get(String(r.target))!,
+      const sender = String(r.sender),
+        target = String(r.target),
         sent = ms(r.sent),
         answered = ms(r.answered)
+      if (frontIds.size > 0 && frontIds.has(target) && !frontIds.has(sender)) {
+        backgroundReturns++
+        if (r.outcome === 'answered' && answered >= sent && answered < now) {
+          coordinatorWoken++
+          wakeWaits.push((answered - sent) / 1000)
+        } else if (r.outcome === 'unanswered' || now - sent >= 900000) {
+          unawakened++
+        }
+      }
+      if (r.purpose !== 'handoff') continue
+      const a = group.get(sender)!,
+        b = group.get(target)!
       a.handoffs++
       b.received++
       summary.handoffs++
@@ -179,6 +229,10 @@ export async function flow(days: WindowDays, root = roots(), now = Date.now()): 
       if (typeof r.chars === 'number' && r.chars > 0) {
         sizes.push(r.chars)
         if (r.chars > 4000) summary.long++
+      }
+      if (typeof r.bytes === 'number' && r.bytes > 0) {
+        byteSizes.push(r.bytes)
+        if (r.bytes > 1600) summary.over1600 = (summary.over1600 ?? 0) + 1
       }
       if (r.outcome === 'unanswered' && answered >= sent && answered < now) {
         summary.unanswered++
@@ -200,9 +254,25 @@ export async function flow(days: WindowDays, root = roots(), now = Date.now()): 
     summary.chains = chains.size
     summary.retained = sizes.length
     summary.medianChars = median(sizes)
+    summary.medianBytes = median(byteSizes)
+    summary.p95Bytes = p95(byteSizes)
     summary.replySeconds = median(waits)
+    summary.wakeup = {
+      backgroundReturns,
+      coordinatorWoken,
+      unawakened,
+      medianWakeSeconds: median(wakeWaits),
+      coverage: frontIds.size > 0 ? 'observed' : 'no-front-desk',
+    }
   } catch {
     summary.missing.push('Handoff journal')
+    summary.wakeup = {
+      backgroundReturns: 0,
+      coordinatorWoken: 0,
+      unawakened: 0,
+      medianWakeSeconds: null,
+      coverage: 'unavailable',
+    }
   }
   try {
     const rows = await query(join(root.data, 'bot-items.sqlite'), (db) =>
@@ -257,7 +327,63 @@ export async function flow(days: WindowDays, root = roots(), now = Date.now()): 
   } catch {
     summary.missing.push('Dispatch links')
   }
+  summary.receiverReads = await measureReceiverReads(root, since, now)
   return summary
+}
+async function measureReceiverReads(
+  root: Roots,
+  since: number,
+  now: number,
+): Promise<NonNullable<Flow['receiverReads']>> {
+  try {
+    const rows = await query(join(root.data, 'agent-session-domain.db'), (db) =>
+      db
+        .prepare(
+          `SELECT ji.session_id sid, COUNT(*) reads
+           FROM journal_items ji JOIN journal_chat_state js USING(session_id,epoch)
+           WHERE ji.kind='tool-call' AND ji.hidden=0 AND ji.root=0 AND json_valid(ji.payload_json)
+             AND coalesce(json_extract(ji.payload_json,'$.observedAt'),0)>=?
+             AND coalesce(json_extract(ji.payload_json,'$.observedAt'),0)<?
+             AND lower(coalesce(json_extract(ji.payload_json,'$.body.name'),'')) IN ('read_file','read','view_file')
+             AND coalesce(json_extract(ji.payload_json,'$.body.isError'),0)=0
+           GROUP BY ji.session_id LIMIT 501`,
+        )
+        .all(since, now),
+    )
+    const partial = rows.length > 500
+    const counts = rows.slice(0, 500).map((r) => Number(r.reads ?? 0))
+    return {
+      sessions: counts.length,
+      totalReads: counts.reduce((a, b) => a + b, 0),
+      medianPerSession: median(counts),
+      partial,
+      coverage: 'observed',
+    }
+  } catch {
+    return {
+      sessions: 0,
+      totalReads: 0,
+      medianPerSession: null,
+      partial: false,
+      coverage: 'unavailable',
+    }
+  }
+}
+export function precheckSavings(r: RunCosts) {
+  const skipRate = r.runs > 0 ? Math.round((1000 * r.skipped) / r.runs) / 10 : null
+  let saved = 0,
+    measuredGroups = 0
+  for (const g of r.groups ?? []) {
+    if (g.skipped > 0 && g.known > 0 && g.tokens > 0) {
+      measuredGroups++
+      saved += Math.round((g.tokens / g.known) * g.skipped)
+    }
+  }
+  return {
+    skipRate,
+    estimatedSavedTokens: measuredGroups > 0 ? saved : null,
+    measuredGroups,
+  }
 }
 type CardWork = {
   number: number

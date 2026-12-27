@@ -20,6 +20,7 @@ const tips = {
   STALE: 'Refresh the state revision and policy before drafting a handoff.',
   STATE_INVALID: 'Inspect the local state format, revision and policy hash.',
   PROJECTION_MISMATCH: 'Reconcile the decision log and state before proceeding.',
+  BLIND_ISOLATED: 'Historical project memory is disabled for blind review profiles.',
 } as const
 export class EpisodeError extends Error {
   readonly code: keyof typeof tips

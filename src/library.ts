@@ -83,6 +83,10 @@ export type Action = {
     | 'offer'
     | 'bot'
     | 'routine'
+    | 'memory_sync'
+    | 'memory_approve'
+    | 'memory_reject'
+    | 'memory_revoke'
   target: string
   value: string
 }

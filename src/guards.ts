@@ -6,6 +6,7 @@ import { lintPolicyText, policyHash, type Policy } from './policy.ts'
 export const defaults = {
   policyPath: '',
   policyGuard: true,
+  handoffGuard: true,
   versionPointer: false,
   promptGuard: true,
   contract: false,
@@ -26,11 +27,22 @@ export const defaults = {
 export type Settings = typeof defaults
 export function promptDecision(prompt: string, kind: string, s: Settings, policy: Policy = {}) {
   const automatic = ['launch', 'orchestration'].includes(kind) && !!prompt.trim()
-  const warning =
+  const policyConflict =
     automatic && s.policyGuard && lintPolicyText(prompt, policy).length
       ? 'Model or effort conflicts with policy'
       : undefined
-  if (warning && s.strict) return { deny: warning }
+  const budget = policy.handoffBudgetBytes ?? 1600
+  const bytes = kind === 'orchestration' && s.handoffGuard ? Buffer.byteLength(prompt) : 0
+  const oversized =
+    kind === 'orchestration' && s.handoffGuard && bytes > budget
+      ? { bytes, limit: budget }
+      : undefined
+  const warning =
+    policyConflict ??
+    (oversized
+      ? 'Handoff exceeds ' + budget + ' B (' + bytes + ' B). Shorten without dropping constraints.'
+      : undefined)
+  if (warning && s.strict) return { deny: warning, ...(oversized ? { oversized } : {}) }
   const clean =
     automatic && s.versionPointer
       ? prompt.replace(/^\[botstack policy=[a-f0-9]{12}\]\n/, '')
@@ -42,6 +54,7 @@ export function promptDecision(prompt: string, kind: string, s: Settings, policy
   return {
     ...d,
     ...(warning ? { warning } : {}),
+    ...(oversized ? { oversized } : {}),
     ...(pointer ? { prompt: pointer + (d.prompt ?? clean) } : {}),
   }
 }
@@ -111,6 +124,7 @@ export function monitor() {
     loops: 0,
     blocks: 0,
     warnings: 0,
+    oversizedHandoffs: 0,
     wouldBlock: 0,
     last: '',
   }

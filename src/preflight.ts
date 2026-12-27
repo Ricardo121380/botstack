@@ -7,6 +7,8 @@ import {
   type ReturnNote,
   delivery,
   batchDecisions,
+  routeDecisionReply,
+  type DecisionReply,
   type Delta,
   type Choice,
 } from './delivery.ts'
@@ -37,6 +39,8 @@ export function preflight(kind: string, input: unknown) {
       modelCalls: 0,
       approved: false,
     }
+  if (kind === 'route_decision_reply')
+    return { ...routeDecisionReply(input as DecisionReply), modelCalls: 0 }
   if (kind === 'check_benchmark') {
     const { verdict, unit, attempts, baseline, candidate, target, remaining, problems } = benchmark(
       input as Benchmark,
@@ -96,6 +100,7 @@ export function passed(verdict: string) {
     'threshold-met',
     'evidence-consistent',
     'ready-for-review',
+    'ready-to-route',
     'measurement-consistent',
     'plan',
     'proposal',

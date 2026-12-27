@@ -24,7 +24,7 @@ test('Setup presents verified registrations separately from calls and excludes r
     await view.press({ text: 'Setup' })
     assert.ok(view.find({ text: /2 of 3 with a matching MCP/ }))
     assert.ok(view.find({ text: /Review local differences/ }))
-    assert.ok(view.find({ text: /MCP · research · 2 tools/ }))
+    assert.ok(view.find({ text: /MCP · research · 3 tools/ }))
     assert.equal(view.find({ text: 'Delta' }), null)
     assert.equal(view.find({ text: /completed · 1 failed/ }), null)
     await view.press({ text: 'Usage' })
@@ -418,6 +418,8 @@ test('retiming and short handoffs remain preview actions', async () => {
           text: 'Evidence observations 0',
           verdict: 'blocked',
           bytes: 23,
+          wakeMode: 'reply' as const,
+          wakeRequired: true,
           approved: false,
           executed: false,
           dispatched: false,
@@ -425,11 +427,12 @@ test('retiming and short handoffs remain preview actions', async () => {
         batchDecisions: () => [
           {
             owner: 'reviewer',
-            kind: 'approval',
+            kind: 'approval' as const,
             project: 'sample',
             gate: 'export',
             revision: 2,
             choices: [{ question: 'Send?', recommendation: 'Hold' }],
+            duplicatesMerged: 0,
             approved: false,
           },
         ],
@@ -599,6 +602,133 @@ test('switching to a registered policy workspace is explicit and reversible', as
     await view.press({ text: 'Use current workspace' })
     assert.equal(view.find({ label: 'What changes?' }), null)
     assert.deepEqual(inputs, [true, false])
+    assert.deepEqual(view.errors, [])
+  } finally {
+    await view.unmount()
+  }
+})
+
+test('Plan previews bounded resume context and Manage gates memory proposals and revocations behind confirm', async () => {
+  const board = {
+    ...demo(),
+    memoryMeta: {
+      configured: true,
+      endpointMode: 'local' as const,
+      projects: [
+        {
+          projectId: 'proj_demo123456',
+          label: 'Demo Episode',
+          bankId: 'botstack-proj-demo123456',
+          status: 'active' as const,
+          sources: 3,
+          activeBlocks: 4,
+          pendingCleanup: 0,
+          pendingProposals: 1,
+        },
+      ],
+      totals: {
+        activeBlocks: 4,
+        revokedBlocks: 0,
+        pendingCleanup: 0,
+        pendingProposals: 1,
+        tombstones: 0,
+      },
+      pendingProposalList: [
+        {
+          proposalId: 'prop_abc123456789',
+          projectId: 'proj_demo123456',
+          authorRole: 'writer',
+          sourceRev: 3,
+          summary: 'Keep sunset palette for opening cut',
+          evidenceRef: 'plan/DECISIONS.md#D3',
+          createdAt: Date.now() - 60000,
+        },
+      ],
+    },
+  }
+  const previews: unknown[] = []
+  let confirmed = 0
+  const view = await mount(panel, {
+    host: mockHost({
+      requests: {
+        fleet: board,
+        resumeProject: ({ id }) => {
+          assert.equal(id, 'sample')
+          return {
+            projectId: 'proj_demo123456',
+            intent: 'resume' as const,
+            coverage: 'full' as const,
+            degraded: false,
+            memoryUnavailable: false,
+            state: {
+              episode: 'Demo',
+              rev: 3,
+              policyHash: 'a'.repeat(12),
+              currentGate: 'G3',
+              nextAction: 'Prepare render',
+              activeDecisionIds: ['D1', 'D2'],
+              consistent: true,
+              policyStale: false,
+            },
+            snippets: [
+              {
+                documentId: 'doc_1',
+                relPath: 'plan/STATE.json',
+                sourceRev: 3,
+                contentHash: 'b'.repeat(64),
+                kind: 'confirmed_source' as const,
+                text: 'Locked opening palette.',
+                tokens: 12,
+              },
+            ],
+            budget: {
+              maxTokens: 1200,
+              memoryMaxTokens: 600,
+              usedTokens: 64,
+              memoryTokens: 12,
+              snippetCount: 1,
+              truncated: false,
+            },
+            dispatched: false as const,
+            approved: false as const,
+          }
+        },
+        preview: (a) => {
+          previews.push(a)
+          return { ticket: 'mem-ticket', diff: 'Preview memory action' }
+        },
+        confirm: () => {
+          confirmed++
+          return { message: 'Memory action applied' }
+        },
+      },
+    }),
+  })
+  try {
+    assert.ok(view.find({ text: /1 memory proposal in Manage/ }))
+    await view.press({ text: 'Plan' })
+    await view.toggle({ type: 'Collapsible', label: 'Episode blackboards · 1' })
+    await view.press({ text: 'Resume project' })
+    const code = String(view.find({ type: 'CodeView' })?.props.code)
+    assert.ok(code.includes('coverage=full'))
+    assert.ok(code.includes('64/1200 tokens'))
+    assert.ok(code.includes('Locked opening palette.'))
+    await view.press({ text: 'Manage' })
+    assert.ok(view.find({ text: /4 active blocks/ }))
+    await view.press({ text: 'Preview approve' })
+    assert.deepEqual(previews[0], {
+      kind: 'memory_approve',
+      target: 'prop_abc123456789',
+      value: '',
+    })
+    assert.equal(confirmed, 0)
+    await view.press({ text: 'Cancel' })
+    assert.equal(confirmed, 0)
+    await view.type({ label: 'Target ID' }, 'D2')
+    await view.press({ text: 'Preview revoke' })
+    assert.deepEqual(previews[1], { kind: 'memory_revoke', target: 'decision', value: 'D2' })
+    await view.press({ text: 'Confirm' })
+    assert.equal(confirmed, 1)
     assert.deepEqual(view.errors, [])
   } finally {
     await view.unmount()

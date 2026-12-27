@@ -16,6 +16,8 @@ import {
   validateDispatch,
 } from './episode.ts'
 import { proposeCheckpoint, receiptAck } from './checkpoint.ts'
+import { projectContext } from './memory-context.ts'
+import { memoryStoreDir } from './memory-store.ts'
 import { dirname, join, relative } from 'node:path'
 import { realpathSync } from 'node:fs'
 import { benchmark, type Benchmark } from './benchmark.ts'
@@ -75,7 +77,7 @@ function botHostDefaults(cwd: string) {
   }
   return {}
 }
-function memoryCall(name: keyof typeof memoryTools, a: Record<string, unknown>) {
+async function memoryCall(name: keyof typeof memoryTools, a: Record<string, unknown>) {
   for (const [key, value] of Object.entries(a)) {
     const spec = (memoryTools[name] as Record<string, { type: string; maxLength?: number }>)[key]
     if (
@@ -93,6 +95,19 @@ function memoryCall(name: keyof typeof memoryTools, a: Record<string, unknown>) 
     ? checkedPolicy(a.policy)
     : loadPolicy(workspace, process.env.BOTSTACK_POLICY_PATH || hostDefaults.policyPath)
   const hash = policyHash(policy)
+  if (name === 'project_context') {
+    if (['verification', 'evidence'].includes(profile))
+      throw new EpisodeError('BLIND_ISOLATED')
+    return projectContext({
+      projectDir: String(a.projectDir),
+      intent: a.intent as 'resume' | 'lookup',
+      query: a.query !== undefined ? String(a.query) : undefined,
+      profile,
+      workspace,
+      policy,
+      memoryDir: memoryStoreDir(roots()),
+    })
+  }
   if (name === 'policy_check') {
     const text = [a.text, a.command].filter(Boolean).join('\n')
     if (!text) throw Error('Missing text')
@@ -231,6 +246,12 @@ const tools = [
     memoryTools.receipt_ack,
     ['bot', 'policyHash', 'episodeRev'],
   ),
+  tool(
+    'project_context',
+    'Read compact state plus up to three confirmed project memory snippets within a 1,200-token cap. Disabled for blind review.',
+    memoryTools.project_context,
+    ['projectDir', 'intent'],
+  ),
 ].filter((t) => allowed.includes(t.name))
 const alias = (id: string) => 'bot-' + digest(id).slice(0, 12)
 async function call(name: string, a: Record<string, unknown>) {
@@ -339,7 +360,7 @@ for await (const line of createInterface({ input: process.stdin, crlfDelay: Infi
       result: {
         protocolVersion: versions.includes(p.protocolVersion) ? p.protocolVersion : versions[0],
         capabilities: { tools: {} },
-        serverInfo: { name: 'botstack', version: '0.7.0' },
+        serverInfo: { name: 'botstack', version: '0.8.0' },
       },
     })
   } else if (req.method === 'ping') send({ ...base, result: {} })

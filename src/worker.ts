@@ -1,7 +1,17 @@
 import { checkReturn, returnRequest } from './review.ts'
 import { measurements } from './measurements.ts'
 import { openDesk, flow, runCosts, roleMap } from './operations.ts'
-import { returnNote, batchDecisions, delivery, boundDelivery, type Assignment } from './delivery.ts'
+import {
+  returnNote,
+  batchDecisions,
+  routeDecisionReply,
+  delivery,
+  boundDelivery,
+  type Assignment,
+} from './delivery.ts'
+import { createHindsightClient } from './hindsight.ts'
+import { projectContext } from './memory-context.ts'
+import { loadRegistry, memoryStoreDir, memorySummary } from './memory-store.ts'
 import { retime, screen } from './media.ts'
 import { canonical, loadPolicy, policyHash } from './policy.ts'
 import { inspectMemory, type Fingerprint } from './snapshot.ts'
@@ -170,17 +180,23 @@ export default async function activate(orca: OrcaWorkerApi) {
       stats.warnings++
     })
   })
-  const actions = controller(root, cli, () => config.profiles, {
-    get: async (key) => {
-      await configure()
-      return config[key]
+  const actions = controller(
+    root,
+    cli,
+    () => config.profiles,
+    {
+      get: async (key) => {
+        await configure()
+        return config[key]
+      },
+      set: async (key, value) => {
+        if (!orca.host.has('settings.set')) throw Error('Settings unavailable')
+        await orca.host.call('settings.set', { key, value })
+        await configure()
+      },
     },
-    set: async (key, value) => {
-      if (!orca.host.has('settings.set')) throw Error('Settings unavailable')
-      await orca.host.call('settings.set', { key, value })
-      await configure()
-    },
-  })
+    rules,
+  )
   const policy = () =>
     Object.fromEntries(switches.map((k) => [k, config[k]])) as Record<
       (typeof switches)[number],
@@ -218,8 +234,29 @@ export default async function activate(orca: OrcaWorkerApi) {
   orca.panels.handle('budget', () => ledger(root.data))
   orca.panels.handle('quality', () => history(root.data))
   orca.panels.handle('benchmark', benchmark)
-  orca.panels.handle('flow', ({ days }) => flow(days, root))
+  orca.panels.handle('flow', ({ days }) => flow(days, root, Date.now(), rules()))
   orca.panels.handle('runCosts', ({ days }) => runCosts(days, root))
+  orca.panels.handle('routeDecisionReply', (input) => routeDecisionReply(input))
+  orca.panels.handle('resumeProject', async ({ id }) => {
+    const { dir } = await verifiedEpisode(id)
+    const base = shared?.path ?? workspace()
+    if (!base) throw Error('Refresh workspace')
+    return projectContext({
+      projectDir: dir,
+      intent: 'resume',
+      profile: 'coordination',
+      workspace: base,
+      policy: rules(),
+      memoryDir: memoryStoreDir(root),
+    })
+  })
+  orca.panels.handle('memoryStatus', async () => {
+    const mDir = memoryStoreDir(root)
+    const summary = memorySummary(mDir)
+    const ep = loadRegistry(mDir).endpoint
+    const health = ep ? await createHindsightClient(ep, { timeoutMs: 3000 }).health() : null
+    return { ...summary, health }
+  })
   orca.panels.handle('draftDelivery', async (input) => {
     if ('episodeId' in input) {
       const { state, dir } = await verifiedEpisode(input.episodeId)
@@ -304,8 +341,12 @@ export default async function activate(orca: OrcaWorkerApi) {
   orca.hooks.on('agent.prompt.before', (e, next) =>
     decide(() => {
       const automatic = ['launch', 'orchestration'].includes(e.inputKind)
-      const policy = automatic && (config.policyGuard || config.versionPointer) ? rules() : {}
+      const policy =
+        automatic && (config.policyGuard || config.versionPointer || config.handoffGuard)
+          ? rules()
+          : {}
       const d = promptDecision(e.prompt, e.inputKind, config, policy)
+      if ('oversized' in d && d.oversized) stats.oversizedHandoffs++
       if ('warning' in d && d.warning) {
         stats.warnings++
         stats.last = d.warning
@@ -459,12 +500,17 @@ export default async function activate(orca: OrcaWorkerApi) {
     } catch {
       bias.push('Invalid routing profile JSON')
     }
+    let memoryMeta: Board['memoryMeta']
+    try {
+      memoryMeta = memorySummary(memoryStoreDir(root))
+    } catch {}
     return {
       ...s,
       assignments,
       policyHash: hash,
       memory,
       episodes,
+      ...(memoryMeta ? { memoryMeta } : {}),
       sharedAvailable: canReadShared(),
       sharedSelected: !!shared,
       policy: policy(),

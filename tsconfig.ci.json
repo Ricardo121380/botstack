@@ -26,6 +26,9 @@
     "src/preflight.ts",
     "src/adoption.ts",
     "src/operations.ts",
-    "src/delivery.ts"
+    "src/delivery.ts",
+    "src/hindsight.ts",
+    "src/memory-store.ts",
+    "src/memory-context.ts"
   ]
 }

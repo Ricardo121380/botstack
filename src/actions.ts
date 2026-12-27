@@ -6,6 +6,16 @@ import { homes, regular, digest, type Roots, type Runner, within } from './local
 import { leak, privatePath, safe, type Routine } from './core.ts'
 import { roles, skillText, templates, type Action } from './library.ts'
 import { companionCommand, profileKey, registeredProfile, toolProfiles } from './profiles.ts'
+import {
+  applyProjectSync,
+  approveProposal,
+  loadProposals,
+  memoryStoreDir,
+  planProjectSync,
+  rejectProposal,
+  revokeMemory,
+} from './memory-store.ts'
+import type { Policy as RulesPolicy } from './policy.ts'
 
 function stat(p: string) {
   return lstatSync(p, { throwIfNoEntry: false })
@@ -86,6 +96,7 @@ export const switches = [
   'leanAdvice',
   'launchTrace',
   'protectVerification',
+  'handoffGuard',
   'promptGuard',
   'toolBefore',
   'toolAfter',
@@ -99,7 +110,13 @@ type Policy = {
   get: (key: Switch) => Promise<boolean>
   set: (key: Switch, value: boolean) => Promise<void>
 }
-export function controller(root: Roots, run: Runner, profiles: () => string, policy?: Policy) {
+export function controller(
+  root: Roots,
+  run: Runner,
+  profiles: () => string,
+  policy?: Policy,
+  rules?: () => RulesPolicy,
+) {
   async function plan(a: Action) {
     if (!a || typeof a.target !== 'string' || typeof a.value !== 'string' || a.value.length > 2000)
       throw Error('Invalid request')
@@ -111,6 +128,70 @@ export function controller(root: Roots, run: Runner, profiles: () => string, pol
         await run(argv)
       },
     })
+    if (
+      kind === 'memory_sync' ||
+      kind === 'memory_approve' ||
+      kind === 'memory_reject' ||
+      kind === 'memory_revoke'
+    ) {
+      const mDir = memoryStoreDir(root)
+      if (kind === 'memory_sync') {
+        const p = planProjectSync(mDir, target, rules ? rules() : {})
+        return {
+          stamp: digest(
+            JSON.stringify([
+              p.projectId,
+              p.sourceRev,
+              p.toRetain.map((x) => x.documentId),
+              p.toReplace.map((x) => [x.oldDocumentId, x.next.documentId]),
+              p.toRemove.map((x) => x.documentId),
+            ]),
+          ),
+          diff: [
+            'Project memory sync · ' + p.projectId + ' (' + p.bankId + ')',
+            'rev ' + p.sourceRev + ' · unchanged ' + p.unchanged,
+            '+ retain ' + p.toRetain.length + ' · ~ replace ' + p.toReplace.length + ' · − remove ' + p.toRemove.length,
+          ].join('\n'),
+          apply: async () => {
+            await applyProjectSync(mDir, target, rules ? rules() : {})
+          },
+        }
+      }
+      if (kind === 'memory_approve' || kind === 'memory_reject') {
+        const proposal = loadProposals(mDir).proposals[target]
+        if (!proposal || proposal.status !== 'pending')
+          throw Error('Proposal missing or already resolved')
+        return {
+          stamp: digest(JSON.stringify([kind, proposal.proposalId, proposal.status, proposal.summary])),
+          diff: [
+            (kind === 'memory_approve' ? 'Approve & index proposal · ' : 'Reject proposal · ') +
+              proposal.proposalId,
+            'Project ' + proposal.projectId + ' · rev ' + proposal.sourceRev + ' · by ' + proposal.authorRole,
+            (kind === 'memory_approve' ? '+ ' : '− ') + safe(proposal.summary, 200),
+            'Evidence · ' + safe(proposal.evidenceRef, 120),
+          ].join('\n'),
+          apply: async () => {
+            if (kind === 'memory_approve') await approveProposal(mDir, target)
+            else rejectProposal(mDir, target)
+          },
+        }
+      }
+      if (!['document', 'decision', 'proposal', 'project'].includes(target) || !value.trim())
+        throw Error('Specify revocation target kind and identifier')
+      const rKind = target as 'document' | 'decision' | 'proposal' | 'project'
+      const rId = safe(value, 160)
+      return {
+        stamp: digest(JSON.stringify([rKind, rId])),
+        diff: [
+          'Revoke project memory · ' + rKind + ' ' + rId,
+          '− Tombstone locally immediately (0ms recall block)',
+          '− Request remote Hindsight document deletion',
+        ].join('\n'),
+        apply: async () => {
+          await revokeMemory(mDir, { kind: rKind, id: rId })
+        },
+      }
+    }
     if (kind === 'policy') {
       if (!policy || !switches.includes(target as Switch) || !['true', 'false'].includes(value))
         throw Error('Unsupported policy')

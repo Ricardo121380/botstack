@@ -395,7 +395,7 @@ test('planning-only MCP cannot reach fleet or inbox and returns real percentiles
     .trim()
     .split('\n')
     .map((line) => JSON.parse(line).result)
-  assert.equal(result[1].tools.length, 8)
+  assert.equal(result[1].tools.length, 9)
   assert.equal(result[2].isError, true)
   assert.equal(JSON.parse(result[3].content[0].text).verdict, 'blocked')
 })

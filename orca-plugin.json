@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "botstack",
   "name": "BotStack",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Organize assistants by role, batch decisions, verify handoffs and track usage across Orca Bots.",
   "engines": {
     "orca": ">=1.4.300"
@@ -180,6 +180,12 @@
       {
         "key": "policyGuard",
         "title": "Check model and effort on automatic prompts",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "handoffGuard",
+        "title": "Warn or block orchestration handoffs above 1,600 bytes",
         "type": "boolean",
         "default": true
       },

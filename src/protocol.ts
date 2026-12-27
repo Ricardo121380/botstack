@@ -7,9 +7,13 @@ import type {
   BoundDelta,
   Delta,
   Choice,
+  DecisionReply,
   delivery,
   batchDecisions,
+  routeDecisionReply,
 } from './delivery.ts'
+import type { ProjectContextResult } from './memory-context.ts'
+import type { memorySummary } from './memory-store.ts'
 import type { Flow, RunCosts } from './operations.ts'
 import type { Retiming, Screening, retime, screen } from './media.ts'
 import type { Adoption, WindowDays } from './adoption.ts'
@@ -37,6 +41,7 @@ export type Board = Snapshot & {
     policyStale: boolean
     consistent: boolean
   }[]
+  memoryMeta?: ReturnType<typeof memorySummary>
   policy?: Record<Switch, boolean>
   stats: Record<string, string | number>
   routes: string[]
@@ -55,6 +60,13 @@ declare module 'orca' {
     checkReturn: { input: ReturnCheck; output: ReturnType<typeof checkReturn> }
     draftReport: { input: ReturnNote; output: ReturnType<typeof returnNote> }
     batchDecisions: { input: { choices: Choice[] }; output: ReturnType<typeof batchDecisions> }
+    routeDecisionReply: { input: DecisionReply; output: ReturnType<typeof routeDecisionReply> }
+    resumeProject: { input: { id: string }; output: ProjectContextResult }
+    memoryStatus: {
+      output: ReturnType<typeof memorySummary> & {
+        health: { ok: boolean; status: string } | null
+      }
+    }
     checkMedia: { input: Measurements; output: ReturnType<typeof measurements> }
     screenExport: { input: Screening; output: ReturnType<typeof screen> }
     retime: { input: Retiming; output: ReturnType<typeof retime> }
