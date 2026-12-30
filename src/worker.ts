@@ -13,7 +13,7 @@ import { createHindsightClient } from './hindsight.ts'
 import { projectContext } from './memory-context.ts'
 import { loadRegistry, memoryStoreDir, memorySummary } from './memory-store.ts'
 import { retime, screen } from './media.ts'
-import { canonical, loadPolicy, policyHash } from './policy.ts'
+import { canonical, loadPolicy, policyForBot, policyHash } from './policy.ts'
 import { inspectMemory, type Fingerprint } from './snapshot.ts'
 import {
   registeredPolicyRoot,
@@ -116,7 +116,12 @@ export default async function activate(orca: OrcaWorkerApi) {
     hash = h.short
     memory = homes(root).map((b) => ({
       id: b.id,
-      ...inspectMemory(b.dir, policy, instructions.get(b.id)?.key, instructions.get(b.id)?.ack),
+      ...inspectMemory(
+        b.dir,
+        policyForBot(policy, b.id),
+        instructions.get(b.id)?.key,
+        instructions.get(b.id)?.ack,
+      ),
     }))
     if (!rootPath) return
     for (const dir of discoverEpisodes(rootPath)) {

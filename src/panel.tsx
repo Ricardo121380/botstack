@@ -145,7 +145,14 @@ function content(s: Board) {
               Terminal launches and orchestration only. Personal prompts stay unchanged.
             </Text>
             {(
-              ['contract', 'leanAdvice', 'launchTrace', 'protectVerification', 'handoffGuard'] as const
+              [
+                'contract',
+                'leanAdvice',
+                'launchTrace',
+                'protectVerification',
+                'handoffGuard',
+                'mediaGuard',
+              ] as const
             ).map(
               (key) => (
                 <Row key={key} justify="between" wrap>
@@ -157,8 +164,10 @@ function content(s: Board) {
                         : key === 'launchTrace'
                           ? 'Launch trace'
                           : key === 'handoffGuard'
-                            ? 'Short dispatch guard (launch + handoff, 1.6 KiB)'
-                            : 'Verification test guard'}
+                            ? 'Short dispatch guard (launch + handoff + spec, 1.6 KiB)'
+                            : key === 'mediaGuard'
+                              ? 'Review image guard (PNG & burst bloat)'
+                              : 'Verification test guard'}
                   </Text>
                   <Button
                     size="sm"

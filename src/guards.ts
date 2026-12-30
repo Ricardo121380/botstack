@@ -1,3 +1,4 @@
+import { lstatSync } from 'node:fs'
 import { contractFor, prefix } from './workflow.ts'
 import { brief } from './brief.ts'
 import { digest } from './local.ts'
@@ -7,6 +8,7 @@ export const defaults = {
   policyPath: '',
   policyGuard: true,
   handoffGuard: true,
+  mediaGuard: true,
   versionPointer: false,
   promptGuard: true,
   contract: false,
@@ -89,11 +91,24 @@ function tokenizeShell(cmd: string): string[][] {
   pushSeg()
   return segments
 }
-export function inspectInlineDispatch(cmd: string):
-  | { kind: 'launch' | 'orchestration'; flag: '--prompt' | '--body'; bytes: number }
+export type DispatchFlag = '--prompt' | '--body' | '--spec' | '--spec-file' | '--body-file'
+export function regularFileBytes(file: string): number | undefined {
+  if (!file || /[\u0000\r\n]/.test(file)) return undefined
+  try {
+    const st = lstatSync(file)
+    return st.isFile() && !st.isSymbolicLink() ? st.size : undefined
+  } catch {
+    return undefined
+  }
+}
+export function inspectInlineDispatch(
+  cmd: string,
+  fileBytes?: (file: string) => number | undefined,
+):
+  | { kind: 'launch' | 'orchestration'; flag: DispatchFlag; bytes: number }
   | undefined {
   let best:
-    | { kind: 'launch' | 'orchestration'; flag: '--prompt' | '--body'; bytes: number }
+    | { kind: 'launch' | 'orchestration'; flag: DispatchFlag; bytes: number }
     | undefined
   for (const seg of tokenizeShell(cmd)) {
     let i = 0
@@ -107,32 +122,100 @@ export function inspectInlineDispatch(cmd: string):
     const sub = seg[i + 1],
       act = seg[i + 2]
     let kind: 'launch' | 'orchestration' | undefined
-    if (sub === 'orchestration' && ['send', 'reply', 'handoff'].includes(act))
+    if (
+      sub === 'orchestration' &&
+      ['send', 'reply', 'handoff', 'task-create', 'task-update', 'dispatch'].includes(act)
+    )
       kind = 'orchestration'
     else if ((sub === 'agent' && act === 'launch') || (sub === 'worktree' && act === 'create'))
       kind = 'launch'
     if (!kind) continue
     for (let j = i + 3; j < seg.length; j++) {
       const arg = seg[j]
-      let flag: '--prompt' | '--body' | undefined
+      let flag: DispatchFlag | undefined
       let val: string | undefined
-      if (arg === '--prompt' || arg === '--body') {
+      if (
+        arg === '--prompt' ||
+        arg === '--body' ||
+        arg === '--spec' ||
+        arg === '--spec-file' ||
+        arg === '--body-file'
+      ) {
         flag = arg
         if (j + 1 < seg.length) val = seg[++j]
-      } else if (arg.startsWith('--prompt=')) {
-        flag = '--prompt'
-        val = arg.slice('--prompt='.length)
-      } else if (arg.startsWith('--body=')) {
-        flag = '--body'
-        val = arg.slice('--body='.length)
+      } else {
+        for (const f of ['--prompt', '--body', '--spec', '--spec-file', '--body-file'] as const) {
+          if (arg.startsWith(f + '=')) {
+            flag = f
+            val = arg.slice(f.length + 1)
+            break
+          }
+        }
       }
-      if (flag && val !== undefined) {
-        const bytes = Buffer.byteLength(val)
+      if (!flag || val === undefined) continue
+      const isFileFlag = flag === '--spec-file' || flag === '--body-file'
+      const bytes = isFileFlag ? fileBytes?.(val) : Buffer.byteLength(val)
+      if (typeof bytes === 'number' && Number.isFinite(bytes) && bytes >= 0) {
         if (!best || bytes > best.bytes) best = { kind, flag, bytes }
       }
     }
   }
   return best
+}
+const EXEMPT_MEDIA_RE =
+  /(?:publish\/[^\s'"]*\/(?:candidates|covers)\/|cover_(?:4x3|16x9|3x4)_|assets\/brand\/|[\\/]library[\\/])/i
+const DIRECT_IMAGE_TOOL_RE = /(?:view_image|read_file|view_file)/i
+const IMAGE_EXT_RE = /\.(?:png|jpe?g|webp|gif|bmp)$/i
+export function inspectMediaBloat(
+  tool: string,
+  cmd: string,
+  path: string,
+): { kind: 'png' | 'image'; count: number; reason?: string } | undefined {
+  if (/\bALLOW_REVIEW_(?:PNG|MEDIA)=1\b/.test(cmd)) return undefined
+  if (DIRECT_IMAGE_TOOL_RE.test(tool) && path && IMAGE_EXT_RE.test(path)) {
+    if (/\.png$/i.test(path) && !EXEMPT_MEDIA_RE.test(path)) {
+      return {
+        kind: 'png',
+        count: 1,
+        reason:
+          'Lossless review PNG in tool input. Pack to compressed JPEG (<=1600px) before viewing.',
+      }
+    }
+    return { kind: 'image', count: 1 }
+  }
+  if (/bash|shell|exec|terminal/i.test(tool) && cmd) {
+    if (/make_review_img\.py/.test(cmd)) return undefined
+    const hasView =
+      /\bview_image\s*\(|data:image\/|\bimage\s*\(\s*(?:await\s+)?tools\.view_image|\bimage\s*\(\s*['"]data:image\//i.test(
+        cmd,
+      )
+    if (!hasView) return undefined
+    const directCalls = (
+      cmd.match(/\bview_image\s*\(|data:image\/(?:png|jpe?g|webp)/gi) ?? []
+    ).length
+    let loopCount = 0
+    for (const m of cmd.matchAll(
+      /\[\s*(?:['"][^'"]+['"]|\d+)(?:\s*,\s*(?:['"][^'"]+['"]|\d+)){2,}\s*\]/g,
+    )) {
+      loopCount += m[0].split(',').length
+    }
+    const count = Math.max(1, directCalls, loopCount)
+    const hasPng =
+      /data:image\/png/i.test(cmd) ||
+      (/(?:\bview_image\s*\(|\bimage\s*\()/.test(cmd) &&
+        /\.png\b/i.test(cmd) &&
+        !EXEMPT_MEDIA_RE.test(cmd))
+    if (hasPng) {
+      return {
+        kind: 'png',
+        count,
+        reason:
+          'Lossless review PNG inlined via exec/view_image. Pack to compressed JPEG (<=1600px) before viewing.',
+      }
+    }
+    return { kind: 'image', count }
+  }
+  return undefined
 }
 export function promptDecision(prompt: string, kind: string, s: Settings, policy: Policy = {}) {
   const automatic = ['launch', 'orchestration'].includes(kind) && !!prompt.trim()
@@ -222,6 +305,7 @@ export function saveDecision(path: string, text: string, s: Settings) {
 }
 export function monitor() {
   const recent = new Map<string, { key: string; count: number; at: number }>()
+  const recentMedia = new Map<string, { count: number; at: number }>()
   const protectedTerminals = new Map<string, number>()
   function verification(id: string, active: boolean, now = Date.now()) {
     if (active) protectedTerminals.set(id, now + 30 * 60 * 1000)
@@ -241,6 +325,7 @@ export function monitor() {
     warnings: 0,
     oversizedHandoffs: 0,
     oversizedLaunches: 0,
+    mediaWarnings: 0,
     wouldBlock: 0,
     last: '',
   }
@@ -255,7 +340,16 @@ export function monitor() {
     s: Settings,
     now = Date.now(),
     policy: Policy = {},
-  ) {
+  ): {
+    deny?: string
+    warning?: string
+    oversized?: {
+      bytes: number
+      limit: number
+      kind: 'launch' | 'orchestration'
+      flag: DispatchFlag
+    }
+  } {
     if (!s.toolBefore) return {}
     if (e.terminalId && (protectedTerminals.get(e.terminalId) ?? 0) <= now)
       protectedTerminals.delete(e.terminalId)
@@ -274,18 +368,19 @@ export function monitor() {
       if (s.strict) problem = stats.last
     }
     const input = e.input as Record<string, unknown> | null
-    const cmd = String(input?.command ?? '')
-    const path = String(input?.file_path ?? input?.path ?? input?.filePath ?? '')
+    const cmd = String(input?.command ?? input?.cmd ?? input?.input ?? '')
+    const path = String(input?.file_path ?? input?.path ?? input?.filePath ?? input?.Path ?? '')
     const shell = /bash|shell|exec|terminal/i.test(e.tool)
     const budget = policy.handoffBudgetBytes ?? 1600
-    const inline = s.handoffGuard && shell && cmd ? inspectInlineDispatch(cmd) : undefined
+    const inline =
+      s.handoffGuard && shell && cmd ? inspectInlineDispatch(cmd, regularFileBytes) : undefined
     let inlineWarning = ''
     let inlineOversized:
       | {
           bytes: number
           limit: number
           kind: 'launch' | 'orchestration'
-          flag: '--prompt' | '--body'
+          flag: DispatchFlag
         }
       | undefined
     if (inline && inline.bytes > budget) {
@@ -311,6 +406,31 @@ export function monitor() {
       stats.last = inlineWarning
       if (s.strict) problem = inlineWarning
     }
+    let mediaWarning = ''
+    if (s.mediaGuard) {
+      const media = inspectMediaBloat(e.tool, cmd, path)
+      if (media?.kind === 'png' && media.reason) {
+        mediaWarning = media.reason
+      } else if (media?.kind === 'image' && media.count > 0) {
+        const prevM = recentMedia.get(id)
+        const totalMedia =
+          prevM && now - prevM.at < 10 * 60 * 1000 ? prevM.count + media.count : media.count
+        recentMedia.set(id, { count: totalMedia, at: now })
+        if (recentMedia.size > 256) recentMedia.delete(recentMedia.keys().next().value!)
+        if (media.count >= 5 || totalMedia >= 6) {
+          mediaWarning =
+            'High-volume image inspection burst (' +
+            totalMedia +
+            ' images). Pack into a compressed JPEG contact sheet (<=1600px) or delegate bulk QA to a read-only subagent.'
+        }
+      }
+      if (mediaWarning) {
+        stats.mediaWarnings++
+        stats.warnings++
+        stats.last = mediaWarning
+        if (s.strict && !problem) problem = mediaWarning
+      }
+    }
     if (
       s.destructive &&
       shell &&
@@ -327,14 +447,17 @@ export function monitor() {
       /(?:\btests?[\\/]|__tests__|[.](?:spec|test)[.])/i.test(shell ? cmd : path || raw)
     )
       problem = 'Test files are protected'
+    const warningText = inlineWarning || mediaWarning
     if (problem) {
       if (/^(claude|claude-code)$/i.test(e.agent))
         return { deny: problem, ...(inlineOversized ? { oversized: inlineOversized } : {}) }
       stats.wouldBlock++
       stats.last = problem + ' · observe only'
-      if (inlineOversized) return { warning: stats.last, oversized: inlineOversized }
+      if (inlineOversized || mediaWarning)
+        return { warning: stats.last, ...(inlineOversized ? { oversized: inlineOversized } : {}) }
     }
-    if (inlineWarning) return { warning: inlineWarning, oversized: inlineOversized }
+    if (warningText)
+      return { warning: warningText, ...(inlineOversized ? { oversized: inlineOversized } : {}) }
     return {}
   }
   return { stats, before, verification }

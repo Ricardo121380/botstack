@@ -351,3 +351,57 @@ test('handoffGuard warns on oversized launch prompts and inline CLI dispatches i
     await wStrict.deactivate()
   }
 })
+
+test('mediaGuard and task-create spec guard fire in worker agent.tool.before hook', async () => {
+  const big = 'z'.repeat(1700)
+  const wWarn = await mountWorker(worker, {
+    host: mockHost({ settings: { handoffGuard: true, mediaGuard: true, strict: false } }),
+  })
+  try {
+    const r1 = await wWarn.hooks.fire('agent.tool.before', {
+      agent: 'claude',
+      terminalId: 'media-warn',
+      workspaceId: null,
+      tool: 'read_file',
+      input: { Path: '/tmp/review_shot.png' },
+    })
+    assert.equal(r1.kind, 'continue')
+    const r2 = await wWarn.hooks.fire('agent.tool.before', {
+      agent: 'claude',
+      terminalId: 'media-warn',
+      workspaceId: null,
+      tool: 'Bash',
+      input: { command: `orca orchestration task-create --title Demo --spec '${big}'` },
+    })
+    assert.equal(r2.kind, 'continue')
+    const board = await wWarn.request('fleet')
+    assert.equal(board.stats.mediaWarnings, 1)
+    assert.equal(board.stats.oversizedHandoffs, 1)
+  } finally {
+    await wWarn.deactivate()
+  }
+
+  const wStrict = await mountWorker(worker, {
+    host: mockHost({ settings: { handoffGuard: true, mediaGuard: true, strict: true } }),
+  })
+  try {
+    const deniedPng = await wStrict.hooks.fire('agent.tool.before', {
+      agent: 'claude',
+      terminalId: 'media-strict',
+      workspaceId: null,
+      tool: 'read_file',
+      input: { Path: '/tmp/review_shot.png' },
+    })
+    assert.equal(deniedPng.kind, 'deny')
+    const deniedSpec = await wStrict.hooks.fire('agent.tool.before', {
+      agent: 'claude',
+      terminalId: 'media-strict',
+      workspaceId: null,
+      tool: 'Bash',
+      input: { command: `orca orchestration task-create --title Demo --spec '${big}'` },
+    })
+    assert.equal(deniedSpec.kind, 'deny')
+  } finally {
+    await wStrict.deactivate()
+  }
+})

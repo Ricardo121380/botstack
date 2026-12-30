@@ -11,8 +11,16 @@ import {
   routeDecisionReply,
   returnNote,
 } from '../src/delivery.ts'
-import { checkedPolicy } from '../src/policy.ts'
-import { promptDecision, defaults, monitor, inspectInlineDispatch } from '../src/guards.ts'
+import { checkedPolicy, policyForBot } from '../src/policy.ts'
+import {
+  promptDecision,
+  defaults,
+  monitor,
+  inspectInlineDispatch,
+  inspectMediaBloat,
+  regularFileBytes,
+} from '../src/guards.ts'
+import { adoption } from '../src/adoption.ts'
 import { flow, precheckSavings } from '../src/operations.ts'
 import { preflight, passed } from '../src/preflight.ts'
 
@@ -410,4 +418,217 @@ test('precheckSavings reports honest skip rates and null when baseline usage is 
   })
   assert.equal(measured.skipRate, 80)
   assert.equal(measured.estimatedSavedTokens, 80000)
+})
+
+test('handoff guard covers orchestration task-create and file-backed spec payloads', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'botstack-spec-v082-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const bigSpec = '规'.repeat(600) + '\nNEVER skip independent verification.'
+  const bigFile = join(dir, 'task-spec.md')
+  const smallFile = join(dir, 'short-spec.md')
+  writeFileSync(bigFile, bigSpec)
+  writeFileSync(smallFile, 'pointer+delta only')
+
+  const taskCreateCmd = `orca orchestration task-create --title Demo --spec '${bigSpec}'`
+  const taskUpdateCmd = `orca orchestration task-update --id t1 --spec="${bigSpec}"`
+  const dispatchCmd = `orca orchestration dispatch --to worker-1 --prompt '${bigSpec}'`
+  const specFileCmd = `orca orchestration task-create --title Demo --spec-file "${bigFile}"`
+  const bodyFileCmd = `orca orchestration send --to bot:abc --type handoff --body-file="${bigFile}"`
+  const shortFileCmd = `orca orchestration task-create --title Demo --spec-file "${smallFile}"`
+
+  assert.deepEqual(inspectInlineDispatch(taskCreateCmd), {
+    kind: 'orchestration',
+    flag: '--spec',
+    bytes: Buffer.byteLength(bigSpec),
+  })
+  assert.deepEqual(inspectInlineDispatch(taskUpdateCmd), {
+    kind: 'orchestration',
+    flag: '--spec',
+    bytes: Buffer.byteLength(bigSpec),
+  })
+  assert.deepEqual(inspectInlineDispatch(dispatchCmd), {
+    kind: 'orchestration',
+    flag: '--prompt',
+    bytes: Buffer.byteLength(bigSpec),
+  })
+  assert.deepEqual(inspectInlineDispatch(specFileCmd, regularFileBytes), {
+    kind: 'orchestration',
+    flag: '--spec-file',
+    bytes: Buffer.byteLength(bigSpec),
+  })
+  assert.deepEqual(inspectInlineDispatch(bodyFileCmd, regularFileBytes), {
+    kind: 'orchestration',
+    flag: '--body-file',
+    bytes: Buffer.byteLength(bigSpec),
+  })
+  assert.equal(inspectInlineDispatch(shortFileCmd, regularFileBytes)?.bytes, Buffer.byteLength('pointer+delta only'))
+
+  const m = monitor()
+  const baseEv = { agent: 'claude', terminalId: 't-spec', workspaceId: 'w1', tool: 'Bash' }
+  const warn = m.before({ ...baseEv, input: { command: taskCreateCmd } }, { ...defaults, handoffGuard: true }, 1000)
+  assert.match(warn.warning, /Inline orchestration dispatch \(--spec\) exceeds 1600 B/)
+  assert.equal(warn.deny, undefined)
+  assert.equal(m.stats.oversizedHandoffs, 1)
+
+  const deniedFile = m.before(
+    { ...baseEv, input: { command: specFileCmd } },
+    { ...defaults, handoffGuard: true, strict: true },
+    2000,
+  )
+  assert.match(deniedFile.deny, /Inline orchestration dispatch \(--spec-file\) exceeds 1600 B/)
+  assert.equal(m.stats.oversizedHandoffs, 2)
+
+  assert.deepEqual(
+    m.before(
+      { ...baseEv, input: { command: shortFileCmd } },
+      { ...defaults, handoffGuard: true, strict: true },
+      3000,
+    ),
+    {},
+  )
+})
+
+test('media guard catches lossless review PNGs and high-volume image bursts', () => {
+  // Direct lossless PNG inspection
+  assert.equal(inspectMediaBloat('read_file', '', '/tmp/render/shot_01.png')?.kind, 'png')
+  assert.equal(inspectMediaBloat('view_image', '', '/tmp/render/shot_01.png')?.kind, 'png')
+  // Deliverable / brand / library PNGs are exempt from PNG warning (counted as ordinary image)
+  assert.equal(inspectMediaBloat('read_file', '', 'publish/demo/covers/cover_4x3_v1.png')?.kind, 'image')
+  assert.equal(inspectMediaBloat('read_file', '', 'assets/brand/emblem.png')?.kind, 'image')
+  assert.equal(inspectMediaBloat('read_file', '', '/repo/library/icon.png')?.kind, 'image')
+  // Escape hatch & helper script bypass
+  assert.equal(inspectMediaBloat('exec', 'ALLOW_REVIEW_PNG=1 view_image("/tmp/a.png")', ''), undefined)
+  assert.equal(inspectMediaBloat('exec', 'python3 make_review_img.py /tmp/a.png', ''), undefined)
+
+  // Exec inline view_image with PNG and with batch JPEG loop
+  const pngExec = inspectMediaBloat('exec', 'await tools.view_image({ path: "/tmp/s01.png" })', '')
+  assert.equal(pngExec?.kind, 'png')
+  const dataPng = inspectMediaBloat('exec', 'image("data:image/png;base64,iVBOR")', '')
+  assert.equal(dataPng?.kind, 'png')
+  const batchJpg = inspectMediaBloat(
+    'exec',
+    'for (const f of ["a.jpg","b.jpg","c.jpg","d.jpg","e.jpg","f.jpg"]) { await tools.view_image({ path: f }) }',
+    '',
+  )
+  assert.equal(batchJpg?.kind, 'image')
+  assert.ok(batchJpg.count >= 6)
+
+  const m = monitor()
+  const baseEv = { agent: 'claude', terminalId: 't-media', workspaceId: 'w1' }
+  const pngWarn = m.before(
+    { ...baseEv, tool: 'read_file', input: { Path: '/tmp/frame_001.png' } },
+    { ...defaults, mediaGuard: true },
+    1000,
+  )
+  assert.match(pngWarn.warning, /Lossless review PNG/)
+  assert.equal(pngWarn.deny, undefined)
+  assert.equal(m.stats.mediaWarnings, 1)
+
+  const pngDeny = m.before(
+    { ...baseEv, tool: 'exec', input: { command: 'await tools.view_image({ path: "/tmp/frame_002.png" })' } },
+    { ...defaults, mediaGuard: true, strict: true },
+    2000,
+  )
+  assert.match(pngDeny.deny, /Lossless review PNG/)
+  assert.equal(m.stats.mediaWarnings, 2)
+
+  // Rolling 10-minute image burst on ordinary JPEGs: first 5 pass, 6th warns
+  for (let i = 1; i <= 5; i++) {
+    const res = m.before(
+      { ...baseEv, tool: 'read_file', input: { file_path: `/tmp/r${i}.jpg` } },
+      { ...defaults, mediaGuard: true },
+      10000 + i * 1000,
+    )
+    assert.deepEqual(res, {})
+  }
+  const sixth = m.before(
+    { ...baseEv, tool: 'read_file', input: { file_path: '/tmp/r6.jpg' } },
+    { ...defaults, mediaGuard: true },
+    16000,
+  )
+  assert.match(sixth.warning, /High-volume image inspection burst \(6 images\)/)
+  assert.equal(m.stats.mediaWarnings, 3)
+
+  // Single batch >= 5 images in one exec call triggers immediately on a fresh terminal
+  const burst = m.before(
+    {
+      ...baseEv,
+      terminalId: 't-burst',
+      tool: 'exec',
+      input: {
+        command: 'for (const p of ["1.jpg","2.jpg","3.jpg","4.jpg","5.jpg"]) tools.view_image({ path: p })',
+      },
+    },
+    { ...defaults, mediaGuard: true, strict: true },
+    20000,
+  )
+  assert.match(burst.deny, /High-volume image inspection burst/)
+
+  // Disabling mediaGuard silences checks
+  assert.deepEqual(
+    m.before(
+      { ...baseEv, tool: 'read_file', input: { Path: '/tmp/frame_003.png' } },
+      { ...defaults, mediaGuard: false, strict: true },
+      30000,
+    ),
+    {},
+  )
+})
+
+test('policyForBot scopes memory conflict linting to managed policy bots only', async (t) => {
+  const scopedPolicy = {
+    bots: {
+      lead: { id: 'bot-managed', role: 'coordinator' },
+    },
+    bannedModels: ['legacy-bad-model'],
+    bannedEfforts: ['max', 'ultra'],
+  }
+  assert.equal(policyForBot(scopedPolicy, 'bot-managed'), scopedPolicy)
+  assert.equal(policyForBot(scopedPolicy, 'lead'), scopedPolicy)
+  assert.deepEqual(policyForBot(scopedPolicy, 'bot-other'), {
+    bannedModels: [],
+    bannedEfforts: [],
+    bannedRules: [],
+  })
+  // Omitting policy.bots keeps full backwards compatibility for every bot
+  const unscoped = { bannedModels: ['legacy-bad-model'] }
+  assert.equal(policyForBot(unscoped, 'any-bot'), unscoped)
+
+  // End-to-end adoption() check: managed bot reports conflict, unrelated host bot stays conflict-free
+  const dir = mkdtempSync(join(tmpdir(), 'botstack-scope-v082-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const bots = join(dir, 'bots'),
+    data = join(dir, 'data')
+  mkdirSync(bots, { recursive: true })
+  mkdirSync(data, { recursive: true })
+  for (const [id, name] of [
+    ['bot-managed', 'Managed'],
+    ['bot-other', 'Unrelated'],
+  ]) {
+    const home = join(bots, id)
+    mkdirSync(home, { recursive: true })
+    writeFileSync(join(home, 'bot.json'), JSON.stringify({ id, name }))
+    writeFileSync(join(home, 'SOUL.md'), 'role')
+    writeFileSync(join(home, 'MEMORY.md'), 'Default model: legacy-bad-model\nDefault effort: max\n')
+  }
+  const db = new DatabaseSync(join(data, 'agent-session-domain.db'))
+  db.exec(
+    "CREATE TABLE journal_items(session_id,epoch,sequence,ordinal,root,kind,hidden,lifecycle_state,payload_json); CREATE TABLE journal_chat_state(session_id,epoch); CREATE TABLE agent_session_records(session_id,record_json); INSERT INTO journal_chat_state VALUES ('c-managed',1),('c-other',1);",
+  )
+  db.close()
+  const run = async (args) => {
+    if (args[1] === 'tools') return { own: [], inherited: [] }
+    const name = args[args.indexOf('--bot') + 1]
+    return {
+      bot: name,
+      chats: [{ id: name === 'Managed' ? 'c-managed' : 'c-other', lastActivityAt: 99, closed: false }],
+    }
+  }
+  const report = await adoption(7, { bots, data }, run, 100, scopedPolicy)
+  const managedRow = report.rows.find((r) => r.id === 'bot-managed')
+  const otherRow = report.rows.find((r) => r.id === 'bot-other')
+  assert.equal(managedRow?.memory?.conflicts, 2)
+  assert.equal(managedRow?.memory?.freshness, 'conflict')
+  assert.equal(otherRow?.memory?.conflicts, 0)
+  assert.equal(otherRow?.memory?.freshness, 'unknown')
 })

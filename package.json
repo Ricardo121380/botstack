@@ -2,7 +2,7 @@
   "name": "botstack",
   "private": true,
   "type": "module",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "check": "tsc -p tsconfig.ci.json",

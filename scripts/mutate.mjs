@@ -193,6 +193,27 @@ try {
       'v08-single-front-desk',
     ],
     [
+      'handoff guard covers orchestration task-create and file-backed spec payloads',
+      'guards.ts',
+      /'task-create', 'task-update', /,
+      '',
+      'v08-single-front-desk',
+    ],
+    [
+      'media guard catches lossless review PNGs and high-volume image bursts',
+      'guards.ts',
+      /if\s*\(s\.mediaGuard\)/,
+      'if (false)',
+      'v08-single-front-desk',
+    ],
+    [
+      'policyForBot scopes memory conflict linting to managed policy bots only',
+      'policy.ts',
+      /return managed \? policy : \{ bannedModels: \[\], bannedEfforts: \[\], bannedRules: \[\] \}/,
+      'return policy',
+      'v08-single-front-desk',
+    ],
+    [
       'incremental sync, projection guard, proposal queue, revocation, isolation and budget cap',
       'memory-context.ts',
       /params\.profile\s*===\s*'verification'\s*\|\|\s*params\.profile\s*===\s*'evidence'/,

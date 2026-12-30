@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.2 · 2026-12-30
+
+- Extended `inspectInlineDispatch` in `agent.tool.before` to inspect `orca orchestration task-create|task-update|dispatch` commands as well as `--spec`, `--spec-file`, and `--body-file` payload sizes (regular non-symlink files) against the `1,600 B` handoff budget without modifying commands.
+- Added opt-in/default `mediaGuard` in `agent.tool.before` (with panel switch and `mediaWarnings` stat) to catch non-exempt lossless review `.png` reads (including `exec` `view_image` / `data:image/png`) and high-volume image bursts (`>=5` in one call or `>=6` within 10 minutes per terminal/workspace), while exempting deliverable cover/brand/library paths and `ALLOW_REVIEW_PNG=1`.
+- Added `policyForBot(policy, botId)` to scope `MEMORY.md` policy conflict linting in `worker.ts` and `adoption.ts` to bots declared in `policy.bots`, eliminating false-positive conflicts on unrelated host bots while preserving full backwards compatibility when `policy.bots` is omitted.
+- Bumped MCP `serverInfo.version` and plugin manifest to `0.8.2`, adding unit, worker-hook, and mutation tests (37 mutants total).
+
 ## 0.8.1 · 2026-12-28
 
 - Extended `handoffGuard` (`1,600 B` UTF-8 ceiling, never truncating constraints) in `agent.prompt.before` to cover both `launch` (`orca agent launch` / `worktree create`) and `orchestration` prompts, while leaving human `driving` prompts untouched.

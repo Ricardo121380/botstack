@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "botstack",
   "name": "BotStack",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "Organize assistants by role, batch decisions, verify handoffs and track usage across Orca Bots.",
   "engines": {
     "orca": ">=1.4.300"
@@ -185,7 +185,13 @@
       },
       {
         "key": "handoffGuard",
-        "title": "Warn or block launch and orchestration dispatches above 1,600 bytes",
+        "title": "Warn or block launch, handoff and task spec dispatches above 1,600 bytes",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "mediaGuard",
+        "title": "Warn or block lossless review PNG reads and high-volume image bursts",
         "type": "boolean",
         "default": true
       },

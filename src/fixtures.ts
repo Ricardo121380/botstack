@@ -98,6 +98,7 @@ export function demo(): Board {
       launchTrace: true,
       protectVerification: true,
       handoffGuard: true,
+      mediaGuard: true,
       promptGuard: true,
       toolBefore: true,
       toolAfter: true,

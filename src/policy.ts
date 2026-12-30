@@ -49,6 +49,12 @@ export function policyHash(policy: Policy) {
 export function matchesHash(value: unknown, full: string) {
   return value === full || value === full.slice(0, 12)
 }
+export function policyForBot(policy: Policy, botId: string): Policy {
+  const entries = Object.entries(policy.bots ?? {})
+  if (!entries.length) return policy
+  const managed = entries.some(([k, v]) => k === botId || v?.id === botId)
+  return managed ? policy : { bannedModels: [], bannedEfforts: [], bannedRules: [] }
+}
 export function checkedPolicy(value: unknown): Policy {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Invalid policy')
   const p = value as Policy

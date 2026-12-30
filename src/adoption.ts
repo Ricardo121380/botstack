@@ -1,5 +1,5 @@
 import { pressureAction, pressureScanner, type emptyPressure } from './pressure.ts'
-import { loadPolicy, canonical, matchesHash, policyHash, type Policy } from './policy.ts'
+import { loadPolicy, canonical, matchesHash, policyForBot, policyHash, type Policy } from './policy.ts'
 import { inspectMemory, type Fingerprint } from './snapshot.ts'
 import { readiness } from './readiness.ts'
 import { join } from 'node:path'
@@ -587,7 +587,12 @@ export async function adoption(
               return ack ? [ack] : []
             })
           onInstructions?.(row.id, instructionsKey, receipts[0])
-          row.memory = inspectMemory(owner.dir, policy, instructionsKey, receipts[0])
+          row.memory = inspectMemory(
+            owner.dir,
+            policyForBot(policy, row.id),
+            instructionsKey,
+            receipts[0],
+          )
           row.stages = {
             installed:
               !installed || ['unknown', 'unverified'].includes(installed.state)

@@ -97,6 +97,7 @@ export const switches = [
   'launchTrace',
   'protectVerification',
   'handoffGuard',
+  'mediaGuard',
   'promptGuard',
   'toolBefore',
   'toolAfter',
