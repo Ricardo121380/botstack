@@ -1,0 +1,16 @@
+{
+  "name": "@botstack/core",
+  "version": "0.8.2",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.mjs"
+  }
+}

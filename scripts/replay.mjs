@@ -1,7 +1,7 @@
 // Anonymous grade arithmetic only. Public fixtures cannot prove authorship or authenticate a provider.
 import { readFileSync } from 'node:fs'
-import { assess } from '../src/quality.ts'
-import { digest } from '../src/local.ts'
+import { assess } from '@botstack/core/quality'
+import { digest } from '@botstack/core/fs'
 const trials = JSON.parse(readFileSync(new URL('../docs/trials.json', import.meta.url), 'utf8'))
 const tasks = JSON.parse(readFileSync(new URL('cases.json', import.meta.url), 'utf8')).map(
   (c) => c.key,

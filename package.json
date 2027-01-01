@@ -3,12 +3,19 @@
   "private": true,
   "type": "module",
   "version": "0.8.2",
+  "workspaces": [
+    "packages/core",
+    "packages/orca"
+  ],
   "scripts": {
-    "test": "node --test test/*.test.mjs",
-    "check": "tsc -p tsconfig.ci.json",
-    "host": "tsc -p .",
-    "mcp": "node src/mcp.ts",
-    "mutate": "node scripts/mutate.mjs"
+    "check": "npm run check -w @botstack/core && npm run check -w @botstack/orca",
+    "host": "npm run host -w @botstack/orca",
+    "test": "npm run test:core && npm run test:orca && node --test test/hygiene.test.mjs",
+    "test:core": "npm test -w @botstack/core",
+    "test:orca": "npm test -w @botstack/orca",
+    "mcp": "npm run mcp -w @botstack/orca",
+    "mutate": "node scripts/mutate.mjs",
+    "pack:orca": "node packages/orca/scripts/pack.mjs"
   },
   "devDependencies": {
     "@types/node": "24.10.1",

@@ -1,4 +1,4 @@
-import { preflight, passed } from '../src/preflight.ts'
+import { preflight, passed } from '@botstack/core/preflight'
 let bytes = 0
 const chunks = []
 try {

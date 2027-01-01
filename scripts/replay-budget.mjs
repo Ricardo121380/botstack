@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { digest } from '../src/local.ts'
-import { budget } from '../src/budget.ts'
+import { digest } from '@botstack/core/fs'
+import { budget } from '@botstack/core/budget'
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 const { suite, protocol, rows, judges, order } = read('../docs/holdout.json')
 const cases = read('holdout.json')

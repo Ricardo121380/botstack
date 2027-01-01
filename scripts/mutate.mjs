@@ -1,273 +1,314 @@
-import { mkdtempSync, cpSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import {
+  mkdtempSync,
+  mkdirSync,
+  cpSync,
+  readFileSync,
+  writeFileSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
+
 const tmp = mkdtempSync(join(tmpdir(), 'botstack-mutants-'))
 try {
-  for (const dir of ['src', 'test', 'scripts']) cpSync(dir, join(tmp, dir), { recursive: true })
-  for (const [name, file, pattern, replacement, suite = 'core'] of [
+  for (const dir of ['packages', 'scripts', 'test'])
+    cpSync(dir, join(tmp, dir), { recursive: true })
+  cpSync('package.json', join(tmp, 'package.json'))
+  mkdirSync(join(tmp, 'node_modules', '@botstack'), { recursive: true })
+  symlinkSync(
+    join(tmp, 'packages', 'core'),
+    join(tmp, 'node_modules', '@botstack', 'core'),
+    'dir',
+  )
+  symlinkSync(
+    join(tmp, 'packages', 'orca'),
+    join(tmp, 'node_modules', '@botstack', 'orca'),
+    'dir',
+  )
+
+  for (const [name, file, pattern, replacement, testFile = 'packages/orca/test/core.test.mjs'] of [
     [
       'copy checks each variant against caller limits',
-      'review.ts',
+      'packages/core/src/review.ts',
       /const beatsOk = list\(v\.beats, spec\.beats\)/,
       'const beatsOk = true',
-      'delivery',
+      'packages/core/test/delivery.test.mjs',
     ],
     [
       'clearance requires both owners and an independent approval field',
-      'review.ts',
+      'packages/core/src/review.ts',
       /!meaningful\(proof\.owner\)/,
       'false',
-      'delivery',
+      'packages/core/test/delivery.test.mjs',
     ],
     [
       'small copy respects output-only constraints without assigning a skill',
-      'workflow.ts',
+      'packages/core/src/workflow.ts',
       /skills:\s*uncertain\s*\|\|\s*inline/,
       'skills: uncertain',
-      'delivery',
+      'packages/core/test/delivery.test.mjs',
     ],
     [
       'specialist returns distinguish a proposal from a measured check',
-      'delivery.ts',
+      'packages/core/src/delivery.ts',
       /x\.status\s*===\s*'checked'\s*&&\s*!x\.observed/,
       'false',
-      'delivery',
+      'packages/core/test/delivery.test.mjs',
     ],
     [
       'a bounded checkpoint detects same-revision lock drift',
-      'episode.ts',
+      'packages/core/src/episode.ts',
       /pins\.some\(\s*\(?p\)?\s*=>\s*p\s*!==\s*expected\)/,
       'false',
-      'memory',
+      'packages/orca/test/memory.test.mjs',
     ],
     [
       'measured frames bind both file digests',
-      'measurements.ts',
+      'packages/core/src/measurements.ts',
       /a\.artifact\s*!==\s*b\.artifactAfter/,
       'false',
-      'delivery',
+      'packages/core/test/delivery.test.mjs',
     ],
-    ['no samples cannot pass screening', 'media.ts', /p\.checks\s*===\s*0/, 'false', 'delivery'],
-    ['formal copy stays with its writer', 'delivery.ts', /!major\s*\?/, 'true ?', 'delivery'],
+    [
+      'no samples cannot pass screening',
+      'packages/core/src/media.ts',
+      /p\.checks\s*===\s*0/,
+      'false',
+      'packages/core/test/delivery.test.mjs',
+    ],
+    [
+      'formal copy stays with its writer',
+      'packages/core/src/delivery.ts',
+      /!major\s*\?/,
+      'true ?',
+      'packages/core/test/delivery.test.mjs',
+    ],
     [
       'missing usage never counts as savings',
-      'outcomes.ts',
+      'packages/core/src/outcomes.ts',
       /row\.quality\s*<\s*peer\.quality/,
       'false',
-      'delivery',
+      'packages/core/test/delivery.test.mjs',
     ],
     [
       'approvals never merge',
-      'delivery.ts',
+      'packages/core/src/delivery.ts',
       /row\.kind\s*===\s*'approval'\s*\?\s*i\s*:\s*null/,
       'null',
-      'delivery',
+      'packages/core/test/delivery.test.mjs',
     ],
     [
       'unknown !== fresh',
-      'snapshot.ts',
+      'packages/core/src/snapshot.ts',
       /if \(!ack\) return 'unknown'/,
       "if (!ack) return 'fresh'",
-      'memory',
+      'packages/orca/test/memory.test.mjs',
     ],
     [
       'real MCP stdio serves all five memory tools',
-      'mcp-server.ts',
+      'packages/core/src/mcp-server.ts',
       /profile === 'verification'/,
       'false',
-      'memory',
+      'packages/orca/test/memory.test.mjs',
     ],
     [
       'incremental journal catches intra-turn',
-      'pressure.ts',
+      'packages/orca/src/pressure.ts',
       /AND hidden=0 AND kind IN/,
       'AND hidden=0 AND root=1 AND kind IN',
-      'memory',
+      'packages/orca/test/memory.test.mjs',
     ],
     [
       'no call cannot qualify a new tool',
-      'rollout.ts',
+      'packages/core/src/rollout.ts',
       /if \(!after.calls\)/,
       'if (false)',
-      'roles',
+      'packages/orca/test/roles.test.mjs',
     ],
     [
       'restricted profiles enforce discovery and dispatch together',
-      'mcp-server.ts',
+      'packages/core/src/mcp-server.ts',
       /allowed\.includes\(t\.name\)/,
       'true',
-      'roles',
+      'packages/orca/test/roles.test.mjs',
     ],
-    ['handoffs require every field', 'handoff.ts', /bytes > checkpointLimit/, 'false', 'roles'],
+    [
+      'handoffs require every field',
+      'packages/core/src/handoff.ts',
+      /bytes > checkpointLimit/,
+      'false',
+      'packages/orca/test/roles.test.mjs',
+    ],
     [
       'budget stops before the next request at the exact cap',
-      'budget.ts',
+      'packages/core/src/budget.ts',
       /total >= cap/,
       'total > cap',
-      'budget',
+      'packages/orca/test/budget.test.mjs',
     ],
     [
       'a frozen turn reserve stops a request',
-      'budget.ts',
+      'packages/core/src/budget.ts',
       /if \(cap - total < reserve\)/,
       'if (false)',
-      'budget',
+      'packages/orca/test/budget.test.mjs',
     ],
     [
       'single-task loss blocks a cheap arm even with a high aggregate',
-      'budget.ts',
+      'packages/core/src/budget.ts',
       /p.lean > thresholds.maxTaskLoss/,
       'p.lean > 100',
-      'budget',
+      'packages/orca/test/budget.test.mjs',
     ],
     [
       'partial p95 is inconclusive',
-      'benchmark.ts',
+      'packages/core/src/benchmark.ts',
       /candidate.attempts === attempts && candidate.p95/,
       'candidate.attempts <= attempts && candidate.p95',
-      'adoption',
+      'packages/orca/test/adoption.test.mjs',
     ],
     [
       'quality rejects same-family or repeated judge sessions',
-      'quality.ts',
+      'packages/core/src/quality.ts',
       /a.session === b.session/,
       'false',
-      'adoption',
+      'packages/orca/test/adoption.test.mjs',
     ],
     [
       'reads are not executions',
-      'adoption.ts',
+      'packages/orca/src/adoption.ts',
       /if \(!tool \|\| !tools.includes\(tool\)\) continue/,
       'if (!tool || !tools.includes(tool) || e.state === "failed") continue',
-      'adoption',
+      'packages/orca/test/adoption.test.mjs',
     ],
-    ['credential negative control', 'guards.ts', /if\s*\(leak.test\(text\)\)/, 'if (false)'],
+    [
+      'credential negative control',
+      'packages/orca/src/guards.ts',
+      /if\s*\(leak.test\(text\)\)/,
+      'if (false)',
+    ],
     [
       'empty-map negative control',
-      'evidence.ts',
+      'packages/core/src/evidence.ts',
       /rows.length\s*>\s*0\s*&&\s*!gaps.length/,
       '!gaps.length',
     ],
     [
       'evidence rejects changed probes',
-      'evidence.ts',
+      'packages/core/src/evidence.ts',
       /v.testBefore\s*!==\s*v.testAfter/,
       'false',
-      'workflow',
+      'packages/orca/test/workflow.test.mjs',
     ],
     [
       'independent review requires fresh integrated evidence',
-      'team.ts',
+      'packages/core/src/team.ts',
       /warnings.length\s*===\s*0/,
       'true',
-      'workflow',
+      'packages/orca/test/workflow.test.mjs',
     ],
     [
       'approvals cannot be batch routed',
-      'delivery.ts',
+      'packages/core/src/delivery.ts',
       /if\s*\(input\.kind\s*===\s*'approval'\)/,
       'if (false)',
-      'v08-single-front-desk',
+      'packages/orca/test/v08-single-front-desk.test.mjs',
     ],
     [
       'handoff guard flags oversized orchestration prompts without truncation',
-      'guards.ts',
+      'packages/orca/src/guards.ts',
       /bytes\s*>\s*budget/,
       'false',
-      'v08-single-front-desk',
+      'packages/orca/test/v08-single-front-desk.test.mjs',
     ],
     [
       'handoff guard flags oversized launch prompts and inline CLI dispatches without truncation',
-      'guards.ts',
+      'packages/orca/src/guards.ts',
       /const guardKind = \['launch', 'orchestration'\]\.includes\(kind\)/,
       "const guardKind = kind === 'orchestration'",
-      'v08-single-front-desk',
+      'packages/orca/test/v08-single-front-desk.test.mjs',
     ],
     [
       'handoff guard flags oversized launch prompts and inline CLI dispatches without truncation',
-      'guards.ts',
+      'packages/orca/src/guards.ts',
       /if\s*\(inline && inline\.bytes > budget\)/,
       'if (false)',
-      'v08-single-front-desk',
+      'packages/orca/test/v08-single-front-desk.test.mjs',
     ],
     [
       'handoff guard covers orchestration task-create and file-backed spec payloads',
-      'guards.ts',
+      'packages/orca/src/guards.ts',
       /'task-create', 'task-update', /,
       '',
-      'v08-single-front-desk',
+      'packages/orca/test/v08-single-front-desk.test.mjs',
     ],
     [
       'media guard catches lossless review PNGs and high-volume image bursts',
-      'guards.ts',
+      'packages/orca/src/guards.ts',
       /if\s*\(s\.mediaGuard\)/,
       'if (false)',
-      'v08-single-front-desk',
+      'packages/orca/test/v08-single-front-desk.test.mjs',
     ],
     [
       'policyForBot scopes memory conflict linting to managed policy bots only',
-      'policy.ts',
+      'packages/core/src/policy.ts',
       /return managed \? policy : \{ bannedModels: \[\], bannedEfforts: \[\], bannedRules: \[\] \}/,
       'return policy',
-      'v08-single-front-desk',
+      'packages/orca/test/v08-single-front-desk.test.mjs',
     ],
     [
       'incremental sync, projection guard, proposal queue, revocation, isolation and budget cap',
-      'memory-context.ts',
+      'packages/core/src/memory-context.ts',
       /params\.profile\s*===\s*'verification'\s*\|\|\s*params\.profile\s*===\s*'evidence'/,
       'false',
-      'v08-memory-integration',
+      'packages/orca/test/v08-memory-integration.test.mjs',
     ],
     [
       'incremental sync, projection guard, proposal queue, revocation, isolation and budget cap',
-      'memory-context.ts',
+      'packages/core/src/memory-context.ts',
       /tombDocs\.has\(docId\)/,
       'false',
-      'v08-memory-integration',
+      'packages/orca/test/v08-memory-integration.test.mjs',
     ],
     [
       'incremental sync, projection guard, proposal queue, revocation, isolation and budget cap',
-      'memory-context.ts',
+      'packages/core/src/memory-context.ts',
       /block\.projectId\s*!==\s*project\.projectId/,
       'false',
-      'v08-memory-integration',
+      'packages/orca/test/v08-memory-integration.test.mjs',
     ],
     [
       'incremental sync, projection guard, proposal queue, revocation, isolation and budget cap',
-      'memory-context.ts',
+      'packages/core/src/memory-context.ts',
       /snippets\.length\s*>=\s*MAX_MEMORY_SNIPPETS/,
       'false',
-      'v08-memory-integration',
+      'packages/orca/test/v08-memory-integration.test.mjs',
     ],
   ]) {
-    const path = join(tmp, 'src', file),
+    const path = join(tmp, file),
       clean = readFileSync(path, 'utf8'),
       bad = clean.replace(pattern, replacement)
-    assert.notEqual(clean, bad)
+    assert.notEqual(clean, bad, 'Pattern did not match: ' + file + ' ' + pattern)
     function check() {
       return spawnSync(
         process.execPath,
-        [
-          '--test',
-          '--test-reporter=tap',
-          '--test-name-pattern=' + name,
-          'test/' + suite + '.test.mjs',
-        ],
+        ['--test', '--test-reporter=tap', '--test-name-pattern=' + name, testFile],
         { cwd: tmp, encoding: 'utf8' },
       )
     }
     const before = check()
-    assert.equal(before.status, 0, before.stdout)
+    assert.equal(before.status, 0, before.stdout + before.stderr)
     writeFileSync(path, bad)
     const red = check()
-    assert.equal(red.status, 1, red.stdout)
+    assert.equal(red.status, 1, red.stdout + red.stderr)
     assert.match(red.stdout, new RegExp('not ok [0-9]+ - ' + name))
     assert.match(red.stdout, /ERR_ASSERTION/)
     writeFileSync(path, clean)
     const restored = check()
-    assert.equal(restored.status, 0, restored.stdout)
+    assert.equal(restored.status, 0, restored.stdout + restored.stderr)
     console.log(name, [before.status, red.status, restored.status].join(' -> '), 'ERR_ASSERTION')
   }
 } finally {

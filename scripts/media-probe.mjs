@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
-import { retime, screen } from '../src/media.ts'
+import { retime, screen } from '@botstack/core/media'
 
 const fps = 25,
   hz = 48000,

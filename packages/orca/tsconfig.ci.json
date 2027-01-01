@@ -1,0 +1,28 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "ES2023",
+    "module": "NodeNext",
+    "allowImportingTsExtensions": true,
+    "typeRoots": [
+      "../../node_modules/@types",
+      "../../.git/botstack-dev/node_modules/@types"
+    ],
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "src/actions.ts",
+    "src/adoption.ts",
+    "src/guards.ts",
+    "src/host.ts",
+    "src/local.ts",
+    "src/mcp.ts",
+    "src/operations.ts",
+    "src/pressure.ts",
+    "src/profiles.ts",
+    "src/readiness.ts"
+  ]
+}

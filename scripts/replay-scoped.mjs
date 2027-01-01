@@ -1,7 +1,7 @@
 // Anonymous usage only. The live budget stopped before grading.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { nextTurn } from '../src/budget.ts'
+import { nextTurn } from '@botstack/core/budget'
 
 const { cap, rows } = JSON.parse(
   readFileSync(new URL('../docs/scoped-usage.json', import.meta.url), 'utf8'),

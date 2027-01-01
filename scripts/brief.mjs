@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { brief } from '../src/brief.ts'
+import { brief } from '@botstack/core/brief'
 const prompt = readFileSync(0, 'utf8')
 const result = brief(prompt)
 if (process.argv[2] === '--stats') {

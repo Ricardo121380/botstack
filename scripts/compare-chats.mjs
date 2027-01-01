@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { compareChats } from '../src/rollout.ts'
+import { compareChats } from '@botstack/core/rollout'
 
 // Only hashed identifiers, marks and counters are needed. Never echo submitted records.
 try {

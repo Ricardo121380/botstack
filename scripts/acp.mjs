@@ -5,9 +5,9 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { skillText } from '../src/library.ts'
-import { profileKey, toolProfiles, planning } from '../src/profiles.ts'
-const mcp = fileURLToPath(new URL('../src/mcp.ts', import.meta.url))
+import { skillText } from '@botstack/core/library'
+import { profileKey, toolProfiles, planning } from '@botstack/core/profiles'
+const mcp = fileURLToPath(new URL('../packages/orca/src/mcp.ts', import.meta.url))
 export async function session({
   model,
   effort,

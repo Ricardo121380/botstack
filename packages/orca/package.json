@@ -1,0 +1,24 @@
+{
+  "name": "@botstack/orca",
+  "version": "0.8.2",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@botstack/core": "0.8.2"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.ci.json",
+    "host": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.mjs",
+    "mcp": "node src/mcp.ts",
+    "manifest:check": "node scripts/manifest.mjs --check",
+    "smoke": "node scripts/smoke.mjs",
+    "pack": "node scripts/pack.mjs"
+  }
+}

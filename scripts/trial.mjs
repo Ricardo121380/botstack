@@ -3,13 +3,13 @@ import { createHash, randomUUID, randomInt } from 'node:crypto'
 import { readFileSync, writeFileSync, mkdirSync, existsSync, lstatSync } from 'node:fs'
 import { join, resolve, relative, isAbsolute, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { arms, assess } from '../src/quality.ts'
-import { compare, leak, privatePath } from '../src/core.ts'
-import { kits, skillText } from '../src/library.ts'
+import { arms, assess } from '@botstack/core/quality'
+import { compare, leak, privatePath } from '@botstack/core/core'
+import { kits, skillText } from '@botstack/core/library'
 import { session } from './acp.mjs'
 import { parseGrades } from './grades.mjs'
-import { brief } from '../src/brief.ts'
-import { budget, variants, nextTurn, thresholds } from '../src/budget.ts'
+import { brief } from '@botstack/core/brief'
+import { budget, variants, nextTurn, thresholds } from '@botstack/core/budget'
 const holdout = process.argv[2] === '--holdout'
 const [mode, directory, ...args] = process.argv.slice(holdout ? 3 : 2)
 const caseFile = holdout ? 'holdout.json' : 'cases.json'
@@ -24,8 +24,8 @@ const put = (f, x) =>
   writeFileSync(join(dir, f), JSON.stringify(x, null, 2) + '\n', { mode: 0o600, flag: 'wx' })
 const files = [
   caseFile,
-  '../src/brief.ts',
-  '../src/budget.ts',
+  '../packages/core/src/brief.ts',
+  '../packages/core/src/budget.ts',
   'grades.mjs',
   'trial.mjs',
   'acp.mjs',
@@ -37,11 +37,13 @@ const files = [
     'core',
     'library',
     'schemas',
-    'mcp',
+    'mcp-server',
     'benchmark',
     'evidence',
-    'local',
-  ].map((k) => '../src/' + k + '.ts'),
+    'fs',
+  ].map((k) => '../packages/core/src/' + k + '.ts'),
+  '../packages/orca/src/mcp.ts',
+  '../packages/orca/src/local.ts',
 ]
 const sources = Object.fromEntries(
   files.map((f) => [f, hash(readFileSync(new URL(f, import.meta.url)))]),

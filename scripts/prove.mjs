@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, lstatSync, mkdirSync, writeFileSync } from 'node:fs'
 import { basename, resolve, join } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { verify, sha } from '../src/evidence.ts'
+import { verify, sha } from '@botstack/core/evidence'
 const [probe, pin, name, output] = process.argv.slice(2)
 if (!probe || !sha.test(pin) || !name || name.length > 150 || /[\n\r#]/.test(name))
   throw Error('Usage: node scripts/prove.mjs PROBE SHA256 TEST_NAME [NEW_PRIVATE_DIR]')

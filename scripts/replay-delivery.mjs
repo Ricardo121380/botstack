@@ -1,12 +1,12 @@
 // Synthetic workload only. No home directory, Orca credentials or provider required.
 import assert from 'node:assert/strict'
-import { boundDelivery, batchDecisions } from '../src/delivery.ts'
-import { canonical, policyHash } from '../src/policy.ts'
-import { digest } from '../src/local.ts'
-import { validateDispatch } from '../src/episode.ts'
-import { proposeCheckpoint } from '../src/checkpoint.ts'
-import { route } from '../src/workflow.ts'
-import { compareOutcomes } from '../src/outcomes.ts'
+import { boundDelivery, batchDecisions } from '@botstack/core/delivery'
+import { canonical, policyHash } from '@botstack/core/policy'
+import { digest } from '@botstack/core/fs'
+import { validateDispatch } from '@botstack/core/episode'
+import { proposeCheckpoint } from '@botstack/core/checkpoint'
+import { route } from '@botstack/core/workflow'
+import { compareOutcomes } from '@botstack/core/outcomes'
 
 const policy = { bannedModels: ['retired-example'] }
 const hash = policyHash(policy)

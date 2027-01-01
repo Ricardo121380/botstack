@@ -34,7 +34,11 @@ test('tracked repository files contain zero personal paths, Tailscale IPs, secre
 
   const hits = []
   for (const rel of tracked) {
-    if (rel === 'test/hygiene.test.mjs' || rel === 'test/v08-memory-integration.test.mjs') continue
+    if (
+      rel === 'test/hygiene.test.mjs' ||
+      rel === 'packages/orca/test/v08-memory-integration.test.mjs'
+    )
+      continue
     const text = readFileSync(join(repoRoot, rel), 'utf8')
     for (const rule of forbidden) {
       if (rule.re.test(text)) hits.push(`${rel}: ${rule.name}`)
