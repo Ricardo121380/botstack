@@ -94,6 +94,9 @@ declare module 'orca' {
       input: { kind: 'desk' | 'chat' | 'workspace' | 'file' | 'linked'; id: string; index?: number }
       output: { opened: boolean }
     }
+    entry: {
+      output: { policyPath: string; workspace?: string | undefined; root: string }
+    }
     metrics: {
       output: {
         events: number

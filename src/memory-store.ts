@@ -18,7 +18,8 @@ import {
   type HindsightEndpoint,
   type RetainItem,
 } from './hindsight.ts'
-import { digest, regular, within, type Roots } from './local.ts'
+import { digest, regular, within } from './fs.ts'
+import { replayHistory } from './history-replay.ts'
 import { policyHash, type Policy } from './policy.ts'
 
 export type RegisteredProject = {
@@ -81,9 +82,11 @@ export type ProposalStore = {
   proposals: Record<string, MemoryProposal>
 }
 
-export function memoryStoreDir(root: Roots): string {
+export function memoryStoreDir(root?: { data: string }): string {
   const override = process.env.BOTSTACK_MEMORY_DIR?.trim()
-  return override || join(root.data, 'botstack-memory')
+  if (override) return override
+  if (root?.data) return join(root.data, 'botstack-memory')
+  throw Error('Missing memory directory')
 }
 
 function ensureDir(dir: string) {
@@ -426,8 +429,7 @@ export function buildSourceChunks(
       const blocks = [
         ...rawMd.matchAll(/^```json\s*<!--\s*episode-event\s*-->\s*\n([\s\S]*?)^```\s*$/gm),
       ]
-      for (const m of blocks) {
-        const ev = JSON.parse(m[1]) as Record<string, unknown>
+      for (const ev of replayHistory(blocks.map((m) => JSON.parse(m[1])))) {
         const decId = typeof ev.decisionId === 'string' ? ev.decisionId : ''
         // Index ONLY currently active decisions; never index revoked or superseded events.
         if (!decId || !activeDecisionIds.has(decId) || revokedDecisionIds.includes(decId)) continue
@@ -533,6 +535,7 @@ export function planProjectSync(
   const seenBlocks = new Set<string>()
 
   for (const c of chunks) {
+    if (manifest.tombstones.documents.includes(c.documentId)) continue
     seenBlocks.add(c.blockId)
     const prev = existingByBlock.get(c.blockId)
     if (prev && prev.contentHash === c.contentHash && prev.documentId === c.documentId) {
@@ -575,7 +578,8 @@ export async function applyProjectSync(
   const plan = planProjectSync(dir, projectId, policy)
   const manifest = loadManifest(dir)
 
-  for (const decId of plan.revokedDecisionIds) {
+  for (const rawId of plan.revokedDecisionIds) {
+    const decId = projectId + ':' + rawId
     if (!manifest.tombstones.decisions.includes(decId)) manifest.tombstones.decisions.push(decId)
   }
 
@@ -818,7 +822,7 @@ export async function revokeMemory(
     if (!manifest.tombstones.decisions.includes(target.id))
       manifest.tombstones.decisions.push(target.id)
     for (const b of Object.values(manifest.blocks)) {
-      if (b.decisionIds?.includes(target.id)) {
+      if (b.decisionIds?.some((id) => id === target.id || b.projectId + ':' + id === target.id)) {
         if (!manifest.tombstones.documents.includes(b.documentId))
           manifest.tombstones.documents.push(b.documentId)
         affected.push(b)

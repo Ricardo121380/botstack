@@ -2,12 +2,12 @@ import { residentAudit } from './resident.ts'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { homedir } from 'node:os'
-import { join, relative, isAbsolute, resolve } from 'node:path'
-import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
-import { createHash } from 'node:crypto'
+import { join, isAbsolute, resolve } from 'node:path'
+import { lstatSync } from 'node:fs'
 import { audit, diagnose, limit, safe, compare, type Routine } from './core.ts'
+import { digest, dirs, regular, within } from './fs.ts'
 
-export const digest = (s: string) => createHash('sha256').update(s).digest('hex')
+export { digest, dirs, regular, within }
 export const roots = (home = homedir()) => ({
   bots: join(home, '.orca', 'bots'),
   data:
@@ -16,23 +16,6 @@ export const roots = (home = homedir()) => ({
       : join(process.env.APPDATA || process.env.XDG_CONFIG_HOME || join(home, '.config'), 'orca'),
 })
 export type Roots = ReturnType<typeof roots>
-export const dirs = (p: string) => {
-  try {
-    return readdirSync(p, { withFileTypes: true })
-  } catch {
-    return []
-  }
-}
-export function regular(p: string) {
-  const stat = lstatSync(p)
-  if (!stat.isFile() || stat.size > 4 * 1024 * 1024)
-    throw Error('Expected a regular file under 4 MiB')
-  return readFileSync(p, 'utf8')
-}
-export function within(base: string, target: string) {
-  const rel = relative(realpathSync(base), realpathSync(target))
-  return !!rel && !rel.startsWith('..') && !isAbsolute(rel)
-}
 export function homes(root: Roots) {
   return dirs(root.bots)
     .filter((d) => d.isDirectory())

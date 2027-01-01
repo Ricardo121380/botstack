@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { regular, digest } from './local.ts'
+import { regular, digest } from './fs.ts'
 import { auditMemoryConflicts, matchesHash, policyHash, type Policy } from './policy.ts'
 
 export type Fingerprint = {

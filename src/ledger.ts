@@ -1,6 +1,7 @@
 import { mkdirSync, lstatSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { roots, dirs, regular, digest } from './local.ts'
+import { dirs, regular, digest } from './fs.ts'
+import { roots } from './local.ts'
 import { budget, type BudgetTrial } from './budget.ts'
 import { sha } from './evidence.ts'
 type Receipt = { at: number; suite: string; trial: BudgetTrial }
@@ -27,7 +28,8 @@ function directory(data: string) {
   if (s && !s.isDirectory()) throw Error('Invalid budget directory')
   return dir
 }
-export function recordBudget(row: Receipt, root = roots().data) {
+export function recordBudget(row: Receipt, dataDir?: string) {
+  const root = dataDir ?? roots().data
   const entry = check(row)
   const { trial } = row
   const clean: Receipt = {
@@ -63,7 +65,8 @@ export function recordBudget(row: Receipt, root = roots().data) {
   })
   return entry
 }
-export function ledger(root = roots().data) {
+export function ledger(dataDir?: string) {
+  const root = dataDir ?? roots().data
   let ignored = 0
   const entries: ReturnType<typeof check>[] = []
   try {

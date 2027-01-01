@@ -1,5 +1,5 @@
 import { canonical } from './policy.ts'
-import { digest } from './local.ts'
+import { digest } from './fs.ts'
 import { decisions, episodeState, sanitized, type Episode } from './episode.ts'
 import { privatePath, leak } from './core.ts'
 export function proposeCheckpoint(

@@ -1,6 +1,7 @@
 import { mkdirSync, lstatSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { roots, dirs, regular, digest } from './local.ts'
+import { dirs, regular, digest } from './fs.ts'
+import { roots } from './local.ts'
 import { assess, type Trial } from './quality.ts'
 import { sha } from './evidence.ts'
 function readReceipt(data: { at: number; suite: string; trial: Trial }) {
@@ -22,7 +23,8 @@ function directory(data: string) {
   if (s && !s.isDirectory()) throw Error('Invalid quality directory')
   return dir
 }
-export function record(data: Parameters<typeof readReceipt>[0], root = roots().data) {
+export function record(data: Parameters<typeof readReceipt>[0], dataDir?: string) {
+  const root = dataDir ?? roots().data
   const entry = readReceipt(data)
   const dir = directory(root)
   mkdirSync(dir, { recursive: true, mode: 0o700 })
@@ -56,7 +58,8 @@ export function record(data: Parameters<typeof readReceipt>[0], root = roots().d
   writeFileSync(file, JSON.stringify(clean), { flag: 'wx', mode: 0o600 })
   return entry
 }
-export function history(data = roots().data) {
+export function history(dataDir?: string) {
+  const data = dataDir ?? roots().data
   const entries: ReturnType<typeof readReceipt>[] = []
   let ignored = 0
   try {

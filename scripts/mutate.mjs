@@ -74,7 +74,7 @@ try {
     ],
     [
       'real MCP stdio serves all five memory tools',
-      'mcp.ts',
+      'mcp-server.ts',
       /profile === 'verification'/,
       'false',
       'memory',
@@ -95,7 +95,7 @@ try {
     ],
     [
       'restricted profiles enforce discovery and dispatch together',
-      'mcp.ts',
+      'mcp-server.ts',
       /allowed\.includes\(t\.name\)/,
       'true',
       'roles',

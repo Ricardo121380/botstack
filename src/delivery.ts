@@ -2,7 +2,7 @@ import { leak, privatePath } from './core.ts'
 import { sha } from './evidence.ts'
 import type { Policy } from './policy.ts'
 
-// A directory is a view. It does not transfer any write grant or change Orca membership.
+// A directory is a view. It does not transfer any write grant or change Bot membership.
 // Strict single front desk by default: only the coordinator faces the owner daily.
 export const lanes = {
   coordinator: 'front',
@@ -295,6 +295,8 @@ export function routeDecisionReply(input: DecisionReply) {
     approved: false,
   }
 }
+export type DeliveryHost = 'Orca' | 'Kettu'
+export type DeliveryOptions = { hostLabel?: DeliveryHost }
 export type BoundDelta = Omit<Delta, 'state'>
 export function boundDelivery(
   x: BoundDelta,
@@ -302,6 +304,7 @@ export function boundDelivery(
   rev: number,
   policyHash: string,
   stateDigest: string,
+  opts?: DeliveryOptions,
 ) {
   if (
     !x ||
@@ -330,15 +333,15 @@ export function boundDelivery(
     throw Error('Use only documented handoff fields')
   const base = dir === '' || dir === '.' ? '' : dir.replaceAll('\\', '/') + '/'
   return {
-    ...formatDelta({ ...x, state: base + 'plan/STATE.json' }, stateDigest),
+    ...formatDelta({ ...x, state: base + 'plan/STATE.json' }, stateDigest, opts),
     bound: true,
     executed: false,
   }
 }
-export function delivery(input: Delta) {
-  return formatDelta(input)
+export function delivery(input: Delta, opts?: DeliveryOptions) {
+  return formatDelta(input, undefined, opts)
 }
-function formatDelta(input: Delta, stateDigest?: string) {
+function formatDelta(input: Delta, stateDigest?: string, opts?: DeliveryOptions) {
   if (
     !input ||
     typeof input.role !== 'string' ||
@@ -393,10 +396,13 @@ function formatDelta(input: Delta, stateDigest?: string) {
         ? 'Inline proposal only. Keep locked copy untouched.'
         : 'Return changes and evidence to the coordinator.'
   const pointer = role === 'judge' ? 'Blind package only' : state
+  const hostLabel = opts?.hostLabel ?? 'Orca'
   const reply =
     role === 'coordinator'
       ? 'Return options to the requester.'
-      : 'If this is an Orca request with Reply, use its orca orchestration reply once to that request only. No additional sends.'
+      : hostLabel === 'Kettu'
+        ? 'Return one result to the original Kettu task. No additional sends.'
+        : 'If this is an Orca request with Reply, use its orca orchestration reply once to that request only. No additional sends.'
   const text = halted
     ? 'Stop. Two unchanged attempts. Review assumptions and authority.'
     : [

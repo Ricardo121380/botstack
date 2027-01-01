@@ -1,7 +1,7 @@
 import { lstatSync } from 'node:fs'
 import { contractFor, prefix } from './workflow.ts'
 import { brief } from './brief.ts'
-import { digest } from './local.ts'
+import { digest } from './fs.ts'
 import { leak, limit } from './core.ts'
 import { lintPolicyText, policyHash, type Policy } from './policy.ts'
 export const defaults = {

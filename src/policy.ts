@@ -1,6 +1,6 @@
 import { lstatSync } from 'node:fs'
 import { resolve, isAbsolute } from 'node:path'
-import { digest, regular, within } from './local.ts'
+import { digest, regular, within } from './fs.ts'
 
 export type Policy = {
   bots?: Record<string, { id: string; role: string }>
@@ -114,6 +114,11 @@ export function checkedPolicy(value: unknown): Policy {
   )
     throw Error('Invalid thresholds')
   return p
+}
+export function loadPolicyStrict(workspace: string, policyPath: string): Policy {
+  if (!isAbsolute(workspace) || !isAbsolute(policyPath) || !within(workspace, policyPath))
+    throw Error('Explicit workspace policy required')
+  return checkedPolicy(JSON.parse(regular(policyPath)))
 }
 export function loadPolicy(workspace?: string, policyPath = ''): Policy {
   for (const file of policyPath

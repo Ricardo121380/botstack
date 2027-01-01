@@ -1,6 +1,7 @@
 import { lstatSync, opendirSync, realpathSync } from 'node:fs'
 import { join, resolve, relative, sep, isAbsolute, dirname, basename } from 'node:path'
-import { digest, regular, within } from './local.ts'
+import { digest, regular, within } from './fs.ts'
+import { replayHistory } from './history-replay.ts'
 import { leak, privatePath } from './core.ts'
 import { canonical, lintPolicyText, matchesHash, policyHash, type Policy } from './policy.ts'
 
@@ -54,16 +55,28 @@ export function projectPath(workspace: string, dir: string) {
 export function registeredPolicyRoot(
   file: string,
   list: { path: string; hostId?: string | null }[],
+  opts?: { workspace?: string; policyPath?: string },
 ) {
   if (!file || !isAbsolute(file) || basename(file) !== 'policy.json') return
-  const root = file.replaceAll('\\', '/').endsWith('/tools/orca-bots/shared/policy.json')
-    ? resolve(dirname(file), '../../..')
-    : dirname(file)
+  let root: string
+  if (opts) {
+    if (!opts.workspace || !isAbsolute(opts.workspace) || file !== opts.policyPath) return
+    root = opts.workspace
+  } else {
+    root = file.replaceAll('\\', '/').endsWith('/tools/orca-bots/shared/policy.json')
+      ? resolve(dirname(file), '../../..')
+      : dirname(file)
+  }
   if (root === dirname(root)) return
   const matches = list.filter((x) => (!x.hostId || x.hostId === 'local') && x.path === root)
   if (matches.length !== 1) return
   try {
-    if (realpathSync(root) !== root || realpathSync(file) !== file || !lstatSync(file).isFile())
+    if (
+      realpathSync(root) !== root ||
+      realpathSync(file) !== file ||
+      !lstatSync(file).isFile() ||
+      !within(root, file)
+    )
       return
     return root
   } catch {
@@ -157,8 +170,7 @@ function projection(s: Episode, md: string, active: Map<string, Record<string, u
     hash = ''
   const blocks = [...md.matchAll(/^```json\s*<!--\s*episode-event\s*-->\s*\n([\s\S]*?)^```\s*$/gm)]
   if (blocks.length !== (md.match(/<!--\s*episode-event\s*-->/g) ?? []).length) return false
-  for (const block of blocks) {
-    const e = JSON.parse(block[1])
+  for (const e of replayHistory(blocks.map((block) => JSON.parse(block[1])))) {
     if (typeof e.eventId !== 'string' || !e.eventId || typeof e.kind !== 'string') return false
     const content = canonical(e)
     if (seen.has(e.eventId)) {

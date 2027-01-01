@@ -217,7 +217,12 @@ export async function projectContext(params: {
       block.bankId !== project.bankId
     )
       continue
-    if (block.decisionIds?.some((id) => tombDecs.has(id))) continue
+    if (
+      block.decisionIds?.some(
+        (id) => tombDecs.has(id) || tombDecs.has(project.projectId + ':' + id),
+      )
+    )
+      continue
     // Drop stale STATE.json snapshots behind the live revision.
     if (liveRev !== null && block.relPath === 'plan/STATE.json' && block.sourceRev < liveRev)
       continue
