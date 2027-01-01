@@ -1,0 +1,73 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "botstack",
+  "displayName": "BotStack",
+  "version": "0.2.0",
+  "description": "Project boards, decision inbox, approved memory and role-scoped handoffs for Kettu. Local prechecks and Hindsight only.",
+  "extensions": {
+    "sh.kettu": {
+      "format": 1,
+      "script": "./sh.kettu/main.js",
+      "api": 1,
+      "permissions": [
+        "workspace.read",
+        "background",
+        "process.run",
+        "automation",
+        "bots.manage",
+        "sessions.summary",
+        "usage.read"
+      ],
+      "background": {
+        "every": "1m"
+      },
+      "events": ["session.turnEnded"],
+      "views": [
+        {
+          "id": "overview",
+          "kind": "list",
+          "title": "BotStack",
+          "icon": "list",
+          "pane": true
+        },
+        {
+          "id": "desk",
+          "kind": "custom",
+          "title": {
+            "en": "BotStack desk",
+            "zh-CN": "BotStack 工作台"
+          },
+          "entry": "./sh.kettu/ui/index.html",
+          "fallback": "overview"
+        }
+      ],
+      "actions": [
+        {
+          "id": "open",
+          "title": {
+            "en": "Open BotStack",
+            "zh-CN": "打开 BotStack"
+          },
+          "icon": "list"
+        },
+        {
+          "id": "overview",
+          "title": {
+            "en": "BotStack status",
+            "zh-CN": "BotStack 运行概览"
+          },
+          "icon": "list"
+        }
+      ],
+      "slots": [
+        {
+          "slot": "sidebar.page",
+          "id": "botstack",
+          "title": "BotStack",
+          "icon": "list",
+          "view": "desk"
+        }
+      ]
+    }
+  }
+}

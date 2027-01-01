@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BotStack</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <svg viewBox="0 0 32 32" width="30" height="30" fill="none" aria-hidden="true">
+          <path fill="currentColor" d="M2 8l14-7 14 7-14 7z" />
+          <path stroke="currentColor" stroke-width="3.5" d="M3 15l13 6.5L29 15M3 22l13 6.5L29 22" />
+        </svg>
+        BotStack
+      </div>
+      <nav id="nav"></nav>
+      <div id="system"></div>
+    </aside>
+    <main>
+      <header>
+        <h1 id="page"></h1>
+        <span id="time"></span>
+        <button id="refresh" type="button"></button>
+      </header>
+      <div id="alert" role="status" hidden></div>
+      <div id="body" aria-live="polite"></div>
+    </main>
+    <dialog id="dialog" aria-labelledby="modal-heading"></dialog>
+    <script type="module" src="./app.mjs"></script>
+  </body>
+</html>

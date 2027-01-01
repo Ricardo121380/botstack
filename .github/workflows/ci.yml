@@ -3,7 +3,7 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  portable:
+  core:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -13,11 +13,71 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run check
-      - run: node scripts/manifest.mjs --check
-      - run: npm test
-      - name: Recompute the blinded quality and cost decisions offline
-        run: node scripts/replay.mjs && node scripts/replay-budget.mjs && node scripts/replay-scoped.mjs
-      - name: Verify handoff integrity and missing evidence
-        run: node scripts/replay-delivery.mjs
+      - run: npm run check -w @botstack/core
+      - run: npm run test:core
+      - name: Recompute blinded quality, budget, scoped, and delivery replays offline
+        run: node scripts/replay.mjs && node scripts/replay-budget.mjs && node scripts/replay-scoped.mjs && node scripts/replay-delivery.mjs
+
+  orca:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run check -w @botstack/orca
+      - run: node packages/orca/scripts/manifest.mjs --check
+      - run: npm run test:orca
+      - run: node packages/orca/scripts/smoke.mjs
+      - name: Verify standalone Orca plugin pack
+        run: |
+          TMP_PACK=$(mktemp -d)
+          rmdir "$TMP_PACK"
+          npm run pack:orca -- "$TMP_PACK"
+          rm -rf "$TMP_PACK"
       - run: npm run mutate
+
+  kettu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --ignore-scripts
+      - run: npm --prefix packages/kettu run test:runtime
+      - run: npm --prefix packages/kettu run test:workflows
+      - run: npm --prefix packages/kettu run test:python
+      - run: node --check packages/kettu/sh.kettu/ui/app.mjs
+      - name: Verify standalone Kettu bundle pack
+        run: |
+          TMP_PACK=$(mktemp -d)
+          rmdir "$TMP_PACK"
+          npm run pack:kettu -- "$TMP_PACK" --plugin
+          rm -rf "$TMP_PACK"
+      - name: Run Kettu plugin-api typecheck and sandbox tests when SDK is available
+        run: |
+          if [ -d packages/kettu/node_modules/@kettuai/plugin-api ]; then
+            npm --prefix packages/kettu run check
+            npm --prefix packages/kettu test
+          else
+            echo "@kettuai/plugin-api is not published on public npm; runtime, workflow, Python, and pack checks completed above."
+          fi
+
+  hygiene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test test/hygiene.test.mjs

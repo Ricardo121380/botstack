@@ -1,0 +1,74 @@
+format: 2
+name: BotStack · 随剪
+short_name: 随剪
+description: 由你指定唯一操作、素材、执行角色和输出位置。每次执行和返修均单独确认，结束时只交本次结果。
+when: 用于局部剪辑、单项修订和人工验收，不进入自动制作队列。
+limits:
+  send_back: 3
+steps:
+  - id: scope
+    name: 核对本次单项
+    mode: input
+    prompt: |
+      请确认任务中只列明一个操作，以及对应素材、时间段、执行角色、输出目录、预算和验收标准。此时仅核对方案，暂不派单。
+    input: {"required":true,"choices":["核对方案","停止"]}
+    branches:
+      - label: 核对方案
+        to: plan
+      - label: 停止
+        end: dropped
+
+  - id: plan
+    name: 核对操作范围
+    mode: auto
+    prompt: |
+      仅协调，禁止代做、代签、外发或发布。核对本机 tools/orca-bots/shared/policy.json、角色、主机与本轮用户授权，禁改模型、路由和 effort，禁用旧命令。
+      限当前确认的单项，禁串联。仅做只读检查。无权限或回执未到就停。缺证不得放行，需补充时用 waiting_for_user。
+      只读取当前需求与策略，不执行 handoff_to_bot，不派单或改动素材。列出本次唯一操作、唯一负责 Bot、版本、素材时间范围、输出新路径、回滚方式、成本上限和验收方法。多项需求需先由用户选定一项。不得默认套入正式门禁、自动调度或项目黑板。
+    branches:
+      - label: 范围已明确
+        to: confirm
+      - label: 范围冲突
+        to: scope
+
+  - id: confirm
+    name: 确认单次派单
+    mode: input
+    prompt: |
+      请确认上一步列出的唯一操作、执行角色和预算。此确认只授权本次执行，不含返修、覆盖源文件、外发、上传或发布。
+    input: {"required":true,"choices":["仅授权此项一次","修改范围","停止"]}
+    branches:
+      - label: 仅授权此项一次
+        to: execute
+      - label: 修改范围
+        to: scope
+      - label: 停止
+        end: dropped
+
+  - id: execute
+    name: 单项执行
+    mode: auto
+    prompt: |
+      仅协调，禁止代做、代签、外发或发布。核对本机 tools/orca-bots/shared/policy.json、角色、主机与本轮用户授权，禁改模型、路由和 effort，禁用旧命令。
+      限当前确认的单项，禁串联。仅在授权内以 handoff_to_bot 交接，限 1600 字节内的指针与增量。无权限或回执未到就停。缺证不得放行，需补充时用 waiting_for_user。
+      逐项核实本轮明确授权、唯一 Bot、项目与版本。先用 list_bots 确认目标，按本机策略仅派给用户已确认的单一角色。该 Bot 依策略用 start_session 隔离执行，保持渠道及 effort。
+      限用户批准的操作与预算。保留源文件，输出新版本并附核验结果。禁止自动返修、自动调度、写入生产黑板、上传或串联下一项。失败也要回报，重新执行须重新确认。
+    branches:
+      - label: 验收材料齐备
+        to: accept
+      - label: 需重新确认
+        to: plan
+
+  - id: accept
+    name: 人工验收
+    mode: input
+    prompt: |
+      请核对这一次的操作结果。返修或更换范围会回到单项确认，不会自动执行。
+    input: {"required":true,"choices":["本项完成","返修并重新确认","停止"]}
+    branches:
+      - label: 本项完成
+        end: done
+      - label: 返修并重新确认
+        to: plan
+      - label: 停止
+        end: dropped

@@ -1,0 +1,361 @@
+format: 2
+name: BotStack · 小说动画
+short_name: 小说动画
+description: 从选题、剧本、Flow 试听和分镜到定妆、动作与片场、动态样片、合成、双盲质检及封卷。可另选本地发布草稿。
+when: 用于已确定作品、集号、授权范围与工作目录的二维小说动画。
+limits:
+  send_back: 3
+steps:
+  - id: scope
+    name: 确认单集委托
+    mode: input
+    prompt: |
+      请确认作品、集号、本机项目、可用素材及授权、预算和可派单范围。选择委托后，制片可按本机策略分派本集制作与独立验收，每项批准仅对当前版本有效。发布草稿另选，禁止外发、上传或发布。
+    input: {"required":true,"choices":["确认本集委托","停止"]}
+    branches:
+      - label: 确认本集委托
+        to: pitch
+      - label: 停止
+        end: dropped
+
+  - id: pitch
+    name: G0a 备选方案
+    mode: auto
+    prompt: |
+      仅协调，禁止代做、代签、外发或发布。核对本机 tools/orca-bots/shared/policy.json、角色、主机与本轮用户授权，禁改模型、路由和 effort，禁用旧命令。
+      沿用本集工单，交 @producer 核验当前版本与前置签字。仅在授权内以 handoff_to_bot 交接，限 1600 字节内的指针与增量。无权限或回执未到就停。缺证不得放行，需补充时用 waiting_for_user。
+      由 @producer 确认本集使用 cinematic-2d-film。核对 list_bots 中的本机 handle。制片只统筹，所属 Bot 按策略用 start_session 分离 Worker，逐项核实模型、渠道与 effort，缺一停单。仅对在办单用 send_message 续办，不复制私有记忆。
+      制片接收各阶段原始证据。仅 @producer 依实际批准在 GATE.md 留用户原话、时间及版本，更新 plan/DECISIONS.md，并通过 tools/orca-bots/scripts/episode_state.py 带 --expected-rev 和 policyHash 更新 plan/STATE.json。冲突重读，退回时失效受影响的下游签字，禁止自动过门。
+      如本单授权调研，@research 按 W11a 创作者追踪、W11b 定量、W11c 内容分析、W11d 趋势综合分别出具来源与日期，限已有授权数据。无调研时注明证据空缺。
+      @audio 的 W1 核查可用 BGM 与授权。@writer 的 W2a、W2b、W2c 分别独立提案。制片逐项列明原作锚点、冲突与音乐匹配，推荐一个带编号的组合供用户选择。
+    next: pitch-choice
+
+  - id: pitch-choice
+    name: G0a 选提案与音乐
+    mode: input
+    prompt: |
+      本集按哪个提案与 BGM 组合继续？选择批准仅锁定本轮明确推荐的组合，换案请在退回时写明编号。
+    input: {"required":true,"choices":["批准推荐组合","调整提案","停止"]}
+    branches:
+      - label: 批准推荐组合
+        to: script
+      - label: 调整提案
+        to: pitch
+      - label: 停止
+        end: dropped
+
+  - id: script
+    name: G0b 剧本
+    mode: auto
+    prompt: |
+      仅协调，禁止代做、代签、外发或发布。核对本机 tools/orca-bots/shared/policy.json、角色、主机与本轮用户授权，禁改模型、路由和 effort，禁用旧命令。
+      沿用本集工单，交 @producer 核验当前版本与前置签字。仅在授权内以 handoff_to_bot 交接，限 1600 字节内的指针与增量。无权限或回执未到就停。缺证不得放行，需补充时用 waiting_for_user。
+      核对 G0a 选定组合与原话。请 @writer 的 W3 按原作锚点、时长、人物与禁改项提交剧本、来源定位、改编差异和版本。返修时保留旧版及差异，待独立复核。
+    next: canon
+
+  - id: canon
+    name: G0b 独立核文
+    mode: auto
+    prompt: |
+      仅协调，禁止代做、代签、外发或发布。核对本机 tools/orca-bots/shared/policy.json、角色、主机与本轮用户授权，禁改模型、路由和 effort，禁用旧命令。
+      沿用本集工单，交 @producer 核验当前版本与前置签字。仅在授权内以 handoff_to_bot 交接，限 1600 字节内的指针与增量。无权限或回执未到就停。缺证不得放行，需补充时用 waiting_for_user。
+      请 @writer 在与 W3 隔离的新会话交给 W4 核查原作、事实、台词归属、人物动机和禁改项。按位置列出偏差、证据及版本，未解决即退回。禁止由编剧本人自证。
+    options: {"review_of":["script"]}
+    branches:
+      - label: 核文通过
+        to: script-choice
+      - label: 剧本返修
+        to: script
+      - label: 重选提案
+        to: pitch
+
+  - id: script-choice
+    name: G0b 定稿
+    mode: input
+    prompt: |
+      请看本轮剧本和 W4 核文证据，是否锁定此版剧本？
+    input: {"required":true,"choices":["批准剧本","返修剧本","停止"]}
+    branches:
+      - label: 批准剧本
+        to: flow
+      - label: 返修剧本
+        to: script
+      - label: 停止
+        end: dropped
+
+  - id: flow
+    name: G0c-Flow 试听准备
+    mode: auto
+    prompt: |
+      仅协调，禁止代做、代签、外发或发布。核对本机 tools/orca-bots/shared/policy.json、角色、主机与本轮用户授权，禁改模型、路由和 effort，禁用旧命令。
+      沿用本集工单，交 @producer 核验当前版本与前置签字。仅在授权内以 handoff_to_bot 交接，限 1600 字节内的指针与增量。无权限或回执未到就停。缺证不得放行，需补充时用 waiting_for_user。
+      核对 G0b 签字。请 @audio 的 W5a 按锁定剧本与可用音源提供 Flow A/B 试听、时长、来源和文件校验值，给出差异。未获试听选择前不得定拍、拆镜或开工。
+    next: listen
+
+  - id: listen
+    name: G0c-Flow 试听签字
+    mode: input
+    prompt: |
+      请实际试听 A、B 后选择保留版本。未听清可要求重做，试听通过仅锁定音源和节奏。
+    input: {"required":true,"choices":["锁定 A","锁定 B","重做试听","停止"]}
+    branches:
+      - label: 锁定 A
+        to: animatic
+      - label: 锁定 B
+        to: animatic
+      - label: 重做试听
+        to: flow
+      - label: 停止
+        end: dropped
+
+  - id: animatic
+    name: G0c 分镜预演
+    mode: auto
+    prompt: |
+      仅协调，禁止代做、代签、外发或发布。核对本机 tools/orca-bots/shared/policy.json、角色、主机与本轮用户授权，禁改模型、路由和 effort，禁用旧命令。
+      沿用本集工单，交 @producer 核验当前版本与前置签字。仅在授权内以 handoff_to_bot 交接，限 1600 字节内的指针与增量。无权限或回执未到就停。缺证不得放行，需补充时用 waiting_for_user。
+      必须先由制片核实 G0c-Flow 试听签字、音源版本及校验值。@audio 的 W5b 锁定音轨与节拍表，@artist 的 W5c 据此提供镜号、帧范围、叙事锚点与带声 animatic。音源有变回试听，禁止静默替换。
+    branches:
+      - label: 预演就绪
+        to: story-choice
+      - label: 音源变化
+        to: flow
+
+  - id: story-choice
+    name: G0c 锁定分镜
+    mode: input
+    prompt: |
+      请核对预演中的镜头、拍点与叙事。定稿后才进入人物与画面设计。
+    input: {"required":true,"choices":["批准预演","修改分镜","重做试听","停止"]}
+    branches:
+      - label: 批准预演
+        to: look
+      - label: 修改分镜
+        to: animatic
+      - label: 重做试听
+        to: flow
+      - label: 停止
+        end: dropped
+
+  - id: look
+    name: G1 定妆样片
+    mode: auto
+    prompt: |
+      仅协调，禁止代做、代签、外发或发布。核对本机 tools/orca-bots/shared/policy.json、角色、主机与本轮用户授权，禁改模型、路由和 effort，禁用旧命令。
+      沿用本集工单，交 @producer 核验当前版本与前置签字。仅在授权内以 handoff_to_bot 交接，限 1600 字节内的指针与增量。无权限或回执未到就停。缺证不得放行，需补充时用 waiting_for_user。
+      确认 G0c 签字与分镜版本。@artist 的 W6a 交付人物造型、信物、比例、表情色卡和定妆视频，W6b 补齐环境光与空间参照。请制片列出需锁定的设计与风险。
+    next: look-choice
+
+  - id: look-choice
+    name: G1 定妆签字
+    mode: input
+    prompt: |
+      请看定妆视频及对照图。是否锁定本版人物、信物及场景基调？
+    input: {"required":true,"choices":["批准定妆","返修定妆","停止"]}
+    branches:
+      - label: 批准定妆
+        to: motion
+      - label: 返修定妆
+        to: look
+      - label: 停止
+        end: dropped
+
+  - id: motion
+    name: G2a 骨骼与动作
+    mode: auto
+    prompt: |
+      仅协调，禁止代做、代签、外发或发布。核对本机 tools/orca-bots/shared/policy.json、角色、主机与本轮用户授权，禁改模型、路由和 effort，禁用旧命令。
+      沿用本集工单，交 @producer 核验当前版本与前置签字。仅在授权内以 handoff_to_bot 交接，限 1600 字节内的指针与增量。无权限或回执未到就停。缺证不得放行，需补充时用 waiting_for_user。
+      核验 G1 已批准。请 @artist 的 W6a 交付造型、骨骼、信物和 MotionReel.mp4，附 RigCore 几何校验、3600 帧压力测试实测证据。请 @qa 独立评审运动连续性、穿帮和变形，禁止作者自评。无合格回执不可进入下一阶段。
+    branches:
+      - label: 独立评审通过
+        to: set
+      - label: 动作返修
+        to: motion
+      - label: 需修改定妆
+        to: look
+
+  - id: set
+    name: G2b 矢量片场
+    mode: auto
+    prompt: |
+      仅协调，禁止代做、代签、外发或发布。核对本机 tools/orca-bots/shared/policy.json、角色、主机与本轮用户授权，禁改模型、路由和 effort，禁用旧命令。
+      沿用本集工单，交 @producer 核验当前版本与前置签字。仅在授权内以 handoff_to_bot 交接，限 1600 字节内的指针与增量。无权限或回执未到就停。缺证不得放行，需补充时用 waiting_for_user。
+      核验 G2a 独立通过证据。请 @artist 的 W6b 交付矢量片场、光场、前中后景及 1/z 试摇。请 @qa 独立复核视差、遮挡、景深、边缘和光场，列出实看片段与版本。失败退回。
+    branches:
+      - label: 独立评审通过
+        to: samples
+      - label: 片场返修
+        to: set
+      - label: 动作返修
+        to: motion
+
+  - id: samples
+    name: G3 动态样片
+    mode: auto
+    prompt: |
+      仅协调，禁止代做、代签、外发或发布。核对本机 tools/orca-bots/shared/policy.json、角色、主机与本轮用户授权，禁改模型、路由和 effort，禁用旧命令。
+      沿用本集工单，交 @producer 核验当前版本与前置签字。仅在授权内以 handoff_to_bot 交接，限 1600 字节内的指针与增量。无权限或回执未到就停。缺证不得放行，需补充时用 waiting_for_user。
+      核验 G2a 的 MotionReel.mp4、RigCore 几何与 3600 帧压力测试，G2b 的矢量片场与 1/z 试摇，两门均需独立评审通过。缺项退回对应门，禁止先做全片。
+      请 @artist 的 W6c 按已签分镜组装 3–5 段动态样片，提交实拍点、抽条、光场与素材版本。
+    branches:
+      - label: 样片就绪
+        to: sample-review
+      - label: 退回 G2a
+        to: motion
+      - label: 退回 G2b
+        to: set
+
+  - id: sample-review
+    name: G3 独立验片
+    mode: auto
+    prompt: |
+      仅协调，禁止代做、代签、外发或发布。核对本机 tools/orca-bots/shared/policy.json、角色、主机与本轮用户授权，禁改模型、路由和 effort，禁用旧命令。
+      沿用本集工单，交 @producer 核验当前版本与前置签字。仅在授权内以 handoff_to_bot 交接，限 1600 字节内的指针与增量。无权限或回执未到就停。缺证不得放行，需补充时用 waiting_for_user。
+      由 @qa 在独立会话实际观看 3–5 段样片及抽条，核对动作、视差、叙事和音画拍点，附时间码、缺陷及结论。禁止仅凭截图或作者声明放行。
+    options: {"review_of":["samples"]}
+    branches:
+      - label: 独立评审通过
+        to: sample-choice
+      - label: 样片返修
+        to: samples
+      - label: 重做分镜
+        to: animatic
+
+  - id: sample-choice
+    name: G3 样片签字
+    mode: input
+    prompt: |
+      请实看动态样片和抽条，核对独立评审意见。批准将锁定此版光场和合成基准，原话记入 GATE.md。
+    input: {"required":true,"choices":["批准本版样片","返修样片","停止"]}
+    branches:
+      - label: 批准本版样片
+        to: master
+      - label: 返修样片
+        to: samples
+      - label: 停止
+        end: dropped
+
+  - id: master
+    name: G4 全片合成
+    mode: auto
+    prompt: |
+      仅协调，禁止代做、代签、外发或发布。核对本机 tools/orca-bots/shared/policy.json、角色、主机与本轮用户授权，禁改模型、路由和 effort，禁用旧命令。
+      沿用本集工单，交 @producer 核验当前版本与前置签字。仅在授权内以 handoff_to_bot 交接，限 1600 字节内的指针与增量。无权限或回执未到就停。缺证不得放行，需补充时用 waiting_for_user。
+      先核实 GATE.md 中 G3 用户原话签字、样片版本和独立评审通过证据。@artist 的 W6c 沿用 G3 光场，串行占用 GPU 合成全片。@audio 的 W7 完成音效与混音，W5b 核对母带瞬态、ROOM 和节拍。不得替换光场或已锁定音源。
+      请 @qa 实看全片动态、实听混音，回传母带路径、校验值、音画问题时间码及复核意见。
+    branches:
+      - label: 全片复核通过
+        to: verify
+      - label: 合成返修
+        to: master
+      - label: 光场变更
+        to: samples
+      - label: 音源变更
+        to: flow
+
+  - id: verify
+    name: G5 技术预检
+    mode: auto
+    prompt: |
+      仅协调，禁止代做、代签、外发或发布。核对本机 tools/orca-bots/shared/policy.json、角色、主机与本轮用户授权，禁改模型、路由和 effort，禁用旧命令。
+      沿用本集工单，交 @producer 核验当前版本与前置签字。仅在授权内以 handoff_to_bot 交接，限 1600 字节内的指针与增量。无权限或回执未到就停。缺证不得放行，需补充时用 waiting_for_user。
+      请 @qa 的 W9 按策略运行当前项目验收脚本，提交版本、返回码、指标、母带校验值及容器回读证据。不合格退回 G4。只做预检，不封卷。
+    options: {"review_of":["master"]}
+    branches:
+      - label: 脚本通过
+        to: watch
+      - label: 预检失败
+        to: master
+
+  - id: watch
+    name: G5 独立观片
+    mode: auto
+    prompt: |
+      仅协调，禁止代做、代签、外发或发布。核对本机 tools/orca-bots/shared/policy.json、角色、主机与本轮用户授权，禁改模型、路由和 effort，禁用旧命令。
+      沿用本集工单，交 @producer 核验当前版本与前置签字。仅在授权内以 handoff_to_bot 交接，限 1600 字节内的指针与增量。无权限或回执未到就停。缺证不得放行，需补充时用 waiting_for_user。
+      请 @qa 将 W8b 放入全新只读盲审会话，仅给匿名成片及必要播放条件。禁读源码、剧本、项目上下文、作者说明、历史记忆及他人评语。实际完整播放，先密封观感、时间码和疑点。回执仅含匿名成片标识与报告指针，不泄露给 W8a。
+    options: {"review_of":["master"]}
+    next: audit
+
+  - id: audit
+    name: G5 独立证伪
+    mode: auto
+    prompt: |
+      仅协调，禁止代做、代签、外发或发布。核对本机 tools/orca-bots/shared/policy.json、角色、主机与本轮用户授权，禁改模型、路由和 effort，禁用旧命令。
+      沿用本集工单，交 @producer 核验当前版本与前置签字。仅在授权内以 handoff_to_bot 交接，限 1600 字节内的指针与增量。无权限或回执未到就停。缺证不得放行，需补充时用 waiting_for_user。
+      请 @qa 为 W8a 单开只读盲审会话，仅给同一匿名成片。禁读源码、剧本、项目上下文、作者说明、历史记忆、W8b 报告及其他评语。独立定位反例与时间码并先封存。两份结论齐备后才由制片合并，核实两人实看同一版本。任一不通过即按缺陷返修并重新双盲。
+    options: {"review_of":["master","watch"]}
+    branches:
+      - label: 双盲通过
+        to: accept
+      - label: 合成返修
+        to: master
+      - label: 样片返修
+        to: samples
+      - label: 剧本返修
+        to: script
+
+  - id: accept
+    name: G5 成片签字
+    mode: input
+    prompt: |
+      请查看成片、验收脚本、容器回读和两份盲审结果。是否签字授权质检封卷？本次批准不含上传或发布。
+    input: {"required":true,"choices":["批准封卷","退回合成","退回样片","停止"]}
+    branches:
+      - label: 批准封卷
+        to: archive
+      - label: 退回合成
+        to: master
+      - label: 退回样片
+        to: samples
+      - label: 停止
+        end: dropped
+
+  - id: archive
+    name: G5 封卷
+    mode: auto
+    prompt: |
+      仅协调，禁止代做、代签、外发或发布。核对本机 tools/orca-bots/shared/policy.json、角色、主机与本轮用户授权，禁改模型、路由和 effort，禁用旧命令。
+      沿用本集工单，交 @producer 核验当前版本与前置签字。仅在授权内以 handoff_to_bot 交接，限 1600 字节内的指针与增量。无权限或回执未到就停。缺证不得放行，需补充时用 waiting_for_user。
+      由制片核实 GATE.md 中 G5 用户原话签字与母带校验值。仅 @qa 的 W9 可在脚本通过、独立双盲通过、容器回读与签字全部匹配后封卷。核查版本一致性、交付清单和归档回读，保留旧版本。不得将归档视作发布许可。
+    branches:
+      - label: 封卷已核实
+        to: draft-choice
+      - label: 版本变化
+        to: master
+
+  - id: draft-choice
+    name: 可选发布草稿
+    mode: input
+    prompt: |
+      是否委托宣发根据已封卷母带制作本地草稿？不会上传、外发或发布。
+    input: {"required":true,"choices":["仅完成封卷","制作本地草稿"]}
+    branches:
+      - label: 仅完成封卷
+        end: done
+      - label: 制作本地草稿
+        to: draft
+
+  - id: draft
+    name: 本地宣发材料
+    mode: auto
+    prompt: |
+      仅协调，禁止代做、代签、外发或发布。核对本机 tools/orca-bots/shared/policy.json、角色、主机与本轮用户授权，禁改模型、路由和 effort，禁用旧命令。
+      沿用本集工单，交 @producer 核验当前版本与前置签字。仅在授权内以 handoff_to_bot 交接，限 1600 字节内的指针与增量。无权限或回执未到就停。缺证不得放行，需补充时用 waiting_for_user。
+      核实本次明确的本地草稿委托与封卷版本。仅 @promo 的 W10a 选帧、W10b 制作封面、W10c 编写标题与文案，附素材权属和来源。W10d 上传岗位禁用，不登录平台、不上传、不外发、不发布。只交本地草稿路径。
+    next: draft-check
+
+  - id: draft-check
+    name: 确认本地草稿
+    mode: input
+    prompt: |
+      请核对本地草稿。选择保留只结束本次工作，实际发布需要另行明确授权。
+    input: {"required":true,"choices":["保留草稿","返修草稿","结束并保留封卷"]}
+    branches:
+      - label: 保留草稿
+        end: done
+      - label: 返修草稿
+        to: draft
+      - label: 结束并保留封卷
+        end: done

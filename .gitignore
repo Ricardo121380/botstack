@@ -1,5 +1,7 @@
 .local-audit/
 .orca/
 node_modules/
+__pycache__/
+*.pyc
 .DS_Store
 .env*
