@@ -1,18 +1,31 @@
-# Verification · v0.7.0
+# Verification · v0.8.2 (Kettu 0.2.0)
+
+[measured] Three-package monorepo (`@botstack/core` `0.8.2`, `@botstack/orca` `0.8.2`, `@botstack/kettu` `0.2.0`) verified on Node 24+ and Python 3. These checks verify the pure core library, Orca plugin & standalone pack, Kettu runtime/plugin/workflows, Hindsight project memory integration, mutation controls, and tracked-file privacy hygiene. Installation never applies a role map, edits a bot, or establishes a team-wide productivity gain.
+
+|Boundary|Observation|How to repeat|
+|---|---|---|
+|Core (`@botstack/core`)|Strict `tsc -p packages/core/tsconfig.json` passes. **28** portable tests pass across `core-decoupling`, `delivery`, and `purity` (enforcing zero `orca`/`@botstack/orca`/`node:sqlite`/`node:child_process` imports and zero Orca wording across all 32 modules). All 4 offline numerical/delivery replays pass.|`npm run check -w @botstack/core`, `npm run test:core`, `node scripts/replay.mjs && node scripts/replay-budget.mjs && node scripts/replay-scoped.mjs && node scripts/replay-delivery.mjs`|
+|Orca (`@botstack/orca`)|Portable (`tsconfig.ci.json`) and host (`tsconfig.json`) TypeScript checks pass; inline MCP launcher matches `packages/orca/scripts/launcher.cjs`. **90** portable tests pass across 11 suites (including single front desk, `handoffGuard` launch/orchestration/inline/file-spec checks, `mediaGuard`, `policyForBot`, 12-scenario Hindsight memory integration with 6 negative controls, and standalone pack verification). Standalone `pack.mjs` bundles 17 Orca + 29 core files with zero `@botstack/*` specifiers remaining; stdio `smoke.mjs` verifies version `0.8.2` and **14** tools.|`npm run check -w @botstack/orca`, `npm run host`, `node packages/orca/scripts/manifest.mjs --check`, `npm run test:orca`, `node packages/orca/scripts/smoke.mjs`, `npm run pack:orca -- <empty-dir>`|
+|Kettu (`@botstack/kettu` `0.2.0`)|**29** Node tests (`runtime/runtime.test.mjs` 9, `test/desk.test.mjs` 3, `test/plugin.test.mjs` 7, `test/workflows.test.mjs` 10 covering `bs-novel` 26 steps, `bs-pixel` 13, `bs-lab` 6, `bs-manual` 5 and cut-set bypass proofs) + **7** Python `unittest` tests (`test_preflight.py`, `test_policy_sync.py`) pass (**36** total; 26 portable without local `@kettuai/plugin-api`). Zero-patch `runtime/build.mjs` verifies zero Orca/`node:sqlite`/`node:child_process` strings in the packed `runtime-0.2.0/` bundle; TS `history-replay.ts` and Python `history.py` match byte-for-byte.|`npm run test:kettu`, `node --check packages/kettu/sh.kettu/ui/app.mjs`, `npm run pack:kettu -- <empty-dir> --plugin`|
+|Mutation controls|**37** isolated mutants across **9** suites (`packages/core/test/delivery.test.mjs`, `packages/orca/test/{core,adoption,budget,memory,roles,workflow,v08-single-front-desk,v08-memory-integration}.test.mjs`) each produce `0 → 1 → 0` with named `ERR_ASSERTION` failures, covering delivery/review invariants, blind isolation (`BLIND_ISOLATED`), 0ms tombstones, cross-project boundaries, snippet caps, `handoffGuard` (prompts + inline CLI + task specs), `mediaGuard`, and `policyForBot`.|`npm run mutate`|
+|Privacy hygiene|**1** automated repository gate (`test/hygiene.test.mjs`) scans all tracked non-image files (including `packages/kettu/`) and asserts zero personal home paths, external volume paths, Tailscale IPs, private key headers, or private studio names.|`node --test test/hygiene.test.mjs` (included in `npm test`, **155** total checks)|
+|Unified CI|`.github/workflows/ci.yml` runs **4** independent jobs on Ubuntu + Node 24 (+ Python 3.12): `core` (typecheck, core tests, 4 replays), `orca` (typecheck, manifest check, orca tests, `smoke.mjs`, standalone `pack:orca`, 37-mutant `mutate`), `kettu` (runtime, workflow, and Python tests, UI syntax check, standalone `pack:kettu`, plus `jsconfig` tsc and sandbox tests when `@kettuai/plugin-api` is available), and `hygiene`.|Inspect [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)|
+
+## Historical verification · v0.7.0
 
 [measured] Local candidate on macOS with Orca 1.4.322, Host API 1.10 and Node 25.9.0. These checks cover the plugin and the behavior of isolated fixtures. Installation does not apply a role map, edit a bot or establish a team-wide productivity gain.
 
 |Boundary|Observation|How to repeat|
 |---|---|---|
-|Worker and UI|The native test runner passed 119 tests. Both TypeScript configurations passed. Orca rendered 13 panel scenarios. Dark and light screenshots cover seven synthetic scenes at 390 px and four at 310 px.|Run the commands in the [development guide](../README.md#develop) and select a scenario in the [panel checks](../src/panel.check.ts).|
+|Worker and UI|The native test runner passed 119 tests. Both TypeScript configurations passed. Orca rendered 13 panel scenarios. Dark and light screenshots cover seven synthetic scenes at 390 px and four at 310 px.|Run the commands in the [Orca package guide](../packages/orca/README.md) and select a scenario in the [panel checks](../packages/orca/src/panel.check.ts).|
 |Offline controls|91 portable tests passed. Each of 26 mutations changed a passing assertion to a named failure and passed again after restoration.|Run `npm test`, `npm run mutate` and `node scripts/replay-delivery.mjs`.|
 |Host|The live worker returned a roster, role directory, read-only activity and revision-bound drafts. Invalid IDs and changed revisions failed. The hook harness preserved manual input, denied protected edits and received a workspace event.|Use the [workflow checks](WORKFLOWS.md) in a development workspace. A hook simulation cannot prove injection into a native Bot Chat.|
-|Companion|Four independent stdio sessions covered 41 requests. Full, coordination, verification and writing profiles listed 13, 7, 4 and 2 tools. The verification view omitted the full state. A restricted call and a stale state did not yield a valid dispatch.|Use `node scripts/smoke.mjs` for the portable subset and [profile checks](ROLLOUT.md) for a configured workspace.|
+|Companion|Four independent stdio sessions covered 41 requests. Full, coordination, verification and writing profiles listed 13, 7, 4 and 2 tools (expanded to 14, 8, 4 and 3 in `v0.8.0` with `project_context`). The verification view omitted the full state. A restricted call and a stale state did not yield a valid dispatch.|Use `node packages/orca/scripts/smoke.mjs` for the portable subset and [profile checks](ROLLOUT.md) for a configured workspace.|
 |Media|On a 750-frame fixture the measured offsets were 0, 0, 0 frames. Replacing the corrected track with the original gave 0, −8, −5. Restoration returned 0, 0, 0. The receipt allowed review and kept approval false.|Run `node scripts/media-probe.mjs` with FFmpeg. The [measurement checks](DELIVERY.md#check-an-export) also reject empty samples and changed artifacts.|
 
 [measured] A slow inventory initially delayed a seven-day usage request to 23.94 seconds. The new four-second budget only applies to tool discovery inside Usage. With seven synthetic entries and three concurrent slow CLI processes, all three processes received cancellation, no late result was accepted and all seven states remained unknown. Setup can still run the full check.
 
-## Matched role trial
+### Matched role trial
 
 [measured] Seven local roles answered one fictional case each in a fresh chat before and after a reviewed configuration change. Each pair used the same model and effort. Four separate cross-provider judging sessions reviewed anonymized answers on five binary criteria, reversing the presentation order. The threshold required at least 80/100, no decline and both critical criteria in each order. Five of seven pairs met it. Mean scores moved from 91.4 to 92.9. Direct replies to the originating request rose from five to six. One answer remained in the specialist chat in both rounds.
 
@@ -20,7 +33,7 @@
 
 [measured] Explicit skill readers stayed at two of seven. Roles with recorded companion calls went from one to zero. Original tasks did not ask for those tools. No general rollout benefit was established. Owner time, cost per accepted job and handoff reduction need comparable completed jobs. A single case per role, a fixed before/after order and repeated prompts limit causal conclusions. Names, prompts, chat IDs, business records and responses stay outside the repository.
 
-## Short writing tasks
+### Short writing tasks
 
 [measured] Isolated ACP author sessions used fictional prompts, no companion tools and the same model and effort inside each pair. Two fresh judge sessions per batch received anonymized answers and five binary criteria. The second presentation reversed the first. Each score is the mean percentage over both presentations. Token counts sum input, output, cached reads and cached writes. Judge usage is excluded. Cached reads can have a different price.
 

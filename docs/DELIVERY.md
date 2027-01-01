@@ -1,10 +1,10 @@
-# A smaller front desk for an Orca team
+# A single front desk for a BotStack team
 
-Keep the owner's choices in one place. Assign each editable output to one person, let specialists work independently and keep the person who reviews the export separate from its authors. Installation never changes team membership or a bot's home directory.
+Keep the owner's choices in one place. Since `v0.8.0`, BotStack defaults to a **strict single front desk**: only `coordinator` faces the owner daily, while `publishing`, `research`, `artist` and `audio` work in the `specialist` background lane, `judge` stays `independent` and `writer` stays `on-demand`. Assign each editable output to one person, let specialists work independently and keep the person who reviews the export separate from its authors. Installation never changes team membership or a bot's home directory.
 
 ## Choose a desk
 
-Read local IDs with `orca bot list --json`. In your private workspace policy, add a `bots` object alongside any existing rules. Use the current `policyPath` setting or the [workspace policy locations](../README.md#workspace-policy-and-shared-state). A change to the policy contents changes the policy fingerprint. Reconcile shared state through your normal authorized workflow before using it.
+Read local IDs with `orca bot list --json` (or map Kettu Bot IDs in `ROLES.json`). In your private workspace policy, add a `bots` object alongside any existing rules. Use the current `policyPath` setting or the [workspace policy locations](ARCHITECTURE.md#policy-continuation-and-replay). A change to the policy contents changes the policy fingerprint. Reconcile shared state through your normal authorized workflow before using it.
 
 ```json
 {
@@ -20,17 +20,17 @@ Read local IDs with `orca bot list --json`. In your private workspace policy, ad
 }
 ```
 
-The keys are arbitrary. Replace the example IDs locally. The same ID in two entries is ambiguous and the worker ignores both. Unknown roles, missing IDs and remote bots never enter a folded group. With no mapped front desk, the entire inbox stays visible. Direct messages, tab order and native notifications stay under Orca's control.
+By default, `frontDeskRoles(policy)` returns `{"coordinator"}` only, folding `publishing` and `research` into the `specialist` lane. To opt specific teams back into multiple front desks, set an explicit `frontDesks` array of 1–7 unique valid roles in `policy.json` (for example `"frontDesks": ["coordinator", "publishing"]`). The keys under `bots` are arbitrary; replace the example IDs locally. The same ID in two entries is ambiguous and ignored. Unknown roles, missing IDs and remote bots never enter a folded group. With no mapped front desk, the entire inbox stays visible. Direct messages, tab order and native notifications stay under host control.
 
-|Role|Responsibility|Possible starting point in Manage|
-|---|---|---|
-|coordinator|Own the brief and the integrated result. Draft minor changes inline. Group related choices for the owner.|delivery-lead and the coordination profile when shared state is available|
-|publishing|Prepare options and check authorization and access before public release.|release-review and optionally ketchup-brief|
-|research|Test source independence and distinguish observation from attribution.|reframe-sharpen|
-|writer|Write formal or substantial copy, or provide an independent story read.|story-edit and optionally the two-tool writing profile|
-|artist|Check staging, camera continuity, asymmetry and frames around a cut.|shot-continuity|
-|audio|Recalculate offsets and check the actual export against reference events.|sound-sync|
-|judge|Independently inspect the blind delivery package. Report evidence and gaps.|independent-review, optionally the verification profile|
+|Role|Default lane|Responsibility|Possible starting point in Manage|
+|---|---|---|---|
+|coordinator|`front`|Own the brief and the integrated result. Draft minor changes inline. Group related choices for the owner and route non-approval replies back to specialists.|delivery-lead and the `coordination` profile (8 tools)|
+|publishing|`specialist`|Prepare options and check authorization and access before public release.|release-review and optionally `publishing` profile (3 tools) / ketchup-brief|
+|research|`specialist`|Test source independence and distinguish observation from attribution.|reframe-sharpen and optionally `research` profile (3 tools)|
+|writer|`on-demand`|Write formal or substantial copy, or provide an independent story read.|story-edit and optionally `writing` profile (3 tools)|
+|artist|`specialist`|Check staging, camera continuity, asymmetry and frames around a cut.|shot-continuity and `evidence` profile (2 tools)|
+|audio|`specialist`|Recalculate offsets and check the actual export against reference events.|sound-sync and `evidence` profile (2 tools)|
+|judge|`independent`|Independently inspect the blind delivery package. Report evidence and gaps. No project memory access.|independent-review and `verification` profile (4 tools)|
 
 For a short, self-contained line, keep the lead free of optional writing skills. Route preserves explicit tool requests, formal work and verification boundaries. Start with the smallest useful change. Check tool discovery and actual calls in a fresh chat. Use an isolated before-and-after trial for each change. Retire a skill only after preserving its original content and obtaining approval. [Profiles and rollback](ROLLOUT.md) describes available controls. BotStack never uses tool-call frequency as a quality score.
 
@@ -45,11 +45,13 @@ Choose **Adoption → Flow** for a rolling 1, 7 or 30 day window. Expand **Activ
 |Owner replies|Distinct recorded owner answer request IDs per current card owner. One answer can cover several questions. Free chat and unlogged decisions are outside this count.|
 |Questions per ask|Counts the recorded array entries and asks with multiple questions. Missing or empty arrays are marked unknown. A bundled question does not imply authorization.|
 |Asks, cards and completions|Recorded question events, distinct cards with replies and distinct cards entering done. Reopens count done → working transitions.|
-|Handoffs|Local bot-to-bot handoff requests. Self messages, questions and external peers are excluded. Only retained nonempty bodies enter the character median.|
+|Handoffs|Local bot-to-bot handoff requests. Self messages, questions and external peers are excluded. Retained nonempty bodies report `medianChars`, UTF-8 `medianBytes`, `p95Bytes`, and `over1600` (count exceeding the 1,600-byte handoff budget).|
+|Front-desk wakeup|Counts background-to-front-desk returns (`backgroundReturns`), completed coordinator wake-ups (`coordinatorWoken`), `unawakened` returns (explicit `unanswered` or open `>=15` minutes), and `medianWakeSeconds`.|
+|Receiver reads|Counts successful non-root `read_file` / `read` / `view_file` tool calls across up to 500 sessions (`sessions`, `totalReads`, `medianPerSession`) to spot handoffs that forced repeated file rereads.|
 |Delay|Median and longest time to a recorded answer. Unanswered notices and unresolved requests are separate. Open requests older than one hour are flagged.|
 |Quick repeat|Same root, sender and recipient within two minutes. A repeat may be intentional. A no-progress count requires independent comparison of the result.|
 |Work linked to cards|Explicit dispatch links joined to dispatch receipts. A recorded retry may succeed. Missing receipts and capped scans reduce coverage. Review rows rank retries, failures, replies and dispatch count.|
-|Read runs|Fetches automation history on demand. Deduplicates run IDs per automation, groups by current bot and a workspace fingerprint and shows up to eight groups. Only reported usage and valid estimates contribute to their respective totals.|
+|Read runs & precheck savings|Fetches automation history on demand, deduplicating run IDs per automation and grouping by current bot and workspace fingerprint. `precheckSavings` computes `skipRate` and estimates saved tokens strictly from groups that have both skips and measured `known` run tokens (otherwise `null`).|
 
 Both journal scans have a 50,000-row budget for handoff or dispatch-link history. Run history is capped at 100 pages per automation. Missing stores, incomplete links and inaccessible history are shown separately. Context estimates, known run tokens and estimated costs answer different questions. The host may prune old messages and change the observable denominator. The dashboard cannot reconstruct complete per-delivery billing from those data.
 
@@ -58,7 +60,7 @@ Both journal scans have a 50,000-row budget for handoff or dispatch-link history
 1. Enter an assignment in **Plan → Route**. English and Chinese goals can carry an explicit bracketed role, for example `[audio]`. Mixed assignments can remain unassigned. Use the existing authorized recipient when the route is uncertain.
 2. If the active local workspace is a chat folder, use **Read shared projects** in Plan. An absolute policy at the root or in `tools/orca-bots/shared` must resolve to a single separately registered local workspace. Neither symlinked policies nor panel-supplied paths qualify. This switches only the project list for the running worker. **Use current workspace** switches back. Changing workspaces resets the selection. In **Episode blackboards** choose **Draft from this revision**. The worker requires a current policy and a matching decision projection. Fill in the change, allowed scope, locks, required evidence and stop condition. Mark a formal, complex or independent writing assignment explicitly. **Preview delta** returns a draft only.
 3. Keep the state reference and digest together. Before dispatch, run `dispatch_validate` with the draft text and the same `projectDir`, `expectedRev`, `policyHash` and `stateDigest`. Reload decisions and locked assets on the receiving side. A changed compact projection invalidates the digest even if the revision stayed constant. Two matching prior work fingerprints and an unchanged current fingerprint stop another attempt.
-4. Use **Plan → Report** for the specialist's return. Keep revision, artifact, change, measured coverage, evidence, blocker and next step in one note. **Choices** groups only ordinary preferences with the same project, owner, stage and revision. Each approval remains a separate action.
+4. Use **Plan → Report** for the specialist's return (`returnNote`). Keep revision, artifact, change, measured coverage, evidence, blocker and next step in one note. **Choices** (`batchDecisions`) groups ordinary `kind: "choice"` items sharing `project`, `owner`, `gate`, `revision` and optional `task`, deduplicating cross-specialist choices by `decisionId` (or normalized `question`), recording `sources` and `duplicatesMerged`, and flagging `conflict: true` with `alternatives` whenever specialists propose different recommendations. Each `kind: "approval"` remains isolated (`duplicatesMerged: 0`) and never merges. Use `routeDecisionReply` to fan out an owner's non-approval choices back to background roles with revision and `policyHash` checks; `routeDecisionReply` hard-refuses `kind: "approval"` and front-desk targets (`readbackRequired: true`, `dispatched: false`, `approved: false`).
 
 The coordination MCP profile supports `episode_read` followed by `checkpoint_propose` with `projectDir` and a `handoff` object. The fields match the example below except for `state`, which the worker resolves. An offline draft does not access a workspace and cannot establish freshness. A digest binds the sanitized compact state. Files outside that projection require separate checks. Verify media bytes separately. Sending, editing a master and approving a release always require their own authority.
 
@@ -70,7 +72,7 @@ JSON
 
 A judge receives a blind package reference without the state path. The verification profile projects a limited media list. Review filenames and text for identifying details before sharing. Provide only authorized material. A path filter cannot establish that two people reviewed independently.
 
-`draft_report` accepts a background role, `revision` and `expectedRevision`, current and expected SHA-256 strings under `artifact` and `expectedArtifact`, `status` (checked, proposed or blocked), `change`, `observed`, `evidence`, `blocker` and `next`. Use null for an unknown observation count or no blocker. A claim of checked work with zero observations is blocked. A proposal stays a proposal. Both directions have a 1,600-byte ceiling.
+`draft_report` (`returnNote` in `packages/core/src/delivery.ts`) accepts a background role, `revision` and `expectedRevision`, current and expected SHA-256 strings under `artifact` and `expectedArtifact`, `status` (`checked`, `proposed` or `blocked`), `change`, `observed`, `evidence`, `blocker` and `next`, plus optional v0.8 binding and wake-up fields: `project`, `task`, `policyHash`, `expectedPolicyHash` (a mismatch adds `'Policy hash mismatch'` and blocks), `decisionId`, `receiptId`, `deliveryMode` (`'reply'` or `'handoff'`, returned as `wakeMode`, default `'reply'`), and `wakeCoordinator` (boolean returned as `wakeRequired`, default `true`). Use `null` for an unknown observation count or no blocker. A claim of `checked` work with zero observations is blocked. A proposal stays a proposal. Both handoffs and return notes enforce a 1,600-byte UTF-8 ceiling.
 
 ## Check a reply
 
@@ -97,7 +99,7 @@ node scripts/check.mjs check_return <<'JSON'
 JSON
 ```
 
-Use 1–16 variants, 0–16 lines and 0–16 actions per variant, with at least one line or action. Each string is a single entry of up to 500 UTF-16 code units. The checker normalizes width and case for literal matching in lines and actions. It rejects duplicate variants even if the cue differs. A reviewer still needs to spot compound actions, judge meaning, inspect references and obtain actual approval. These checks do not send messages, execute probes, run a model or sign a decision.
+Use 1–16 variants, 0–16 lines and 0–16 actions per variant, with at least one line or action, and up to **32** forbidden phrases (`<= 80` UTF-16 code units each, enforced in `packages/core/src/review.ts`). Each entry string is a single line of up to 500 UTF-16 code units. The checker normalizes width and case for literal matching in lines and actions. It rejects duplicate variants even if the cue differs. A reviewer still needs to spot compound actions, judge meaning, inspect references and obtain actual approval. These checks do not send messages, execute probes, run a model or sign a decision.
 
 ## Check an export
 
@@ -112,15 +114,16 @@ Every position uses the original timeline. Insert at the start frame. A negative
 
 |Command|What it checks|
 |---|---|
-|`check_media`|[Measurement schema](../src/measurements.ts). Freeze revision, artifact digest, probe hash, minimum samples, size, dimensions, frame rate, duration and audio presence. Supply before and after file hashes, exit code and a version 1.0 report with media and sampled frame count.|
-|`screen_export`|[Screening schema](../src/media.ts). Require blind review by a different identity. Every required probe must match revision and artifact, with nonzero coverage, zero failures and a matching probe hash across a named failing control and restored run.|
-|`batch_decisions`|[Choice schema](../src/delivery.ts). Accept 1–64 choices. Supply a recommendation, question and explicit kind for each one.|
+|`check_media`|[Measurement schema](../packages/core/src/measurements.ts). Freeze revision, artifact digest, probe hash, minimum samples, size, dimensions, frame rate, duration and audio presence. Supply before and after file hashes, exit code and a version 1.0 report with media and sampled frame count.|
+|`screen_export`|[Screening schema](../packages/core/src/media.ts). Require blind review by a different identity. Every required probe must match revision and artifact, with nonzero coverage, zero failures and a matching probe hash across a named failing control and restored run.|
+|`batch_decisions`|[Choice schema](../packages/core/src/delivery.ts). Accept 1–64 choices. Groups ordinary choices by `project`, `owner`, `gate`, `revision` and optional `task`, deduplicating by `decisionId` (or normalized question) and flagging conflicting recommendations; `approval` items never merge.|
+|`route_decision_reply`|[Reply routing schema](../packages/core/src/delivery.ts). Accepts 1–32 ordinary decisions (`kind: "choice"`), verifies `revision` and `policyHash`, rejects `kind: "approval"` and front-desk targets, and emits per-target routing instructions (`readbackRequired: true`, `dispatched: false`).|
 
-Timing tolerates no overlap between edits. Media metadata tolerates 0.001 fps and 0.001 seconds of rounding. Consistent metadata cannot establish timing, licensing or artistic quality. The worker accepts supplied data and never executes an arbitrary probe command. The [portable fixtures](../test/delivery.test.mjs) include complete and broken examples.
+Timing tolerates no overlap between edits. Media metadata tolerates 0.001 fps and 0.001 seconds of rounding. Consistent metadata cannot establish timing, licensing or artistic quality. The worker accepts supplied data and never executes an arbitrary probe command. The [portable fixtures](../packages/core/test/delivery.test.mjs) include complete and broken examples.
 
 ## Measure a rollout
 
-Freeze task definitions, samples, scope, models, effort, authority and thresholds before a trial. Match by an opaque task digest. Count interventions once per decision, track unchanged work using result fingerprints and keep all retries in the totals. Require a new independent review of each final artifact. Use `node scripts/check.mjs compare_outcomes` with baseline and candidate arrays of [matched samples](../src/outcomes.ts).
+Freeze task definitions, samples, scope, models, effort, authority and thresholds before a trial. Match by an opaque task digest. Count interventions once per decision, track unchanged work using result fingerprints and keep all retries in the totals. Require a new independent review of each final artifact. Use `node scripts/check.mjs compare_outcomes` with baseline and candidate arrays of [matched samples](../packages/core/src/outcomes.ts).
 
 |Target|Required observation|
 |---|---|

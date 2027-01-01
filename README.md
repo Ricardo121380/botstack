@@ -1,185 +1,220 @@
 # BotStack
 
-An Orca sidebar for teams of bots. Bring owner decisions to the front, hand off only the change and check the evidence behind a delivery. The panel runs locally without background model calls. Optional live evaluation uses your existing provider account.
+A local-first multi-agent orchestration, policy guardrail, project memory, and delivery-verification toolkit for teams of bots — organized as a **3-package monorepo** (`v0.8.2` core/Orca, `0.2.0` Kettu).
+
+Bring owner decisions to a single front desk, hand off only the revision-bound delta (`<=1,600 B` UTF-8), keep project memory human-gated and blind-review isolated, and verify delivery evidence without background model calls.
+
+## Monorepo packages
+
+| Package | Version | Role & highlights | Guide |
+| --- | --- | --- | --- |
+| [`@botstack/core`](packages/core/README.md) (`packages/core`) | `0.8.2` | Pure, zero-runtime-dependency TypeScript domain library (32 modules). Zero host/Orca/`node:sqlite`/`node:child_process` imports. Exports `createMcpServer` (12 core read-only tools), policy hashing/linting, episode projection & `decisionRepair` replay, Hindsight memory store/context, delivery/review checks, 14 bilingual playbooks, and evaluation gates. | [Core README](packages/core/README.md) |
+| [**BotStack for Kettu**](packages/kettu/README.md) (`packages/kettu`) | `0.2.0` | **Primary Kettu edition.** Native 6-page Desk UI (`inbox`, `team`, `board`, `memory`, `flow`, `plan`), 6 strict role-scoped MCP launchers (`coordination`, `writing`, `verification`, `publishing`, `evidence`, `research`), Hindsight memory management, 4 format-2 YAML workflows (`bs-novel` 26 steps, `bs-pixel` 13, `bs-lab` 6, `bs-manual` 5), Python host companions (`bridge.py`, `preflight.py`, `inspection.py`, `history.py`, `policy_sync.py`, `stage.py`), and zero-patch `runtime/build.mjs`. | [Kettu README](packages/kettu/README.md) |
+| [**BotStack for Orca**](packages/orca/README.md) (`packages/orca`) | `0.8.2` | **Legacy / independent Orca sidebar plugin.** Trusted-worker plugin with 5 lifecycle hooks (`handoffGuard`, `mediaGuard`, `policyGuard`, `saveGuard`, etc.), 14 read-only MCP tools across 8 profiles, local SQLite Adoption/Flow/Pressure telemetry, preview-gated Manage mutations, and a zero-workspace standalone packer (`packages/orca/scripts/pack.mjs`). | [Orca README](packages/orca/README.md) |
+
+```mermaid
+flowchart TB
+  CORE["@botstack/core (packages/core · 0.8.2)\n32 pure TS modules · createMcpServer · policy · episode · memory · delivery · workflow"]
+  KETTU["BotStack for Kettu (packages/kettu · 0.2.0)\n6-page Desk UI · 6 role MCP launchers · 4 YAML workflows · Python host companions"]
+  ORCA["BotStack for Orca (packages/orca · 0.8.2)\nOrca sidebar · 5 hooks · 14-tool MCP · SQLite telemetry · standalone pack.mjs"]
+  CORE --> KETTU
+  CORE --> ORCA
+```
+
+## Workspace commands
+
+Requires Node.js `>=24` (and Python `>=3.9` for Kettu host tests/scripts).
+
+```sh
+# Typecheck @botstack/core, @botstack/orca (and @botstack/kettu when @kettuai/plugin-api is present)
+npm run check
+
+# Run all portable tests (core, orca, kettu Node + Python, and repo privacy hygiene)
+npm test
+
+# Run individual package suites
+npm run test:core
+npm run test:orca
+npm run test:kettu
+
+# Run all 37 mutation controls across 9 suites
+npm run mutate
+
+# Pack standalone, zero-workspace deployment bundles
+npm run pack:orca -- /path/to/empty-orca-dir
+npm run pack:kettu -- /path/to/empty-kettu-dir --plugin
+
+# Orca host typecheck (with .orca/types) and stdio MCP entrypoint
+npm run host
+npm run mcp
+```
+
+## Documentation
+
+| Guide | Covers |
+| --- | --- |
+| [Architecture](docs/ARCHITECTURE.md) | 3-package monorepo boundaries, trust pyramid, `createMcpServer`, `handoffGuard` & `mediaGuard`, single front desk, and change control. |
+| [Project Memory](docs/MEMORY.md) | Hindsight `local` & `mtls` endpoints, per-project isolated banks, allowlisted syncing, bot proposal queue, 0ms tombstone revocation, bounded `project_context` (`<=3` snippets / `<=600` memory / `<=1,200` total tokens, `BLIND_ISOLATED`), and cross-language `decisionRepair` replay. |
+| [Workflows](docs/WORKFLOWS.md) | 14 bilingual playbooks, selective activation, pinned empirical probes, multi-shard coordination, and Kettu's 4 format-2 workflows. |
+| [Delivery](docs/DELIVERY.md) | Strict single front desk (`coordinator` default + `policy.frontDesks`), 1,600 B delta handoffs & `returnNote` receipts, `batchDecisions` deduplication, `routeDecisionReply`, copy/clearance reply checks (`<=32` forbidden phrases), and export screening. |
+| [Rollout & Profiles](docs/ROLLOUT.md) | 14 MCP tools across 8 Orca profiles and 6 strict Kettu role profiles, upgrade/rollback, and matched fresh-chat reviews. |
+| [Adoption & Telemetry](docs/ADOPTION.md) | 4-stage funnel (`Installed`/`Discovered`/`Invoked`/`Acked`), Flow UTF-8 bytes & front-desk wake-ups, `pressure.ts` cliffs/boundaries/rewinds, role kits, p95 benchmarks, and blinded trial reproduction. |
+| [Token Budgets](docs/BUDGET.md) | Offline local checks, advisory `brief` header rules (`fallback` vs `plan.inline`), context counters, and 6-case holdout replay. |
+| [Verification](docs/VERIFICATION.md) | v0.8.2 & Kettu 0.2.0 test counts, 37 mutation controls, unified 4-job CI, and historical empirical measurements. |
+| [Research](docs/RESEARCH.md) · [Changelog](CHANGELOG.md) | Design rationale and release history. |
+
+---
+
+## BotStack for Kettu (`0.2.0`)
+
+[**BotStack for Kettu**](packages/kettu/README.md) is the primary Kettu edition for macOS workspaces:
+
+- **Native 6-page Desk UI** (`packages/kettu/sh.kettu/ui/`): zero-dependency vanilla ESM with Kettu light/dark and zh/en tokens covering **Inbox** (KPIs, pending proposals, last 40 handoffs, threshold alerts), **Team** (7 roles, 24 workers, `<=1,600 B` delta composer), **Board** (`STATE.json`/`DECISIONS.md` or `LAB_*`, `project_context` search/resume), **Memory** (Hindsight sync preview/apply, proposal approval/rejection, paginated revocation, migration coverage), **Flow** (native workflow drafts, managed prechecks, manual retry), and **Plan** (21 local preview calculators, 7-day model usage chart, per-profile MCP counters).
+- **6 role-scoped MCP launchers** (`coordination`, `writing`, `verification`, `publishing`, `evidence`, `research`): derived strictly from launcher filename (`<profile>.mjs`) with `forbidInlinePolicy: true` and no `full`/`planning` fallback.
+- **4 format-2 YAML workflows** (`packages/kettu/sh.kettu/workflows/`): `bs-novel.yaml` (26 steps), `bs-pixel.yaml` (13 steps), `bs-lab.yaml` (6 steps), and `bs-manual.yaml` (5 steps).
+- **Python host companions** (`packages/kettu/host/`, `preflight.py`, `stage.py`): single `flock` gate (`bridge.py`), cross-language `decisionRepair` replay (`history.py`), read-only coverage/role verifier (`inspection.py`), scoped `MEMORY.md` sync (`policy_sync.py`), and site staging (`stage.py`).
+
+Follow [packages/kettu/README.md](packages/kettu/README.md) for local packaging (`npm run pack:kettu`), staging, and verification.
+
+---
+
+## BotStack for Orca (`0.8.2`, legacy / independent edition)
+
+An Orca sidebar for teams of bots. Bring owner decisions to a single front desk, hand off only the change, and check the evidence behind a delivery. The panel runs locally without background model calls. Optional live evaluation uses your existing provider account.
 
 <p><img src="docs/screenshots/dark.png" width="46%" alt="Dark BotStack decision inbox with synthetic reviews"> <img src="docs/screenshots/light.png" width="46%" alt="Light BotStack decision inbox with the same sample data"></p>
 
 Both images are Orca-rendered sample scenarios. The installed panel reads the local host.
 
-## Install
+### Install (Orca)
 
-Use Orca 1.4.300 or newer, a current Node 24+ on PATH for stdio, and the Orca CLI. Version 0.7.0 was tested on macOS with Orca 1.4.322 and Host API 1.10. Internal journal fields can vary across Orca versions.
+Use Orca `>=1.4.300`, Node `>=24` on `PATH` for stdio, and the Orca CLI. For monorepo installs, pack a standalone zero-workspace bundle via `npm run pack:orca -- <empty-dir>` (see [packages/orca/README.md](packages/orca/README.md)), or install a published release tag:
 
 ```sh
 orca plugin install Ricardo121380/botstack
 ```
 
-Review the trusted-worker grant and follow Orca's fingerprint prompt. Pin a published tag for reproducible installs. Open **BotStack** in the right sidebar, status bar or command palette. Avoid loading the development and installed copies together. Confirm host registration with `orca mcp list --json`. Check each existing bot with **Adoption → Setup** or `orca bot tools --bot NAME --json` before expecting inherited tools.
+Review the trusted-worker grant and follow Orca's fingerprint prompt. Pin a published tag for reproducible installs. Open **BotStack** in the right sidebar, status bar, or command palette. Avoid loading the development and installed copies together. Confirm host registration with `orca mcp list --json`, and check each existing bot with **Adoption → Setup** or `orca bot tools --bot NAME --json`.
 
-## Using a small front desk
+### Using a single front desk
 
-In **Inbox**, focus on the people responsible for coordination, research and publishing. Select a name to open an existing Home chat. Background work can be folded. Every pending decision, wait and unclassified task stays in the list. Searching includes folded items. You can still inspect the entire team in **Fleet**. Configure local role IDs in the [optional role map](docs/DELIVERY.md). With no map, the inbox keeps every row.
+In **Inbox**, `coordinator` is the strict single front desk by default (`publishing` and `research` fold into background `specialist` roles alongside `artist` and `audio`, unless overridden via `policy.frontDesks`). Select a front desk to open its existing Home chat. Background `working` rows can be folded while every pending decision, wait, and unclassified task stays visible; search includes folded items. Configure local role IDs in the [optional role map](docs/DELIVERY.md).
 
-- **Plan → Route** suggests a desk. A small wording change can stay with the coordinator. A formal draft or independent read goes to the writer. Picture and sound work can proceed separately. A reviewer sees the export and agreed criteria.
-- **Plan → Delta** produces a short draft. From a local chat, **Read shared projects** can load the registered policy workspace. Open **Episode blackboards** and choose **Draft from this revision** to fill in a short form. **Report** checks the specialist reply. **Choices** groups preferences for one decision maker. Each approval stays separate.
-- **Plan → Report** drafts a [reply format](docs/DELIVERY.md#check-a-reply) for fixed-length copy or a publication decision. Paste a reply to check counts, ownership and missing evidence. No model call or dispatch.
-- **Plan → Timing**, **Media** and **Screening** work with supplied measurements. Missing samples, stale reports and self-review cannot authorize delivery. See [commands and fixture](docs/DELIVERY.md#check-an-export).
-- **Adoption → Flow** shows owner replies, retained handoff lengths, delays, unanswered work, explicit retries and missing links. **Read runs** fetches reported automation usage by local bot and workspace. This excludes other work that lacks a cost receipt.
+- **Plan → Route** suggests a desk and handles small wording edits inline by default. Formal drafts go to the writer; picture and sound proceed independently; reviewers receive blind exports only.
+- **Plan → Delta / Resume project** drafts a revision-bound `<=1,600 B` handoff from **Episode blackboards** or previews bounded `project_context` (`<=3` snippets, `<=1,200` tokens). **Report** validates specialist `returnNote` receipts (with project/task/`policyHash`/`decisionId`/`receiptId` binding and wake-up mode). **Choices** (`batchDecisions`) groups and deduplicates ordinary choices while keeping approvals separate; `routeDecisionReply` routes non-approval answers back to background roles.
+- **Plan → Report** drafts and checks fixed-limit copy replies (up to 32 forbidden phrases) and publication clearance briefs without model calls.
+- **Plan → Timing**, **Media**, and **Screening** verify supplied measurements offline. See [commands and fixture](docs/DELIVERY.md#check-an-export).
+- **Adoption → Flow** tracks owner replies, handoff UTF-8 `medianBytes`/`p95Bytes`/`over1600`, front-desk wake-up completion, receiver extra reads, explicit retries, and **Read runs** automation usage with honest `precheckSavings`.
 
 <p><img src="docs/screenshots/flow-dark.png" width="46%" alt="Team activity and coverage in dark mode"> <img src="docs/screenshots/flow-light.png" width="46%" alt="Team activity and coverage in light mode"></p>
 
-Nothing here creates or retires an Orca bot, reroutes a message, changes the model or grants approval. Role kits are optional. The companion keeps its 13-tool full profile. [Run a matched evaluation](docs/DELIVERY.md#measure-a-rollout) before changing an active team.
+Nothing here creates or retires an Orca bot, reroutes a message, changes the model, or grants approval. The Orca companion exposes a **14-tool** `full` profile (including `project_context`). [Run a matched evaluation](docs/DELIVERY.md#measure-a-rollout) before changing an active team.
 
-## Workspace policy and shared state
+### Workspace policy, guards & shared state
 
-**Fleet** shows a policy fingerprint and conflicting memory lines. **Adoption → Usage** checks installation, schema discovery, invocations and digest-verified acknowledgements separately. It counts compaction inside turns and dispatched workers even when the final token reading is low. Prepare at 250,000 tokens or 55% of the window and hand off at 350,000 or 70%, whichever comes first.
+**Fleet** shows the canonical policy fingerprint and memory conflicts scoped by `policyForBot(policy, botId)` (so unrelated host bots are ignored when `policy.bots` is set). **Adoption → Usage** tracks the four-stage funnel (`Installed`, `Discovered`, `Invoked`, `Acked`) alongside `pressure.ts` signals (`compacted`, `workerCompacted`, `cliffs` >150k → <60%, `boundary`, `rewind`, and worker prepare/handoff thresholds). Prepare defaults to 250,000 tokens or 55% and handoff to 350,000 or 70% (`policy.contextThresholds`).
 
-**Plan** discovers projects with `plan/STATE.json` and verifies decisions against `plan/DECISIONS.md`. Preview a continuation only after resolving stale policy or projection warnings. The preview preserves owner wording, warns to reconcile disk state after compaction and never appends events. Review full episode access before attaching tools.
+**Plan** discovers projects with `plan/STATE.json`, verifies `plan/DECISIONS.md` via shared `history-replay.ts` (including append-only `decisionRepair` checkpoints), and previews continuations only when consistent. **Manage** adds preview + 60-second confirm controls for Hindsight memory sync, proposal approve/reject, and 0ms local tombstone revocation ([docs/MEMORY.md](docs/MEMORY.md)).
 
-Set `policyPath` or place an optional policy in `tools/orca-bots/shared/policy.json` or `policy.json` at the workspace root, in that order. An example follows.
+Set `policyPath` or place an optional policy in `tools/orca-bots/shared/policy.json` or `policy.json` at the workspace root:
 
 ```json
-{"bannedModels":["retired-model"],"bannedEfforts":["max","ultra"],"bannedRules":["skip review"],"contextThresholds":{"prepare":250000,"prepareRatio":0.55,"handoff":350000,"handoffRatio":0.7}}
+{"bannedModels":["retired-model"],"bannedEfforts":["max","ultra"],"bannedRules":["skip review"],"handoffBudgetBytes":1600,"contextThresholds":{"prepare":250000,"prepareRatio":0.55,"handoff":350000,"handoffRatio":0.7}}
 ```
 
-Without a file, the model and rule lists are empty and the effort limits above apply. `policyGuard` warns on automatic prompts by default. Strict mode denies matches. Enable `versionPointer` to prefix launch and orchestration prompts with a short policy hash. Standalone stdio uses its working directory, with optional `BOTSTACK_WORKSPACE` and `BOTSTACK_POLICY_PATH` overrides. See [data boundaries](docs/ARCHITECTURE.md).
+`policyGuard`, `handoffGuard` (`1,600 B` UTF-8 across `launch`, `orchestration`, and inline CLI/task spec payloads without truncation), and `mediaGuard` (non-exempt lossless review `.png` reads and image bursts) warn by default and deny in `strict` mode. Enable `versionPointer` to prefix automatic prompts with the 12-char policy hash.
 
-## Tool profiles
+### Tool profiles
 
-Choose a tool profile in **Manage** and preview its exact command and data access. The initial choice exposes `verify_empirically` and `policy_check`. Existing registrations stay unchanged. **Adoption → Setup** shows matching skill files, local differences and recognized MCP commands. Switch to **Usage** to see which tools have actually run.
+Choose a tool profile in **Manage** and preview its exact command and data access. The initial `evidence` choice exposes `verify_empirically` and `policy_check`. **Adoption → Setup** compares matching skill files, local differences, and recognized MCP commands. See the full [8-profile / 14-tool matrix](docs/ROLLOUT.md).
 
 <p><img src="docs/screenshots/setup-dark.png" width="46%" alt="Two recognized local registrations and an unlisted bot in dark mode"> <img src="docs/screenshots/setup-light.png" width="46%" alt="The same sample setup and local skill difference in light mode"></p>
 
-Compare fresh chats with a [matched, two-order review](docs/ROLLOUT.md). A high score without a successful call leaves a proposed MCP registration under review. **Plan → Handoff** helps prepare a short continuation note for long chats. No model jobs, bot edits or session changes run on a schedule.
+### Token budgets, activity & workflow planning
 
-## Token budgets
-
-**Adoption → Budget** compares matched tasks, shows per-answer tokens and separates trial results from local file sizes. **Usage** distinguishes tool definitions from calls and labels context estimates. **Plan → Route** previews an optional shorter header. Check existing evidence, p95 samples or team dependencies from stdin without invoking a model. [See the budget guide](docs/BUDGET.md).
-
-The [short-copy trials](docs/VERIFICATION.md#short-writing-tasks) found a format regression with extra guidance. The coordinator now keeps small edits inline by default. Two new synthetic comparisons preserved the blind score with fewer author tokens. One earlier timeout has no usage receipt. Measure the whole delivery before inferring savings.
-
-In an earlier six-task experiment, lean advice used 46.1% fewer total author tokens than skills plus MCP. It scored 70/100 against 80/100 and lost ground on three tasks. The rollout gate returned **review**. Lean advice stays off by default. Token totals alone cannot establish an invoice saving. [See the measured results](docs/VERIFICATION.md).
+**Adoption → Budget** compares matched tasks, separates trial results from local file sizes, and previews bounded advisory headers (`brief.ts` — see [docs/BUDGET.md](docs/BUDGET.md)). **Adoption → Usage** and **Quality** track skill reads, tool calls, open-chat pressure, and blinded trials ([docs/ADOPTION.md](docs/ADOPTION.md)). **Plan** routes English and Chinese goals across 14 playbooks and 24 principles ([docs/WORKFLOWS.md](docs/WORKFLOWS.md)).
 
 <p><img src="docs/screenshots/budget-dark.png" width="46%" alt="Token budget showing a failed quality gate in dark mode"> <img src="docs/screenshots/budget-light.png" width="46%" alt="The same six synthetic cases in light mode"></p>
-
-## Activity and quality
-
-**Adoption → Usage** shows recorded skill reads, actual companion calls, failures and last use per local bot. **Quality** compares blinded trials and flags expensive or regressing changes. **Plan → p95** checks fixed-sample performance claims. **Manage → Role kit** filters skills for selective rollout. [Read the operating guide](docs/ADOPTION.md).
-
-**Review open chats** lists conversations approaching a handoff. Each entry shows the latest completed turn's context size, source and time. **Open chat** focuses the existing conversation. BotStack never sends a handoff, closes a chat or resets its context automatically.
 
 <p><img src="docs/screenshots/adoption-dark.png" width="46%" alt="Recorded tool activity and coverage in dark mode"> <img src="docs/screenshots/adoption-light.png" width="46%" alt="Recorded tool activity and coverage in light mode"></p>
 
 <p><img src="docs/screenshots/quality-dark.png" width="46%" alt="An example three-arm review in dark mode"> <img src="docs/screenshots/quality-light.png" width="46%" alt="An example three-arm review in light mode"></p>
 
-Screenshots use synthetic data. In the [measured trials](docs/VERIFICATION.md), the revised companion arm scored well on three cases but exceeded its token budget. Keep adoption selective. Run `node scripts/replay.mjs` to reproduce the scoring offline. Live trials are separately enabled, may cost money and never run from the sidebar or CI.
-
-## Workflow planning
-
-**Plan** routes English and Chinese goals across fourteen playbooks, checks runtime evidence and separates independent work from shared writes. [Follow the activation, proof and collaboration guide](docs/WORKFLOWS.md).
-
 <p><img src="docs/screenshots/plan-dark.png" width="46%" alt="Workflow preview in dark mode"> <img src="docs/screenshots/plan-light.png" width="46%" alt="Workflow preview in light mode"></p>
 
-New installations leave prompt injection and tracing off. The prompt hook covers supported automated terminal inputs. A person typing in a chat does not trigger it. Check a fresh native chat separately for actual instructions and tools. Manage can enable them without changing models. Existing agent sessions may retain a previous MCP connection. Check a fresh session for 13 tools in the full profile.
+Screenshots use synthetic data. Run `node scripts/replay.mjs` and `node scripts/replay-budget.mjs` to reproduce historical scoring offline. Live trials are separately enabled, may cost money, and never run from the sidebar or CI.
 
-## What you can do
+### Orca surfaces & access
 
-|Surface|Use it for|
-|---|---|
-|Inbox|Filter pending decisions, waits and ongoing work. Inspect the question and jump to a chat or verified link.|
-|Fleet|Review local and paired agents, observed defaults, chat counts, prose costs, tidy history, on-demand MCP and recent chats. Unknown fields stay unknown.|
-|Adoption|Read back local registrations and skill matches, inspect usage coverage and compare independently graded answers and token usage.|
-|Plan|Preview a workflow, sharpen a goal, review a proof receipt, plan isolated worker assignments or draft a handoff.|
-|Routines|Find schedules without gates or item links. Preview connector events and review high-effort inspection jobs.|
-|Manage|Preview local policy changes, attach or detach a single companion, preview a skill sync or rollback, forget a reviewed fact, select a role profile, offer a specialist or inspect global health.|
-|Guards|Check explicit saves, observe tools, detect repeat loops and optionally guard test files, prefix automatic prompts or attach trace IDs.|
-|Companion|Route work, sharpen requests, audit evidence, measure prose and summarize the fleet over local MCP.|
+| Surface | Use it for |
+| --- | --- |
+| Inbox | Filter pending decisions, waits, and ongoing work around a single front desk. Inspect questions and jump to chats or verified links. |
+| Fleet | Review local and paired agents, prose costs, policy fingerprint, scoped memory conflicts, on-demand MCP, and recent chats. |
+| Adoption | Setup readback, 4-stage Usage funnel, Flow handoff/wake-up telemetry, Budget holdouts, and Quality trials. |
+| Plan | Route goals across 14 playbooks, inspect episode blackboards, resume bounded project context, verify proof receipts, plan shard waves, or draft handoffs/reports. |
+| Routines | Audit ungated schedules, missing item links, connector event plans, and high-effort inspection jobs. |
+| Manage | Preview + 60s confirm for guard switches, per-bot MCP attach/detach, skill sync/rollback, `forget`, Hindsight memory sync/proposals/revocation, role profiles, specialist offers, and health. |
+| Guards | 5 lifecycle hooks (`policyGuard`, `handoffGuard`, `mediaGuard`, `saveGuard`, `destructive`, `protectVerification`, `protectTests`, `loopLimit`, opt-in `contract`/`leanAdvice`/`launchTrace`/`versionPointer`). |
+| Companion | 14 read-only stdio MCP tools (12 core + 2 Orca fleet/prose tools). |
 
 ```mermaid
 flowchart LR
   P[Orca sidebar] <-->|typed requests| W[Trusted worker]
-  H[Lifecycle hooks] --> W
+  H[5 Lifecycle hooks] --> W
   W --> S[Status bar]
   W --> R[Read-only adapters]
-  M[stdio MCP] --> R
-  R --> O[Orca CLI and local SQLite]
-  W --> G{Confirmed preview}
-  G --> A[Scoped CLI or skill sync]
+  M[stdio MCP · 14 tools] --> R
+  R --> O[Orca CLI, SQLite & Hindsight]
+  W --> G{Confirmed preview · 60s}
+  G --> A[Scoped CLI, skill sync or memory op]
 ```
 
-## Start small
+| Grant or surface | Actual use |
+| --- | --- |
+| `trusted-worker` | Runs Node with your account's OS access. Reads Bot files, active instructions, read-only local SQLite stores, Hindsight config, and Orca CLI reports. Uses explicit 60-second previews for edits. |
+| `workspace:read` | Resolve active workspace, workspace events, and verified file targets. |
+| `workspace:write` | Open workspaces and editor tabs. |
+| `settings:own` | Read settings and write reviewed boolean guard changes. No secrets, history, terminal send, or agent launch grant. |
+| Hooks & MCP | Hooks keep counters and transient hashes only (no payload logs). MCP is read-only; `verification`/`evidence` hard-block `project_context` (`BLIND_ISOLATED`). |
 
-1. Open Inbox and Fleet. The initial budget is 32 KiB per bot. Change it under plugin settings. A warning starts a review.
-2. Pick one local bot and one skill under Manage. Preview the exact change. Confirm only when ready. The technical library includes `poteto-bot-core`, `reframe-sharpen`, `empirical-verify`, `prose-diet`, `ketchup-brief` and `samwise-gardener`. Choose a [production kit](docs/DELIVERY.md#choose-a-desk) for specialized creative tasks.
-3. Configure Routing profiles in settings with JSON. Replace example values with model IDs already available to the selected agent. Keys are `coordinator`, `deep`, `parallel` and `judge`. Empty settings leave models untouched.
+For a reviewed local Orca fork, use `node packages/orca/scripts/manifest.mjs --closed` to request fail-closed host hook behavior, or `--open` to restore pass-through.
 
-```json
-{
-  "deep": {"model":"your-coding-model","effort":"high"},
-  "judge": {"model":"your-independent-model","effort":"medium"}
-}
-```
+### Companion MCP tools (14)
 
-Model-family detection uses known model names. Aliases may be unverified. Bot defaults unavailable from the CLI stay blank even when a routine exposes its own override. Connector identity, asks and specialist offers require a Bot Chat. Copy the generated offer command there if the desktop worker lacks that context. Only the owner can create the proposed bot.
+| Tool | Scope | Input and result |
+| --- | --- | --- |
+| `pstack_route` | Core | `goal` → tier, playbook (14 bilingual), and acceptance steps |
+| `reframe_and_sharpen` | Core | `goal` → domain vocabulary and rewritten prompt, without execution |
+| `verify_empirically` | Core | `map` and optional `claim` → stage-specific gaps, negative controls, consistency verdict, and benchmark questions |
+| `check_benchmark` | Core | fixed sample size, reduction, and two raw series → p95, failure counts, missing observations, and threshold verdict |
+| `coordinate_work` | Core | `goal` and `shards` → conflict-aware waves, briefs, stop decisions, evidence, and independent review checks |
+| `bot_ketchup` | Core | no arguments → status, item numbers, and timestamps without private titles |
+| `policy_check` | Core | `text` or `command` and optional `policy` → hash and line-level violations |
+| `episode_read` | Core | `projectDir` and optional `view` → projection consistency (`history-replay`), policy status, and state (`verification`/`evidence` forced blind) |
+| `dispatch_validate` | Core | `prompt`, optional `model`, `effort`, `expectedRev`, `stateDigest`, `policyHash`, and `projectDir`/`state` → dispatch checks |
+| `checkpoint_propose` | Core | `projectDir`/`state` and optional `reason` or `handoff` → continuation or revision-bound `<=1,600 B` delta draft |
+| `receipt_ack` | Core | `bot`, `policyHash`, `episodeRev`, and optional `projectDir`/`state` → deterministic receipt (no persistence or approval) |
+| `project_context` | Core | `projectDir`, `intent` (`resume`/`lookup`), optional `query` → live compact state + `<=3` confirmed Hindsight snippets (`<=600` memory / `<=1,200` total tokens, `state_only` offline fallback, hard-blocked for `verification`/`evidence`) |
+| `audit_bot_prose` | Orca | bot alias from fleet → byte counts, scoped `policyForBot` conflicts, and line-level recommendations |
+| `bot_fleet_ops` | Orca | optional `author` and `bot` alias → pseudonymous topology, gates, and judge families |
 
-## Access and privacy
-
-|Grant or surface|Actual use|
-|---|---|
-|trusted-worker|Runs Node with your account's OS access. Reads Bot files, active instructions, local item, work, orchestration and session databases and Orca CLI reports. Uses explicit previews for edits, including per-bot MCP registration.|
-|workspace:read|Resolve active workspace, workspace events and verified file targets.|
-|workspace:write|Open workspaces and editor tabs. This grant also permits broader host actions that BotStack does not invoke.|
-|settings:own|Read settings and write reviewed boolean guard changes. No secrets, history, terminal send or agent launch grant.|
-|Adoption|Read local chat metadata, selected tool events and bounded context readings. A click can focus a listed open chat. The panel receives opaque references and measurements without transcripts or raw chat IDs. Local receipts contain grades, counts and hashes.|
-|Flow|Reads local handoff metadata, message lengths, card events and dispatch links. On demand it queries current bot automation run history. Only counts, workspace fingerprints, local role IDs and card numbers are shown.|
-|Hooks|May receive prompts, commands, tool inputs and editor text. Keeps counters and transient hashes only for tool telemetry.|
-|MCP|Local process with no write tools. The host server and full profile can inspect aggregate cross-bot metadata. Coordination and publishing can inspect inbox metadata. Policy and episode access depends on profile. [Profile matrix](docs/ROLLOUT.md).|
-
-The panel uses native controls with no network code. CLI queries may contact paired hosts through Orca. Local preview backups can contain prior skill text. Review [data boundaries and limitations](docs/ARCHITECTURE.md) before enabling writes. Blocking is limited to supported hook surfaces. Strict policy is distinct from host timeout behavior. For a reviewed local fork use `node scripts/manifest.mjs --closed` to request fail-closed host behavior, or `--open` to restore pass-through. Revalidate and review the new approval. A broken closed worker can block launches and saves.
-
-## Companion tools
-
-|Tool|Input and result|
-|---|---|
-|pstack_route|goal → tier, playbook and acceptance steps|
-|reframe_and_sharpen|goal → domain vocabulary and a rewritten prompt, without execution|
-|verify_empirically|map and optional claim → stage-specific gaps, negative controls, consistency verdict and seven benchmark questions|
-|check_benchmark|fixed sample size, reduction and two raw series → p95, failure counts, missing observations and threshold verdict|
-|coordinate_work|goal and shards → conflict-aware waves, briefs, stop decisions, evidence and independent review checks|
-|bot_fleet_ops|optional author model and bot alias → pseudonymous topology, gates and judge families|
-|audit_bot_prose|bot alias from fleet → byte counts and line-level recommendations|
-|bot_ketchup|no arguments → status, item numbers and timestamps without private titles|
-|policy_check|text or command and optional policy → hash and line-level violations|
-|episode_read|projectDir and optional view → projection consistency, policy status and state. Verification always receives blind metadata.|
-|dispatch_validate|prompt, optional model, effort, expectedRev, stateDigest, policyHash and projectDir or state → dispatch checks|
-|checkpoint_propose|projectDir or state and optional reason → continuation. Add handoff with projectDir for a revision-bound draft|
-|receipt_ack|bot alias, policyHash, episodeRev and optional projectDir or state → deterministic receipt. No persistence or approval.|
-
-## Develop
-
-Use a regular Git clone. Orca inspects untracked plugin files too. Keep development dependencies outside the loadable tree. The following uses the local Git metadata directory for tooling in a regular checkout.
+### Local development & verification
 
 ```sh
-orca plugin types . --json
-mkdir -p .git/botstack-dev
-cp package.json package-lock.json .git/botstack-dev/
-npm ci --prefix .git/botstack-dev --ignore-scripts
-.git/botstack-dev/node_modules/.bin/tsc -p .
+npm ci --ignore-scripts
+npm run check
+node packages/orca/scripts/manifest.mjs --check
 npm test
 npm run mutate
+node packages/orca/scripts/smoke.mjs
 node scripts/replay.mjs
 node scripts/replay-budget.mjs
 node scripts/replay-scoped.mjs
 node scripts/replay-delivery.mjs
-orca plugin validate . --json
-orca plugin test . --json
-orca plugin check . --json
-orca plugin inspect . --json
-orca plugin dev load . --json
 ```
 
-Run `node scripts/media-probe.mjs` with a local FFmpeg installation for a synthetic timing check. After approval run `node scripts/smoke.mjs` on a populated fleet. It uses the declared launcher from a different directory. Regenerate the launcher after editing scripts/launcher.cjs with `node scripts/manifest.mjs`. CI uses an isolated checkout with `npm ci`, `npm run check`, portable tests and mutation controls. Host types come from Orca and are never edited or shipped.
+Run `node scripts/media-probe.mjs` with FFmpeg for the synthetic timing fixture. Regenerate the inline Orca MCP launcher after editing `packages/orca/scripts/launcher.cjs` with `node packages/orca/scripts/manifest.mjs`. Unified GitHub Actions CI runs four jobs (`core`, `orca`, `kettu`, `hygiene`).
 
-[Research](docs/RESEARCH.md) · [Architecture and ablation](docs/ARCHITECTURE.md) · [Verification](docs/VERIFICATION.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
+[Architecture](docs/ARCHITECTURE.md) · [Project Memory](docs/MEMORY.md) · [Verification](docs/VERIFICATION.md) · [Research](docs/RESEARCH.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
 Independent community project. Inspired by [pstack](https://github.com/cursor/plugins/tree/main/pstack) and [Grok Bot](https://x.ai/bot).

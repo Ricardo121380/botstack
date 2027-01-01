@@ -2,24 +2,24 @@
 
 ## Choose a role
 
-Start with one [desk and a matching kit](DELIVERY.md#choose-a-desk). If a desk only needs writing support, preview the two-tool writing profile. The existing registration is preserved until an approved change. Use new isolated chats to check that the host loaded the intended files. Preserve the first response and the delivery outcome separately. A response found only in a local transcript counts as undelivered. A later explicit reply test cannot replace that result.
+Start with one [desk and a matching kit](DELIVERY.md#choose-a-desk). If a desk only needs writing support, preview the three-tool `writing` profile (`pstack_route`, `reframe_and_sharpen`, `project_context`). The existing registration is preserved until an approved change. Use new isolated chats to check that the host loaded the intended files. Preserve the first response and the delivery outcome separately. A response found only in a local transcript counts as undelivered. A later explicit reply test cannot replace that result.
 
 ## Choose a data boundary
 
-Open **Manage**, choose one local bot, pick an MCP profile and press **Preview MCP**. Check the target, tool names and access before confirming. Skill sync has a separate preview. Changing a selection does not edit the bot. A new panel selection starts with `evidence`. The plugin-level server still offers all 13 tools to agents allowed to inherit it.
+Open **Manage**, choose one local bot, pick an MCP profile and press **Preview MCP**. Check the target, tool names and access before confirming. Skill sync has a separate preview. Changing a selection does not edit the bot. A new panel selection starts with `evidence`. In Orca (`@botstack/orca` v0.8.2), the plugin-level server offers all **14** tools in the `full` profile to agents allowed to inherit it. In Kettu (`@botstack/kettu` v0.2.0), bots bind strictly to the **6 role profiles** (`coreProfiles`: `evidence`, `verification`, `research`, `writing`, `coordination`, `publishing`) via per-profile `<profile>.mjs` launchers, with no `planning` or `full` fallback and no inline policy overrides.
 
-|Profile|Exported tools|Local data available through these tools|
-|---|---|---|
-|evidence|`verify_empirically`, `policy_check`|Policy|
-|verification|`verify_empirically`, `check_benchmark`, `policy_check`, `episode_read`|Policy and blind episode metadata|
-|research|`reframe_and_sharpen`, `verify_empirically`|Caller input only|
-|writing|`pstack_route`, `reframe_and_sharpen`|Caller input only|
-|coordination|`coordinate_work`, `bot_ketchup`, `policy_check`, `episode_read`, `dispatch_validate`, `checkpoint_propose`, `receipt_ack`|Inbox metadata, policy and episodes|
-|publishing|`bot_ketchup`, `verify_empirically`|Inbox metadata|
-|planning|Original five planning tools plus `policy_check`, `dispatch_validate`, `checkpoint_propose`|Policy and episodes|
-|full|Planning tools plus `bot_ketchup`, `audit_bot_prose`, `bot_fleet_ops`, `episode_read`, `receipt_ack`|Inbox, fleet metadata, prose diagnostics, policy and episodes|
+|Profile|Tools|Exported tools|Local data available through these tools|
+|---|---:|---|---|
+|evidence|2|`verify_empirically`, `policy_check`|Policy (`project_context` hard-disabled)|
+|verification|4|`verify_empirically`, `check_benchmark`, `policy_check`, `episode_read`|Policy and blind episode metadata (`project_context` hard-disabled)|
+|research|3|`reframe_and_sharpen`, `verify_empirically`, `project_context`|Caller input and bounded confirmed [project memory](MEMORY.md)|
+|writing|3|`pstack_route`, `reframe_and_sharpen`, `project_context`|Caller input and bounded confirmed [project memory](MEMORY.md)|
+|coordination|8|`coordinate_work`, `bot_ketchup`, `policy_check`, `episode_read`, `dispatch_validate`, `checkpoint_propose`, `receipt_ack`, `project_context`|Inbox metadata, policy, episodes and bounded project memory|
+|publishing|3|`bot_ketchup`, `verify_empirically`, `project_context`|Inbox metadata and bounded project memory|
+|planning *(Orca)*|9|Original five planning tools plus `policy_check`, `dispatch_validate`, `checkpoint_propose`, `project_context`|Policy, episodes and bounded project memory|
+|full *(Orca)*|14|Planning tools (9) plus `audit_bot_prose`, `bot_ketchup`, `bot_fleet_ops`, `episode_read`, `receipt_ack`|Inbox, fleet metadata, prose diagnostics, policy, episodes and bounded project memory|
 
-[The profile table](../src/profiles.ts) controls both tool discovery and invocation. This limits this server only. Other MCP servers, shell access and the agent's own permissions remain independent. The isolated ACP evaluator rejects profiles capable of querying the fleet or inbox.
+[The profile table](../packages/core/src/profiles.ts) controls both tool discovery and invocation. This limits this server only. Other MCP servers, shell access and the agent's own permissions remain independent. The isolated ACP evaluator rejects profiles capable of querying the fleet or inbox.
 
 **Adoption → Setup** compares the exact local command and bundled skill bytes. **Usage** counts recorded reads and attempted calls. The registration may be valid even when a model finds no reason to call it. A completed call can legitimately return an inconclusive or blocked verdict. Inspect the returned evidence before making a release decision.
 
@@ -42,7 +42,7 @@ Run the scorer offline in a clone. It reads a single JSON document from standard
 node scripts/compare-chats.mjs < private-comparison.json
 ```
 
-The [input type](../src/rollout.ts) and [synthetic tests](../test/roles.test.mjs) specify the record. Supply a lowercase SHA-256 protocol digest, 1–64 pairs with `before` and `after` observations, and two `passes`. Keep the raw material outside the repository.
+The [input type](../packages/core/src/rollout.ts) and [synthetic tests](../packages/orca/test/roles.test.mjs) specify the record. Supply a lowercase SHA-256 protocol digest, 1–64 pairs with `before` and `after` observations, and two `passes`. Keep the raw material outside the repository.
 
 |Field|Required value|
 |---|---|
