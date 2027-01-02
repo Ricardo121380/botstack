@@ -1,10 +1,10 @@
-// Modular Catalog for BotStack for Kettu (v1.0.0)
+// Modular Catalog for BotStack for Kettu (v1.1.0)
 // Defines the 5 on-demand Bot Optimization Plugins + 1 optional all-in-one Suite Meta-Plugin,
-// explicitly preserving lineage to poteto (Lily Scott / @potetotes · 土豆姐)'s pstack & X Bot prompts.
+// explicitly preserving lineage to poteto (Lauren Tan / @poteto · 土豆姐)'s pstack & X Bot prompts.
 
-import { ALL_STAGE_INPUTS, PSTACK_PLAYBOOK_LIST } from './engine.mjs'
+import { ALL_STAGE_INPUTS, PSTACK_PLAYBOOK_LIST, REFRAME_MODES } from './engine.mjs'
 
-export const VERSION = '1.0.0'
+export const VERSION = '1.1.0'
 export const REPO_URL = 'https://github.com/Ricardo121380/botstack'
 export const GITHUB_PREFIX = 'github:ricardo121380/botstack/packages/kettu/plugins/'
 export const MARKETPLACE_PUBLISHER = 'hajimi'
@@ -70,20 +70,20 @@ export const MODULES = [
     readme: {
       en: {
         lineage:
-          "Directly embodies **poteto (Lily Scott / `@potetotes` · 土豆姐)**'s [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 engineering principle leaves (*Never broadcast the whole library*), 14 mode playbooks, and `reframe-and-sharpen` skill, combined with her X (`@potetotes`) autonomous Bot routing prompts.",
+          "Directly embodies **poteto (Lauren Tan / `@poteto` · 土豆姐)**'s [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 engineering principles, 20 mode playbooks, full `/reframe` + `/sharpen`, `/in-your-own-words`, and `/swarm`, united with her Dec 2026 X (`@poteto`) 3 elemental meta-skills (`/design-principles`, `/project-goals`, `/empirical-research`) and `Embrace the Slop` max-entropy prototyping.",
         highlights: [
-          'Attaches surgical `<=240 B` (Lean) or `<=384 B` (Standard) execution contracts per `session.beforeSend` turn instead of broadcasting a bloated global rulebook.',
-          'Automatically skips trivial conversational filler in Lean mode and strictly locks read-only / verify-only boundaries whenever a prompt forbids file mutations.',
-          'Exposes zero-MCP native sandbox tools (`pstack_route`, `reframe_and_sharpen`) and portable skills (`pstack-principles`, `reframe-sharpen`) for any user Bot.',
+          'Attaches surgical `<=240 B` (Lean) or `<=384 B` (Standard) execution contracts on `session.beforeSend` across 20 playbooks (including `intent-alignment`, `shift-left`, `hillclimb`, `max-entropy-prototype`, `code-archaeology`, and `formal-statechart`).',
+          'Locks read-only scope automatically on `/in-your-own-words`, `reverse interview`, and `/how`/`/why` prompts so Bots align intent before touching files.',
+          'Exposes 4 zero-MCP sandbox tools (`pstack_route`, 5-mode `reframe_and_sharpen`, Dec-28 `evaluate_project_goals`, and conflict-aware `coordinate_work`) plus 4 portable skills.',
         ],
       },
       'zh-CN': {
         lineage:
-          '直接承袭自**土豆姐（`poteto` / Lily Scott / X `@potetotes`）**的 [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 条工程原则（*Never broadcast the whole library*）、14 套任务模式剧本与 `reframe-and-sharpen` 技能，融合她在 X 上分享的 Bot 任务路由提示词。',
+          '直接承袭自**土豆姐（Lauren Tan / `@poteto`，前 `@potetotes`）**的 [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 条工程原则、20 套模式剧本、完整版 `/reframe` + `/sharpen`、`/in-your-own-words` 与 `/swarm`，融合她 2026-12 最新 X 发布的三大决定级元技能（`/design-principles`、`/project-goals`、`/empirical-research`）与速涂最大熵原型法。',
         highlights: [
-          '在 `session.beforeSend` 按任务意图精准挂载 `<=240 B`（精简）或 `<=384 B`（标准）执行契约，绝不全量广播冗长规则库。',
-          '精简模式自动跳过日常短寒暄；当提示词要求只读分析或仅验证时自动锁定边界并抑制一切文件写入步骤。',
-          '内置零外部 MCP 的沙箱原生工具（`pstack_route`、`reframe_and_sharpen`）与 2 份便携 `SKILL.md`（`pstack-principles`、`reframe-sharpen`）。',
+          '在 `session.beforeSend` 按 20 套双语剧本（新增意图对齐、`shift-left` 左移纠偏、`hillclimb` 单指标爬山、速涂最大熵原型、代码考古与状态机验证）精准挂载 `<=240 B` 精简契约。',
+          '遇到 `/in-your-own-words`、反向逐题采访、`/how`、`/why` 等指令自动锁定只读边界，确认意图前绝不乱改代码。',
+          '内置 4 个零外部 MCP 沙箱工具（`pstack_route`、五模式 `reframe_and_sharpen`、`evaluate_project_goals` 量化目标校验、`coordinate_work` 分片写集编排）与 4 份便携 `SKILL.md`。',
         ],
       },
     },
@@ -127,7 +127,7 @@ export const MODULES = [
       {
         name: 'pstack_route',
         description:
-          "Route a task goal across poteto's 14 pstack playbooks and select only the 3-4 matching engineering principles and acceptance proof.",
+          "Route a task goal across poteto's 20 pstack & X playbooks and select only the 3-4 matching engineering principles and acceptance proof.",
         inputSchema: {
           type: 'object',
           properties: {
@@ -148,21 +148,61 @@ export const MODULES = [
       {
         name: 'reframe_and_sharpen',
         description:
-          "Rewrite an ambiguous request with task-specific domain terminology, acceptance evidence, and a falsifier question (poteto's reframe-and-sharpen).",
+          "Reframe and sharpen an ask using poteto's 8-10 expert lexicon terms, candidate problem disambiguation, cross-domain analogies, and 5 prompt modes (sharpen, delusional-100x, max-entropy, in-your-own-words, reverse-interview).",
         inputSchema: {
           type: 'object',
           properties: {
             goal: {
               type: 'string',
-              description: 'Goal or research question to sharpen (1-16384 characters).',
+              description: 'Goal or research question to reframe and sharpen (1-16384 characters).',
             },
             playbook: {
               type: 'string',
               enum: [...PSTACK_PLAYBOOK_LIST],
               description: 'Optional explicit playbook override.',
             },
+            mode: {
+              type: 'string',
+              enum: [...REFRAME_MODES],
+              description:
+                'Prompt amplification mode: sharpen (default), delusional-100x, max-entropy, in-your-own-words, or reverse-interview.',
+            },
           },
           required: ['goal'],
+          additionalProperties: false,
+        },
+      },
+      {
+        name: 'evaluate_project_goals',
+        description:
+          "Validate project & subsystem numeric success criteria and design-principle priority order (poteto's Dec 28, 2026 /project-goals & /design-principles meta-skills) so Bots can decide trade-offs autonomously.",
+        inputSchema: {
+          type: 'object',
+          properties: {
+            specJson: {
+              type: 'string',
+              description:
+                'JSON object: {"projectGoal":"...","designPrinciples":["correctness > latency","zero-UI > convenience"],"subsystems":[{"name":"router","metric":"p95 latency","target":"<=0.3 ms","probe":"npm run bench"}],"proposal":"optional idea"}.',
+            },
+          },
+          required: ['specJson'],
+          additionalProperties: false,
+        },
+      },
+      {
+        name: 'coordinate_work',
+        description:
+          "Plan conflict-free parallel /swarm waves with disjoint relative write scopes, <=1,600 B shard briefs, 3x repeated fingerprint stall stops, and cross-family blind judge checks.",
+        inputSchema: {
+          type: 'object',
+          properties: {
+            planJson: {
+              type: 'string',
+              description:
+                'JSON object: {"goal":"...","constraints":["..."],"limit":4,"judge":"gemini-pro","shards":[{"id":"s1","task":"...","scope":"src/a","after":[],"readOnly":false,"model":"claude-sonnet"}],"results":[{"id":"s1","status":"working","fingerprints":["fp1"]}]}.',
+            },
+          },
+          required: ['planJson'],
           additionalProperties: false,
         },
       },
@@ -174,11 +214,19 @@ export const MODULES = [
       },
       {
         name: 'sharpen',
-        description: 'Reframe and sharpen a goal with domain terms and falsifier criteria.',
+        description: 'Reframe and sharpen a goal with expert terms, analogies, and prompt modes.',
       },
       {
         name: 'brief',
         description: 'Compile a bounded <=240B/384B execution contract header.',
+      },
+      {
+        name: 'evaluateGoals',
+        description: 'Validate quantified project/subsystem goals and trade-off priority order.',
+      },
+      {
+        name: 'coordinateWork',
+        description: 'Schedule disjoint-write-set parallel waves and <=1,600B shard briefs.',
       },
       {
         name: 'lineage',
@@ -187,12 +235,20 @@ export const MODULES = [
     ],
     skills: {
       'pstack-principles': [
-        "Selective engineering principles from poteto's pstack. 基于土豆姐 (poteto) pstack 的按需工程原则。",
-        'Origin: poteto (Lily Scott / @potetotes · 土豆姐) — pstack 24 principle leaves & X Bot engineering prompts.\nAttach only the 3-4 principles that govern the active failure mode; never broadcast all 24 rules into every turn. Choose data shapes before control flow (Foundational Thinking). Validate external inputs at boundaries (Boundary Discipline). After two failed fixes, attack their shared assumption (Attack the Premise). Subtract redundant layers before tuning (Subtract Before You Add). Read back actual observable outcomes with a failing control (Prove It Works).',
+        "Durable decision principles and shift-left ladder from poteto's pstack & Dec 2026 /design-principles. 核心工程原则与左移阶梯。",
+        'Origin: poteto (Lauren Tan / @poteto · 土豆姐) — pstack 24 principle leaves & X Dec 2026 `/design-principles` + `"shift left"`.\nAttach only the 3-4 principles governing the active failure mode. Rank explicit trade-off priorities (e.g. correctness > boundary safety > reader load > raw LOC). Choose data shapes before control flow (Foundational Thinking). Validate external data at entry (Boundary Discipline). After two failed fixes, test their shared assumption (Attack the Premise). Whenever a mistake repeats ("shift left"), fix it at the highest deterministic rung: 1. Data structure/architecture -> 2. Types/lint/CI -> 3. Behavior tests -> 4. Minimal prose last.',
+      ],
+      'project-goals': [
+        "Quantified project & subsystem success thresholds for autonomous Bot judgment (poteto's Dec 2026 /project-goals). 项目与子系统量化目标对齐。",
+        'Origin: poteto (Lauren Tan / @poteto · 土豆姐) — X Dec 28, 2026 3 elemental meta-skills (`/design-principles`, `/project-goals`, `/empirical-research`).\nBefore delegating autonomous decisions, align measurable success criteria for the overall project and each subsystem: exact metric, numeric target/invariant (never vague words like "faster" or "cleaner"), executable verification probe (avoiding vacuously-true empty checks), explicit non-goals, and trade-off priority order. Use `evaluate_project_goals` to audit goal specs before overnight or multi-agent runs.',
       ],
       'reframe-sharpen': [
-        "Clarify ambiguous tasks, competing hypotheses, and falsifiers (poteto's reframe-and-sharpen). 需求锐化与反证检验。",
-        'Origin: poteto (@potetotes · 土豆姐) — pstack `reframe-and-sharpen` skill & X research Bot prompts.\nSeparate measured observations from inference and speculation. Identify at least two competing explanations and name the concrete check that separates them. Preserve original scope and read-only authority. State what observation would falsify your conclusion before running expensive work.',
+        "Full /reframe vocabulary expansion, /sharpen 4-check amplification, 100x stretch targets, and Embrace-the-Slop max-entropy prototyping. 词汇重框、需求锐化与最大熵原型。",
+        'Origin: poteto (Lauren Tan / @poteto · 土豆姐) — pstack `/reframe` & `/sharpen`, plus X Nov-Dec 2026 `delusional 100x` & `Embrace the Slop` prompts.\nWhen an ask is hard to name (`/reframe`), list 2-3 candidate problems with distinguishing signals, supply 8-10 high-leverage expert terms (e.g. optimistic UI, perceived latency, liveness, linearizability, vacuously true), and borrow 2 cross-domain analogies with breakdown limits. To go deeper (`/sharpen`), add what a top expert checks unasked, start from raw primary artifacts, and state a falsifier. For creative breakthroughs (`max-entropy`), ban the 10 most common clichés and build 5 divergent throwaway prototypes behind one switcher. For `100x` targets, commit baseline first, lock existing tests read-only, and report physical limits honestly.',
+      ],
+      'intent-alignment': [
+        "Pre-code intent playback (/in-your-own-words), single-question Reverse Interview, /bro plain talk, and /how /why /blast-radius code archaeology. 意图复述对齐与代码考古。",
+        'Origin: poteto (Lauren Tan / @poteto · 土豆姐) — pstack `/in-your-own-words`, `/bro`, `/how`, `/why`, `/teach`, `/blast-radius` & X Reverse Interview prompts.\nBefore editing unfamiliar or ambiguous scope, restate the user goal and core problem in plain, jargon-free human words (`/in-your-own-words` + `/bro`) and wait for confirmation. When implicit process rules are missing, ask ONE high-leverage question at a time and walk through 2-3 concrete cases before automating. On existing code, trace call-site data flow (`/how`), separate Git commit/PR facts from marked inference (`/why`), and prove blast-radius safety invariants by executing code rather than asserting safety.',
       ],
     },
     runtimeBody: `
@@ -244,30 +300,57 @@ export const MODULES = [
     }
   })
 
+  /** @param {unknown} raw @returns {any} */
+  function parseJsonObject(raw) {
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw
+    if (typeof raw !== 'string' || !raw.trim()) throw new Error('Expected a non-empty JSON object string')
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Expected a JSON object')
+    }
+    return parsed
+  }
+
   exports.pstack_route = async (/** @type {{ goal: string, playbook?: string }} */ args) => {
     const cfg = await syncSettings()
     return pstackRoute(args?.goal, args?.playbook, cfg.preserveReadOnly)
   }
 
-  exports.reframe_and_sharpen = async (/** @type {{ goal: string, playbook?: string }} */ args) => {
+  exports.reframe_and_sharpen = async (
+    /** @type {{ goal: string, playbook?: string, mode?: 'sharpen' | 'delusional-100x' | 'max-entropy' | 'in-your-own-words' | 'reverse-interview' }} */ args,
+  ) => {
     const cfg = await syncSettings()
-    return pstackSharpen(args?.goal, args?.playbook, cfg.preserveReadOnly)
+    return pstackSharpen(args?.goal, args?.playbook, cfg.preserveReadOnly, args?.mode)
   }
+
+  exports.evaluate_project_goals = async (/** @type {{ specJson: string | Record<string, any> }} */ args) =>
+    evaluateProjectGoals(parseJsonObject(args?.specJson))
+
+  exports.coordinate_work = async (/** @type {{ planJson: string | Record<string, any> }} */ args) =>
+    coordinateWork(parseJsonObject(args?.planJson))
 
   exports.route = async (/** @type {{ goal: string, playbook?: string }} */ args) => {
     const cfg = await syncSettings()
     return pstackRoute(args?.goal, args?.playbook, cfg.preserveReadOnly)
   }
 
-  exports.sharpen = async (/** @type {{ goal: string, playbook?: string }} */ args) => {
+  exports.sharpen = async (
+    /** @type {{ goal: string, playbook?: string, mode?: 'sharpen' | 'delusional-100x' | 'max-entropy' | 'in-your-own-words' | 'reverse-interview' }} */ args,
+  ) => {
     const cfg = await syncSettings()
-    return pstackSharpen(args?.goal, args?.playbook, cfg.preserveReadOnly)
+    return pstackSharpen(args?.goal, args?.playbook, cfg.preserveReadOnly, args?.mode)
   }
 
   exports.brief = async (/** @type {{ text: string, mode?: 'lean' | 'standard' }} */ args) => {
     const cfg = await syncSettings()
     return pstackBrief(args?.text, args?.mode || cfg.briefMode, cfg.preserveReadOnly)
   }
+
+  exports.evaluateGoals = (/** @type {Record<string, any>} */ args) =>
+    evaluateProjectGoals(parseJsonObject(args?.specJson ?? args))
+
+  exports.coordinateWork = (/** @type {Record<string, any>} */ args) =>
+    coordinateWork(parseJsonObject(args?.planJson ?? args))
 
   exports.lineage = () => ({
     module: 'botstack-pstack-router',
@@ -296,7 +379,7 @@ export const MODULES = [
     readme: {
       en: {
         lineage:
-          "Built from **poteto (Lily Scott / `@potetotes` · 土豆姐)**'s `pstack` **`Guard the Context Window`** principle and her X (`@potetotes`) single-front-desk **`ketchup` decision brief** and **`<=1,600 B` delta handoff** prompts.",
+          "Built from **poteto (Lauren Tan / `@poteto` · 土豆姐)**'s `pstack` **`Guard the Context Window`**, `/ketchup`, `/bro`, `session-pickup`, and `pause-safely` workflows alongside her X (`@poteto`) single-front-desk decision brief and **`<=1,600 B` delta handoff** prompts.",
         highlights: [
           'Tracks `session.turnEnded` peak context tokens and compaction cliffs (`>150k` dropping `<60%`), attaching one-shot `ketchup` checkpoint or delta handoff advisories at `250k` / `350k` tokens.',
           'Guards cross-Bot dispatches and inline CLI `--prompt`/`--body`/`--spec` payloads against exceeding the `<=1,600 B` UTF-8 delta handoff ceiling (ignoring VCS commands like `gh pr create --body`).',
@@ -305,7 +388,7 @@ export const MODULES = [
       },
       'zh-CN': {
         lineage:
-          '源自**土豆姐（`poteto` / Lily Scott / X `@potetotes`）**的 `pstack` **`Guard the Context Window`** 原则，以及她在 X 上公开分享的单前台 **`ketchup` 决策简报**与 **`<=1,600 B` 增量短交接（Delta Handoff）**提示词。',
+          '源自**土豆姐（Lauren Tan / `@poteto`，前 `@potetotes`）**的 `pstack` **`Guard the Context Window`**、`/ketchup`、`/bro`、`session-pickup` 与 `pause-safely` 机制，以及她在 X 上公开分享的单前台决策简报与 **`<=1,600 B` 增量短交接**提示词。',
         highlights: [
           '监听 `session.turnEnded` 峰值上下文与压缩断崖（`>150k` 骤降 `<60%`），在达到准备阈值（`250k`）与交接阈值（`350k`）时单次挂载 `ketchup` 短交接指引。',
           '约束跨 Bot 派单与命令行内联 `--prompt`/`--body`/`--spec` 载荷不超过 `1,600 B` UTF-8 预算（自动豁免 `gh pr create --body` 等常规开发命令）。',
@@ -421,8 +504,8 @@ export const MODULES = [
     ],
     skills: {
       'ketchup-handoff': [
-        "Bounded <=1,600B delta handoffs and single-front-desk ketchup decision briefs. 短交接与决策简报。",
-        'Origin: poteto (Lily Scott / @potetotes · 土豆姐) — pstack `Guard the Context Window` & X single-front-desk `ketchup` Bot prompts.\nNever forward raw chat transcripts between Bots. Keep every handoff <=1,600 UTF-8 bytes carrying only: Goal, Locked Constraints, Verified Evidence, Unresolved Risk, Next Probe, and Stop Condition. Lead human status updates (`ketchup`) with blocked decisions, owner, evidence gap, and next safe action; batch healthy background progress. Avoid reading lossless .png screenshots or >=5 images into >150k-token sessions.',
+        "Bounded <=1,600B delta handoffs, session-pickup/pause-safely checkpoints, and plain-language ketchup briefs. 短交接与大白话决策简报。",
+        'Origin: poteto (Lauren Tan / @poteto · 土豆姐) — pstack `Guard the Context Window`, `/ketchup`, `/bro`, `session-pickup`, `pause-safely` & X single-front-desk Bot prompts.\nNever forward raw chat transcripts between Bots. Keep every handoff or pause checkpoint <=1,600 UTF-8 bytes carrying only: Goal, Locked Constraints, Verified Evidence, Unresolved Risk, Next Probe, and Stop Condition. Write human catch-up updates (`/ketchup` + `/bro`) in plain, jargon-free language so every item waiting on the human is decidable from the reply alone; batch healthy background progress. Avoid reading lossless .png screenshots or >=5 images into >150k-token sessions.',
       ],
     },
     runtimeBody: `
@@ -676,20 +759,20 @@ export const MODULES = [
     readme: {
       en: {
         lineage:
-          "Implements **poteto (Lily Scott / `@potetotes` · 土豆姐)**'s `pstack` **`Encode Lessons in Structure`**, **`Attack the Premise`**, **`Boundary Discipline`**, **`Separate Before Serializing Shared State`**, and **`Test Behavior, Not Implementation`** principles alongside her X autonomous Bot execution guardrails.",
+          "Implements **poteto (Lauren Tan / `@poteto` · 土豆姐)**'s `pstack` **`Encode Lessons in Structure`**, **`Attack the Premise`**, **`Boundary Discipline`**, and `/correct` alongside her Dec 2026 X (`@poteto`) **`\"shift left\"`** deterministic enforcement ladder.",
         highlights: [
           '30-second sliding-window loop breaker using O(1) strided tool-call signatures (`toolSignature`) without false-positiving on normal ranged reads, multi-hunk edits, or search tools.',
           'Always hard-denies shell commands leaking raw API credentials or PEM private keys, and intercepts destructive Git/filesystem commands (`rm -rf /`, `git reset --hard`, `git push --force`).',
-          'Protects test suites from tampering during `[verify]` / verification-only sessions and runs a single-pass pre-compiled DFA linter (`compilePolicy`) for banned models, reasoning efforts, and flags.',
+          'Protects test suites during `[verify]` sessions, offers an opt-in Shift-Left suppression guard (`guardSuppressions` for `@ts-ignore`/`eslint-disable`/`.skip`), and runs a single-pass policy DFA (`compilePolicy`).',
         ],
       },
       'zh-CN': {
         lineage:
-          '落地**土豆姐（`poteto` / Lily Scott / X `@potetotes`）**的 `pstack` **`Encode Lessons in Structure`**、**`Attack the Premise`**、**`Boundary Discipline`** 与 **`Test Behavior, Not Implementation`** 原则，结合她在 X 上的自治 Bot 执行纪律提示词。',
+          '落地**土豆姐（Lauren Tan / `@poteto`，前 `@potetotes`）**的 `pstack` **`Encode Lessons in Structure`**、**`Attack the Premise`**、**`Boundary Discipline`**、`/correct` 以及她 2026-12 在 X 上提出的 **`"shift left"`** 四级确定性工程护栏。',
         highlights: [
           '基于 O(1) 有界采样指纹（`toolSignature`）的 30 秒滑动窗口重复工具调用死循环熔断，并对常规分段读取、多处编辑与检索工具精准免误报。',
           '始终硬阻断命令行内联明文凭证或私钥外泄，并拦截 `rm -rf /`、`git reset --hard`、`git push --force` 等高危破坏性命令。',
-          '在 `[verify]` / 仅验证会话中硬性禁止篡改测试文件，并通过单遍预编译策略自动机（`compilePolicy`）毫秒级校验禁用模型、推理强度与违禁参数。',
+          '在 `[verify]` 会话硬性禁改测试，支持可选开启 Shift-Left 抑制符拦截（`guardSuppressions` 拦截 `@ts-ignore`/`eslint-disable`/`.skip` 注入），并通过单遍预编译 DFA 校验模型与参数策略。',
         ],
       },
     },
@@ -761,6 +844,19 @@ export const MODULES = [
         },
       },
       {
+        key: 'guardSuppressions',
+        type: 'boolean',
+        default: false,
+        title: {
+          en: 'Guard lint/type suppressions & .skip injections (Shift Left)',
+          'zh-CN': '拦截命令行注入 lint/type 抑制符与 .skip（Shift Left）',
+        },
+        description: {
+          en: 'Flag shell writes injecting @ts-ignore, eslint-disable, # noqa, or test.skip.',
+          'zh-CN': '开启后拦截通过命令行写入 @ts-ignore、eslint-disable、# noqa 或 test.skip 的绕过行为。',
+        },
+      },
+      {
         key: 'bannedModels',
         type: 'string',
         default: '',
@@ -819,8 +915,12 @@ export const MODULES = [
         description: 'Lint text or command against the pre-compiled policy DFA.',
       },
       {
+        name: 'inspectSuppression',
+        description: 'Check a shell command for @ts-ignore, eslint-disable, or test.skip injection.',
+      },
+      {
         name: 'guardStats',
-        description: 'Return loop, destructive, secret, test-tamper, and policy hit counters.',
+        description: 'Return loop, destructive, secret, test-tamper, suppression, and policy hit counters.',
       },
       {
         name: 'lineage',
@@ -829,8 +929,8 @@ export const MODULES = [
     ],
     skills: {
       'poteto-execution-discipline': [
-        "Execution safety, disjoint write sets, and test integrity from poteto's pstack. 执行纪律与结构化护栏。",
-        'Origin: poteto (Lily Scott / @potetotes · 土豆姐) — pstack `Encode Lessons in Structure`, `Separate Before Serializing Shared State`, `Make Operations Idempotent`, `Test Behavior, Not Implementation`.\nNever weaken, skip, or delete an existing test to make a change appear green. Isolate file writers before parallelizing work. If a tool fails twice with identical inputs, stop retrying and attack the underlying premise. Never embed raw credentials or run destructive Git resets without explicit human authorization.',
+        "Shift-Left 4-rung enforcement, /correct environment hardening, disjoint write sets, and test integrity. 执行纪律与左移加固。",
+        'Origin: poteto (Lauren Tan / @poteto · 土豆姐) — pstack `Encode Lessons in Structure`, `/correct`, `Separate Before Serializing Shared State`, `Test Behavior, Not Implementation` & X Dec 2026 `"shift left"`.\nWhenever an error class recurs >=2 times, stop adding prose reminders and shift left in strict order: (1) make the illegal state unrepresentable in data structures/architecture; (2) enforce via types, linter, or runtime hook; (3) catch with a behavior test proven to fail on the historical bad commit; (4) add minimal prose only for irreducible judgment. Never weaken tests, inject @ts-ignore/eslint-disable workarounds, or retry identical failing calls without attacking the premise.',
       ],
     },
     runtimeBody: `
@@ -846,6 +946,7 @@ export const MODULES = [
     destructive: 0,
     secrets: 0,
     testTamper: 0,
+    suppressions: 0,
     policy: 0,
   }
 
@@ -878,6 +979,7 @@ export const MODULES = [
       blockDestructive,
       blockSecrets,
       protectTests,
+      guardSuppressions,
       bannedModels,
       bannedEfforts,
       bannedRules,
@@ -889,6 +991,7 @@ export const MODULES = [
       kettu.call('settings.get', 'blockDestructive'),
       kettu.call('settings.get', 'blockSecrets'),
       kettu.call('settings.get', 'protectTests'),
+      kettu.call('settings.get', 'guardSuppressions'),
       kettu.call('settings.get', 'bannedModels'),
       kettu.call('settings.get', 'bannedEfforts'),
       kettu.call('settings.get', 'bannedRules'),
@@ -906,6 +1009,7 @@ export const MODULES = [
       blockDestructive: blockDestructive !== false,
       blockSecrets: blockSecrets !== false,
       protectTests: protectTests === true,
+      guardSuppressions: guardSuppressions === true,
       strictMode: strictMode === true,
       policy,
     }
@@ -1016,6 +1120,21 @@ export const MODULES = [
       }
     }
 
+    // 3b. Opt-in Shift-Left lint/type suppression & test.skip injection guard
+    if (cfg.guardSuppressions && cmd) {
+      const supHit = inspectSuppressionWrite(cmd)
+      if (supHit) {
+        if (shouldCount) stats.suppressions++
+        return {
+          hardDeny: cfg.strictMode,
+          reason:
+            '[BotStack · Shift Left] Shell write injecting "' +
+            supHit +
+            '" detected. Fix the underlying type/lint/test invariant instead of suppressing it.',
+        }
+      }
+    }
+
     // 4. Pre-compiled Policy DFA check (command + active session model/effort)
     const sessionHeader =
       (session?.model ? '--model=' + session.model + '\\n' : '') +
@@ -1106,6 +1225,10 @@ export const MODULES = [
     return { ok: violations.length === 0, violations }
   }
 
+  exports.inspectSuppression = (/** @type {{ command: string }} */ args) => ({
+    match: inspectSuppressionWrite(String(args?.command || '')),
+  })
+
   exports.guardStats = () => ({ ...stats })
 
   exports.lineage = () => ({
@@ -1135,19 +1258,19 @@ export const MODULES = [
     readme: {
       en: {
         lineage:
-          "Rooted in **poteto (Lily Scott / `@potetotes` · 土豆姐)**'s `pstack` **`no-prose`** ablation skill, [`poteto/brainmaxxing`](https://github.com/poteto/brainmaxxing) (`reflect` capture separated from `meditate` pruning), and her X Bot memory hygiene prompts.",
+          "Rooted in **poteto (Lauren Tan / `@poteto` · 土豆姐)**'s `pstack` **`no-prose`**, **`/no-comments`** (`Comment Sicko`), and **`/unslop`** skills alongside [`poteto/brainmaxxing`](https://github.com/poteto/brainmaxxing) (`reflect` capture separated from `meditate` pruning) and her Dec 2026 X (`@poteto`) 4-step unstructured-text audit prompt.",
         highlights: [
-          'Audits `SOUL.md`, `MEMORY.md`, `ROLE.md`, and `AGENTS.md` against a 32 KiB UTF-8 budget via the native `prose_diet_audit` sandbox tool — zero external MCP required.',
-          'Detects duplicate directives, opposite-polarity (`MUST` vs `NEVER`) conflicts, expired `until YYYY-MM-DD` clauses, machine-private paths, and mechanical rules convertible to deterministic hooks.',
+          'Audits `SOUL.md`, `MEMORY.md`, `ROLE.md`, and `AGENTS.md` against a 32 KiB UTF-8 budget via `prose_diet_audit` (catching duplicates, `MUST` vs `NEVER` conflicts, expired rules, private paths, and mechanical rules convertible to hooks).',
+          'Adds `code_comment_audit` (`/no-comments` + `/unslop`) to catch viral workaround/excuse comments, `@ts-ignore`/`eslint-disable` suppressions, commented-out dead code, and AI prose tells while preserving JSDoc/invariant headers.',
           'Never auto-deletes high-impact judgment notes (`autoDelete: false`), and guards Bot instruction files against accidental credential writes or unreviewed shell truncation (`>` / `rm`).',
         ],
       },
       'zh-CN': {
         lineage:
-          '承袭自**土豆姐（`poteto` / Lily Scott / X `@potetotes`）**的 `pstack` **`no-prose`** 提示词消融技能、[`poteto/brainmaxxing`](https://github.com/poteto/brainmaxxing)（`reflect` 捕获与 `meditate` 修剪分离）及她在 X 上的 Bot 记忆治理提示词。',
+          '承袭自**土豆姐（Lauren Tan / `@poteto`，前 `@potetotes`）**的 `pstack` **`no-prose`**、**`/no-comments`**（`Comment Sicko`）与 **`/unslop`** 技能、[`poteto/brainmaxxing`](https://github.com/poteto/brainmaxxing)（`reflect` 捕获与 `meditate` 修剪分离）以及她 2026-12 在 X 上的四步非结构化文本清债提示词。',
         highlights: [
-          '内置零外部 MCP 的沙箱工具 `prose_diet_audit`，对 `SOUL.md`、`MEMORY.md`、`ROLE.md`、`AGENTS.md` 执行 32 KiB UTF-8 字节预算与健康度评分审计。',
-          '快速识别重复规则、`MUST` vs `NEVER` 极性冲突、过期 `until YYYY-MM-DD` 临时条款、本机私有死路径，以及应迁入确定性护栏的机械规则。',
+          '内置零外部 MCP 的沙箱工具 `prose_diet_audit`，对 `SOUL.md`、`MEMORY.md`、`ROLE.md`、`AGENTS.md` 执行 32 KiB UTF-8 预算、重复/冲突指令、过期条款与可机械化规则审计。',
+          '新增 `code_comment_audit`（落地 `/no-comments` 与 `/unslop`），精准扫描传染性 workaround 借口注释、`@ts-ignore`/`eslint-disable` 抑制符、注释掉的死代码与 AI 套话，同时完整保留 JSDoc 与协议不变量说明。',
           '坚持 `autoDelete: false` 绝不自动误删高价值判断记忆，并在生命周期钩子中阻断向设定文件写入明文凭证或未经确认的 shell 覆写清空（`>` / `rm`）。',
         ],
       },
@@ -1228,11 +1351,35 @@ export const MODULES = [
           additionalProperties: false,
         },
       },
+      {
+        name: 'code_comment_audit',
+        description:
+          "Audit source code, diffs, or copy for viral workaround comments, lint/type suppressions (@ts-ignore, eslint-disable), commented-out dead code, and AI prose slop (poteto's /no-comments Comment Sicko & /unslop).",
+        inputSchema: {
+          type: 'object',
+          properties: {
+            text: {
+              type: 'string',
+              description: 'Source code, diff, or prose text to audit.',
+            },
+            name: {
+              type: 'string',
+              description: 'File label for line findings (e.g. src/handler.ts, PR.md).',
+            },
+          },
+          required: ['text'],
+          additionalProperties: false,
+        },
+      },
     ],
     provides: [
       {
         name: 'auditProse',
         description: 'Run char-code accelerated No-Prose / Brainmaxxing audit on Markdown text.',
+      },
+      {
+        name: 'auditComments',
+        description: 'Audit source or prose for workaround comments, suppressions, dead code, and AI slop.',
       },
       {
         name: 'lineage',
@@ -1241,8 +1388,12 @@ export const MODULES = [
     ],
     skills: {
       'no-prose-diet': [
-        "Audit and slim Bot instructions without losing high-impact judgment (poteto's no-prose & brainmaxxing). 提示词与记忆消融瘦身。",
-        'Origin: poteto (Lily Scott / @potetotes · 土豆姐) — pstack `no-prose` skill & `poteto/brainmaxxing` (`reflect` capture vs `meditate` pruning).\nCount UTF-8 bytes before adding persistent instructions (target <=32 KiB combined resident prose). Separate capture (`reflect`) from pruning (`meditate`). Move enforceable mechanical `MUST/NEVER` rules into deterministic hooks or tests (`Encode Lessons in Structure`). Reconcile opposite-polarity directives and expired `until YYYY-MM-DD` clauses. Never auto-delete high-impact judgment exceptions without a blinded comparison.',
+        "4-step unstructured text audit and Bot memory hygiene without losing high-impact judgment (poteto's no-prose & brainmaxxing). 提示词清债与记忆瘦身。",
+        'Origin: poteto (Lauren Tan / @poteto · 土豆姐) — pstack `no-prose` skill, X Dec 3, 2026 4-step prose audit & `poteto/brainmaxxing` (`reflect` capture vs `meditate` pruning).\nUnstructured repo text is a liability unless it earns its tokens: (1) inventory UTF-8 bytes across AGENTS.md/SOUL.md/MEMORY.md/skills (<=32 KiB combined target); (2) delete prose that merely restates code; (3) convert enforceable `MUST/NEVER` rules into types, lints, hooks, or failing tests; (4) retain irreducible judgment exceptions pending blinded 3-arm ablation (full vs domain vs minimal). Never auto-delete judgment memories.',
+      ],
+      'no-comments-unslop': [
+        "Weed out viral workaround comments, lint suppressions, and AI writing tells (poteto's /no-comments Comment Sicko & /unslop). 代码注释除草与去 AI 腔。",
+        'Origin: poteto (Lauren Tan / @poteto · 土豆姐) — pstack `/no-comments` (`Comment Sicko`), `/unslop`, `/technical-writing` & X Oct-Nov 2026 comment hygiene posts.\nAgents copy nearby comments and hacks like weeds. Before landing changes, run `code_comment_audit`: delete comments that restate code or excuse temporary workarounds (fix the root cause or encode a type/lint invariant instead); preserve only genuine JSDoc contracts, license headers, and external protocol/hardware quirks. Strip AI filler ("delve into", "seamless", "robust and scalable", "值得一提的是", "赋能") and write direct, concrete facts.',
       ],
     },
     runtimeBody: `
@@ -1358,6 +1509,12 @@ export const MODULES = [
     return proseDietAudit(args?.text, args?.name || 'MEMORY.md', budget, Date.now())
   }
 
+  exports.code_comment_audit = async (/** @type {{ text: string, name?: string }} */ args) =>
+    codeCommentAudit(args?.text, args?.name || 'source.ts')
+
+  exports.auditComments = (/** @type {{ text: string, name?: string }} */ args) =>
+    codeCommentAudit(args?.text, args?.name || 'source.ts')
+
   exports.lineage = () => ({
     module: 'botstack-prose-diet',
     ...POTETO_LINEAGE,
@@ -1385,20 +1542,20 @@ export const MODULES = [
     readme: {
       en: {
         lineage:
-          "Derived from **poteto (Lily Scott / `@potetotes` · 土豆姐)**'s `pstack` **`Prove It Works`**, **`Explain the Number`**, **`benchmark-checklist`**, [`poteto/verification-skill-example`](https://github.com/poteto/verification-skill-example), and her X anti-hallucination verification prompts.",
+          "Derived from **poteto (Lauren Tan / `@poteto` · 土豆姐)**'s `pstack` **`Prove It Works`**, **`Explain the Number`**, **`benchmark-checklist`**, **`/statechart`**, [`poteto/verification-skill-example`](https://github.com/poteto/verification-skill-example), and her Dec 2026 X (`@poteto`) **`/empirical-research`** meta-skill.",
         highlights: [
           '`verify_empirically` enforces stage separation (`compile` -> `unit` -> `smoke` -> `integration` -> `production`), unchanged test digests, concrete probes, and a named failing negative control (`fail -> fix -> pass`).',
           '`check_benchmark` evaluates fixed-horizon paired nearest-rank `p95` benchmarks (`>=20` attempts per arm), treats `null` as failure (never `0 ms`), and rejects partial-prefix `p95` conclusions.',
-          '`check_judge_family` verifies independent model-provider families between author and reviewer Bots to prevent same-family blind-review bias.',
+          '`audit_statechart` (`/statechart`) verifies finite-state reachability, deadlocks/livelocks, and shortest counterexample traces while compiling Mermaid `stateDiagram-v2`, alongside `check_judge_family` blind-review checks.',
         ],
       },
       'zh-CN': {
         lineage:
-          '源自**土豆姐（`poteto` / Lily Scott / X `@potetotes`）**的 `pstack` **`Prove It Works`**、**`Explain the Number`**、**`benchmark-checklist`**、[`poteto/verification-skill-example`](https://github.com/poteto/verification-skill-example) 及她在 X 上的反幻觉实证验收提示词。',
+          '源自**土豆姐（Lauren Tan / `@poteto`，前 `@potetotes`）**的 `pstack` **`Prove It Works`**、**`Explain the Number`**、**`benchmark-checklist`**、**`/statechart`**、[`poteto/verification-skill-example`](https://github.com/poteto/verification-skill-example) 以及她 2026-12 在 X 上提出的 **`/empirical-research`** 决定级元技能。',
         highlights: [
           '`verify_empirically` 严格区分编译、单测、冒烟、集成与生产证据，校验测试摘要未遭篡改，并强制要求 `smoke` 及以上级别提供显式失败负对照（`fail -> fix -> pass`）。',
           '`check_benchmark` 执行固定样本量（单臂 `>=20`）最近秩 `p95` 配对基准门禁，将 `null` 记为失败而非 `0 ms`，硬性拒绝在样本未跑满时依据局部 `p95` 提前下结论。',
-          '`check_judge_family` 校验作者模型与盲审裁判模型是否属于不同模型家族，消除同源模型自评偏差。',
+          '新增 `audit_statechart`（落地 `/statechart` 状态机可达性、死锁/活锁最短反例路径检查与 Mermaid `stateDiagram-v2` 编译），并配合 `check_judge_family` 保障异族盲审独立性。',
         ],
       },
     },
@@ -1514,6 +1671,23 @@ export const MODULES = [
           additionalProperties: false,
         },
       },
+      {
+        name: 'audit_statechart',
+        description:
+          "Model-check a finite state machine for unreachable states, deadlocks/livelocks, nondeterminism, and shortest counterexample traces, and render a Mermaid stateDiagram-v2 (poteto's /statechart).",
+        inputSchema: {
+          type: 'object',
+          properties: {
+            modelJson: {
+              type: 'string',
+              description:
+                'JSON object: {"name":"retry-loop","initial":"Idle","terminal":["Done","Failed"],"forbiddenStates":["DoubleSend"],"transitions":[{"from":"Idle","event":"send","to":"Pending"},{"from":"Pending","event":"ack","to":"Done"}]}.',
+            },
+          },
+          required: ['modelJson'],
+          additionalProperties: false,
+        },
+      },
     ],
     provides: [
       {
@@ -1529,14 +1703,22 @@ export const MODULES = [
         description: 'Compare author and judge model families for blind review independence.',
       },
       {
+        name: 'auditStatechart',
+        description: 'Verify finite-state reachability/deadlocks and compile Mermaid stateDiagram-v2.',
+      },
+      {
         name: 'lineage',
         description: 'Return poteto pstack & X prompt lineage metadata for this module.',
       },
     ],
     skills: {
       'empirical-verify': [
-        "Empirical verification, negative controls, and fixed-horizon p95 gates from poteto's pstack. 实证验收与性能门禁。",
-        'Origin: poteto (Lily Scott / @potetotes · 土豆姐) — pstack `Prove It Works`, `Explain the Number`, `benchmark-checklist` & `poteto/verification-skill-example`.\nSeparate compile, unit, smoke, integration, and production proof. Never invent sample counts, timings, or hashes. Include a named failing negative control (prove the check fails when the fix is mutated, then passes when restored). For performance claims, freeze attempts (>=20 per arm), unit, and mode upfront; treat failed runs as `null` (never fast 0ms), and never conclude from a partial p95 prefix. Use a different model family for blind review.',
+        "Empirical verification, 7-question benchmark-checklist, negative controls, fixed-horizon p95 gates, and post-release bug duty. 实证验收与性能门禁。",
+        'Origin: poteto (Lauren Tan / @poteto · 土豆姐) — pstack `Prove It Works`, `Explain the Number`, `benchmark-checklist`, `poteto/verification-skill-example` & X `be empirical` / `bug duty`.\nSeparate compile, unit, smoke, integration, and production proof. Never invent sample counts, timings, or hashes. Include a named failing negative control (prove the check fails when the fix is mutated, then passes when restored). Answer the 7 benchmark questions (limiter, tuning, physical ceiling, error count, >=5 AB/BA alternates, end-to-end weight, eager execution); treat failed runs as `null` (never 0ms) and never decide on partial p95. Use a cross-family judge for blind review, and boot the live product after release for bug duty.',
+      ],
+      'empirical-research': [
+        "Evaluate new ideas against design principles and project goals via controlled experiments, hillclimb loops, and /statechart models (poteto's Dec 2026 /empirical-research). 实证研究、爬山循环与状态机检验。",
+        'Origin: poteto (Lauren Tan / @poteto · 土豆姐) — X Dec 28, 2026 `/empirical-research` meta-skill + pstack `hillclimb` & `/statechart`.\nTest every new proposal or architectural fork against `/design-principles` and `/project-goals` with a cheap empirical probe rather than abstract adversarial debate. For metric tuning (`hillclimb`), change one variable per hypothesis on a frozen harness: commit atomic wins and revert non-wins immediately. For concurrency, retries, or protocol state machines, model transitions with `audit_statechart` to rule out deadlocks, livelock traps, and nondeterministic races, then replay any counterexample path against real code.',
       ],
     },
     runtimeBody: `
@@ -1622,9 +1804,24 @@ export const MODULES = [
     return out
   }
 
+  /** @param {unknown} raw @returns {any} */
+  function parseJsonObj(raw) {
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw
+    if (typeof raw !== 'string' || !raw.trim()) throw new Error('Expected a non-empty JSON object string')
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Expected a JSON object')
+    }
+    return parsed
+  }
+
   exports.check_judge_family = async (
     /** @type {{ authorModel: string, judgeModel: string }} */ args,
   ) => compareFamilies(args?.authorModel || '', args?.judgeModel || '')
+
+  exports.audit_statechart = async (
+    /** @type {{ modelJson: string | Record<string, any> }} */ args,
+  ) => auditStatechart(parseJsonObj(args?.modelJson))
 
   exports.verifyEvidence = async (/** @type {{ rows: unknown[], claim?: string }} */ args) => {
     const cfg = await syncSettings()
@@ -1639,6 +1836,9 @@ export const MODULES = [
     /** @type {{ authorModel: string, judgeModel: string }} */ args,
   ) => compareFamilies(args?.authorModel || '', args?.judgeModel || '')
 
+  exports.auditStatechart = (/** @type {Record<string, any>} */ args) =>
+    auditStatechart(parseJsonObj(args?.modelJson ?? args))
+
   exports.lineage = () => ({
     module: 'botstack-empirical-verify',
     ...POTETO_LINEAGE,
@@ -1652,7 +1852,7 @@ export const SUITE_MODULE = {
   id: 'suite',
   pluginName: 'botstack',
   displayName: 'BotStack Suite (poteto / pstack Edition)',
-  version: '1.0.1',
+  version: VERSION,
   preset: ['all'],
   sections: ['lineage'],
   description: 'All 5 headless Bot modules (poteto pstack & X)',
@@ -1669,19 +1869,19 @@ export const SUITE_MODULE = {
   readme: {
     en: {
       lineage:
-        "All-in-one headless meta-plugin uniting all 5 BotStack for Kettu optimization modules built from **poteto (Lily Scott / `@potetotes` · 土豆姐)**'s [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) engineering principles & skills and her X (`@potetotes`) autonomous Bot prompts.",
+        "All-in-one headless meta-plugin uniting all 5 BotStack for Kettu optimization modules built from **poteto (Lauren Tan / `@poteto` · 土豆姐)**'s [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) engineering principles & skills and her X (`@poteto`) autonomous Bot prompts (through the Dec 28, 2026 3 elemental meta-skills).",
       highlights: [
         'Pulls in `pstack-router`, `context-guard`, `execution-guard`, `prose-diet`, and `empirical-verify` at once via Kettu native `requires` — while keeping every module independently toggleable or installable on demand.',
-        '100% UI-free (`0` views/slots) and bespoke-MCP-free (`0` external servers or `process.run` bridges), working out of the box across any user Bot, Task, or Routine.',
+        '100% UI-free (`0` views/slots) and bespoke-MCP-free (`0` external servers or `process.run` bridges), delivering 20 playbooks, 10 native sandbox tools, and 10 portable skills across any user Bot, Task, or Routine.',
         'Provides `suiteStatus` and `lineage` via `plugins.call` to inspect active installed sub-modules and their poteto/pstack methodology pillars.',
       ],
     },
     'zh-CN': {
       lineage:
-        '无界面五合一聚合元插件，完整汇聚基于**土豆姐（`poteto` / Lily Scott / X `@potetotes`）**的 [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 工程原则体系与 X 自治 Bot 提示词构建的 5 个正交优化子模块。',
+        '无界面五合一聚合元插件，完整汇聚基于**土豆姐（Lauren Tan / `@poteto`，前 `@potetotes`）**的 [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 工程原则体系与 X 自治 Bot 提示词（含 2026-12-28 三大决定级元技能演进）构建的 5 个正交优化子模块。',
       highlights: [
         '利用 Kettu 原生 `requires` 一键拉起 `pstack-router`、`context-guard`、`execution-guard`、`prose-diet` 与 `empirical-verify` 5 个子插件；用户亦可只按需单独安装其中任意模块。',
-        '彻底无界面（0 个 `views` / `slots`）、零专属外部 MCP（0 个外部进程桥接），即装即用优化任意用户自己的任何 Bot、工作流任务与定时例程。',
+        '彻底无界面（0 个 `views` / `slots`）、零专属外部 MCP（0 个外部进程桥接），内置 20 套双语路由剧本、10 个毫秒级常驻沙箱工具与 10 份便携 `SKILL.md`，即装即用优化任意 Bot。',
         '通过 `plugins.call` 暴露 `suiteStatus` 与 `lineage`，便于查询当前已激活的按需子模块清单及各模块的 `poteto/pstack` 方法论溯源。',
       ],
     },

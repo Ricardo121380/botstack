@@ -1,6 +1,6 @@
 # AGENTS.md
 
-`packages/kettu` is the **BotStack for Kettu** modular Bot optimization plugin suite (`v1.0.0`), rooted in **poteto (Lily Scott / `@potetotes` · 土豆姐)**'s `pstack` principles/playbooks and her X Bot architecture prompts.
+`packages/kettu` is the **BotStack for Kettu** modular Bot optimization plugin suite (`v1.1.0`), rooted in **poteto (Lauren Tan / `@poteto` · 土豆姐)**'s `pstack` principles/playbooks and her X Bot architecture prompts.
 
 Each subfolder under `plugins/<module>/` is an independent, on-demand installable Kettu plugin (`plugin.json` + `sh.kettu/main.js` + `README.md` + `README.zh-CN.md` + `assets/icon.png` + optional `skills/*/SKILL.md`).
 

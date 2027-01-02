@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
   "name": "botstack-empirical-verify",
   "displayName": "BotStack · Empirical Verify & p95 Gate",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Empirical proof & p95 gate (poteto pstack & X)",
   "repository": "https://github.com/Ricardo121380/botstack",
   "license": "MIT",
@@ -231,6 +231,23 @@
             ],
             "additionalProperties": false
           }
+        },
+        {
+          "name": "audit_statechart",
+          "description": "Model-check a finite state machine for unreachable states, deadlocks/livelocks, nondeterminism, and shortest counterexample traces, and render a Mermaid stateDiagram-v2 (poteto's /statechart).",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "modelJson": {
+                "type": "string",
+                "description": "JSON object: {\"name\":\"retry-loop\",\"initial\":\"Idle\",\"terminal\":[\"Done\",\"Failed\"],\"forbiddenStates\":[\"DoubleSend\"],\"transitions\":[{\"from\":\"Idle\",\"event\":\"send\",\"to\":\"Pending\"},{\"from\":\"Pending\",\"event\":\"ack\",\"to\":\"Done\"}]}."
+              }
+            },
+            "required": [
+              "modelJson"
+            ],
+            "additionalProperties": false
+          }
         }
       ],
       "provides": [
@@ -245,6 +262,10 @@
         {
           "name": "compareFamilies",
           "description": "Compare author and judge model families for blind review independence."
+        },
+        {
+          "name": "auditStatechart",
+          "description": "Verify finite-state reachability/deadlocks and compile Mermaid stateDiagram-v2."
         },
         {
           "name": "lineage",

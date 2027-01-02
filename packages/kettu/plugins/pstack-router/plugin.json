@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
   "name": "botstack-pstack-router",
   "displayName": "BotStack · pstack Router",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Bot prompt router from poteto's pstack & X prompts",
   "repository": "https://github.com/Ricardo121380/botstack",
   "license": "MIT",
@@ -151,7 +151,7 @@
       "tools": [
         {
           "name": "pstack_route",
-          "description": "Route a task goal across poteto's 14 pstack playbooks and select only the 3-4 matching engineering principles and acceptance proof.",
+          "description": "Route a task goal across poteto's 20 pstack & X playbooks and select only the 3-4 matching engineering principles and acceptance proof.",
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -169,7 +169,13 @@
                   "story-edit",
                   "release-review",
                   "eval",
+                  "hillclimb",
                   "perf-issue",
+                  "intent-alignment",
+                  "shift-left",
+                  "formal-statechart",
+                  "max-entropy-prototype",
+                  "code-archaeology",
                   "research",
                   "refactoring",
                   "bug-fix",
@@ -188,13 +194,13 @@
         },
         {
           "name": "reframe_and_sharpen",
-          "description": "Rewrite an ambiguous request with task-specific domain terminology, acceptance evidence, and a falsifier question (poteto's reframe-and-sharpen).",
+          "description": "Reframe and sharpen an ask using poteto's 8-10 expert lexicon terms, candidate problem disambiguation, cross-domain analogies, and 5 prompt modes (sharpen, delusional-100x, max-entropy, in-your-own-words, reverse-interview).",
           "inputSchema": {
             "type": "object",
             "properties": {
               "goal": {
                 "type": "string",
-                "description": "Goal or research question to sharpen (1-16384 characters)."
+                "description": "Goal or research question to reframe and sharpen (1-16384 characters)."
               },
               "playbook": {
                 "type": "string",
@@ -206,7 +212,13 @@
                   "story-edit",
                   "release-review",
                   "eval",
+                  "hillclimb",
                   "perf-issue",
+                  "intent-alignment",
+                  "shift-left",
+                  "formal-statechart",
+                  "max-entropy-prototype",
+                  "code-archaeology",
                   "research",
                   "refactoring",
                   "bug-fix",
@@ -215,10 +227,55 @@
                   "feature"
                 ],
                 "description": "Optional explicit playbook override."
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "sharpen",
+                  "delusional-100x",
+                  "max-entropy",
+                  "in-your-own-words",
+                  "reverse-interview"
+                ],
+                "description": "Prompt amplification mode: sharpen (default), delusional-100x, max-entropy, in-your-own-words, or reverse-interview."
               }
             },
             "required": [
               "goal"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "evaluate_project_goals",
+          "description": "Validate project & subsystem numeric success criteria and design-principle priority order (poteto's Dec 28, 2026 /project-goals & /design-principles meta-skills) so Bots can decide trade-offs autonomously.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "specJson": {
+                "type": "string",
+                "description": "JSON object: {\"projectGoal\":\"...\",\"designPrinciples\":[\"correctness > latency\",\"zero-UI > convenience\"],\"subsystems\":[{\"name\":\"router\",\"metric\":\"p95 latency\",\"target\":\"<=0.3 ms\",\"probe\":\"npm run bench\"}],\"proposal\":\"optional idea\"}."
+              }
+            },
+            "required": [
+              "specJson"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "coordinate_work",
+          "description": "Plan conflict-free parallel /swarm waves with disjoint relative write scopes, <=1,600 B shard briefs, 3x repeated fingerprint stall stops, and cross-family blind judge checks.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "planJson": {
+                "type": "string",
+                "description": "JSON object: {\"goal\":\"...\",\"constraints\":[\"...\"],\"limit\":4,\"judge\":\"gemini-pro\",\"shards\":[{\"id\":\"s1\",\"task\":\"...\",\"scope\":\"src/a\",\"after\":[],\"readOnly\":false,\"model\":\"claude-sonnet\"}],\"results\":[{\"id\":\"s1\",\"status\":\"working\",\"fingerprints\":[\"fp1\"]}]}."
+              }
+            },
+            "required": [
+              "planJson"
             ],
             "additionalProperties": false
           }
@@ -231,11 +288,19 @@
         },
         {
           "name": "sharpen",
-          "description": "Reframe and sharpen a goal with domain terms and falsifier criteria."
+          "description": "Reframe and sharpen a goal with expert terms, analogies, and prompt modes."
         },
         {
           "name": "brief",
           "description": "Compile a bounded <=240B/384B execution contract header."
+        },
+        {
+          "name": "evaluateGoals",
+          "description": "Validate quantified project/subsystem goals and trade-off priority order."
+        },
+        {
+          "name": "coordinateWork",
+          "description": "Schedule disjoint-write-set parallel waves and <=1,600B shard briefs."
         },
         {
           "name": "lineage",

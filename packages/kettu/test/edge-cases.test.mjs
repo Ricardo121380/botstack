@@ -7,15 +7,21 @@ import { fileURLToPath } from 'node:url'
 import { ALL_MODULES, GITHUB_PREFIX } from '../src/catalog.mjs'
 import { fallbackLoadPlugin, loadPlugin } from '../src/sandbox-loader.mjs'
 import {
+  auditStatechart,
   checkBenchmark,
+  codeCommentAudit,
   compilePolicy,
+  coordinateWork,
+  evaluateProjectGoals,
   fastHash,
   inspectInlineDispatch,
   inspectMediaBloat,
+  inspectSuppressionWrite,
   lintWithCompiledPolicy,
   proseDietAudit,
   pstackBrief,
   pstackRoute,
+  pstackSharpen,
   utf8Bytes,
   verifyEmpirically,
 } from '../src/engine.mjs'
@@ -831,4 +837,133 @@ test('execution-guard exact command check prevents false loop denials on >4KB/>2
   assert.throws(() => {
     briefRes.principles.push('tampered')
   }, TypeError)
+})
+
+test('evaluateProjectGoals rejects vague unquantified targets, missing probes, and unordered principles', () => {
+  assert.throws(() => evaluateProjectGoals(null), /project goals/)
+  assert.throws(() => evaluateProjectGoals({ projectGoal: '', subsystems: [] }), /1-4096/)
+
+  const vague = evaluateProjectGoals({
+    projectGoal: 'Make the Bot better',
+    designPrinciples: ['only-one'],
+    subsystems: [
+      { name: 'router', metric: 'faster', target: 'significantly lower latency', probe: 'TBD' },
+    ],
+  })
+  assert.equal(vague.ok, false)
+  assert.equal(vague.verdict, 'needs-quantification')
+  assert.equal(vague.vagueGoals.length, 2)
+  assert.equal(vague.missingProbes.length, 1)
+  assert.equal(vague.gaps.length, 4)
+
+  // Unknown sharpen mode throws cleanly
+  assert.throws(() => pstackSharpen('Optimize cache', undefined, true, /** @type {any} */ ('invalid-mode')), /Unknown sharpen mode/)
+})
+
+test('coordinateWork rejects path traversal/cycles, allows concurrent readOnly overlapping shards, and stops 3x stalled fingerprints', () => {
+  assert.throws(
+    () =>
+      coordinateWork({
+        goal: 'Escape workspace',
+        shards: [{ id: 'bad', task: 'Write parent', scope: '../outside' }],
+      }),
+    /relative workspace path/,
+  )
+  assert.throws(
+    () =>
+      coordinateWork({
+        goal: 'Cycle',
+        shards: [
+          { id: 'a', task: 'A', scope: 'src/a', after: ['b'] },
+          { id: 'b', task: 'B', scope: 'src/b', after: ['a'] },
+        ],
+      }),
+    /cycle/i,
+  )
+
+  // Overlapping writers MUST be separated into sequential waves
+  const separated = coordinateWork({
+    goal: 'Separate overlapping writers',
+    shards: [
+      { id: 'w1', task: 'Write parent', scope: 'src' },
+      { id: 'w2', task: 'Write child', scope: 'src/sub' },
+    ],
+  })
+  assert.deepEqual(separated.waves, [['w1'], ['w2']])
+
+  // Two readOnly shards on overlapping paths CAN run in the same wave; 3x identical fingerprint lands in stop; same-family judge warns
+  const out = coordinateWork({
+    goal: 'Audit and fix modules',
+    judge: 'claude-opus-4-6',
+    shards: [
+      { id: 'ro1', task: 'Inspect src', scope: 'src', readOnly: true, model: 'claude-sonnet' },
+      { id: 'ro2', task: 'Inspect src/sub', scope: 'src/sub', readOnly: true, model: 'claude-sonnet' },
+      { id: 'writer', task: 'Patch lib', scope: 'lib', readOnly: false, model: 'claude-sonnet' },
+    ],
+    results: [
+      { id: 'writer', status: 'working', fingerprints: ['fp-same', 'fp-same', 'fp-same'] },
+    ],
+  })
+  assert.deepEqual(out.waves[0], ['ro1', 'ro2', 'writer'])
+  assert.deepEqual(out.stop, ['writer'])
+  assert.deepEqual(out.next, ['ro1', 'ro2'])
+  assert.equal(out.judgeWarnings.length, 1)
+  assert.match(out.judgeWarnings[0], /Anthropic/)
+  assert.ok(out.briefs.writer.withinBudget)
+})
+
+test('codeCommentAudit, inspectSuppressionWrite, and auditStatechart enforce negative controls without read-only grep false positives', () => {
+  // Read-only grep searching for @ts-ignore must NEVER trigger inspectSuppressionWrite
+  assert.equal(inspectSuppressionWrite('rg "@ts-ignore" src/'), null)
+  assert.equal(inspectSuppressionWrite('git log -S "eslint-disable"'), null)
+  assert.equal(inspectSuppressionWrite('echo "// eslint-disable-next-line" >> src/app.ts'), 'eslint-disable-next-line')
+  assert.equal(inspectSuppressionWrite("sed -i 's/test(/test.skip(/' app.test.js"), 'test.skip(')
+
+  // Clean JSDoc + license + @ts-expect-error WITH explanation passes codeCommentAudit cleanly
+  const cleanCode = codeCommentAudit(
+    [
+      '// SPDX-License-Identifier: MIT',
+      '/// <reference types="@kettuai/plugin-api" />',
+      '// @ts-expect-error intentional bad-input probe for negative control',
+      'const x = 1',
+    ].join('\n'),
+    'src/clean.ts',
+  )
+  assert.equal(cleanCode.clean, true)
+  assert.equal(cleanCode.actionableCount, 0)
+  assert.equal(cleanCode.counts.preservedDoc, 3)
+
+  // Bare @ts-expect-error without explanation IS flagged as a suppression
+  const bareExpectErr = codeCommentAudit('// @ts-expect-error\nconst x = 1', 'src/bad.ts')
+  assert.equal(bareExpectErr.clean, false)
+  assert.equal(bareExpectErr.counts.suppression, 1)
+
+  // Sound deterministic statechart passes; deadlock, forbidden state, and nondeterminism are caught with shortest path
+  const soundChart = auditStatechart({
+    name: 'job-lifecycle',
+    initial: 'Queued',
+    terminal: ['Completed', 'Cancelled'],
+    transitions: [
+      { from: 'Queued', event: 'start', to: 'Running' },
+      { from: 'Running', event: 'succeed', to: 'Completed' },
+      { from: 'Running', event: 'cancel', to: 'Cancelled' },
+    ],
+  })
+  assert.equal(soundChart.ok, true)
+  assert.equal(soundChart.verdict, 'sound')
+
+  const brokenChart = auditStatechart({
+    name: 'broken-dispatch',
+    initial: 'Init',
+    terminal: ['Done'],
+    forbiddenStates: ['DoubleCharge'],
+    transitions: [
+      { from: 'Init', event: 'pay', to: 'DoubleCharge' },
+      { from: 'Init', event: 'pay', to: 'Done' },
+    ],
+  })
+  assert.equal(brokenChart.ok, false)
+  assert.equal(brokenChart.nondeterministic.length, 1)
+  assert.ok(brokenChart.violations.some((v) => v.kind === 'forbidden-reached' && v.state === 'DoubleCharge'))
+  assert.ok(brokenChart.violations.some((v) => v.kind === 'deadlock' && v.state === 'DoubleCharge'))
 })

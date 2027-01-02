@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
   "name": "botstack-context-guard",
   "displayName": "BotStack · Context & Ketchup Guard",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Bot context & handoff guard (poteto pstack & X)",
   "repository": "https://github.com/Ricardo121380/botstack",
   "license": "MIT",

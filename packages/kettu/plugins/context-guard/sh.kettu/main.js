@@ -1,26 +1,27 @@
 // @ts-check
 /// <reference types="@kettuai/plugin-api" />
-// BotStack · Context & Ketchup Guard (botstack-context-guard v1.0.0)
-// Lineage: poteto (Lily Scott / @potetotes · 土豆姐)'s pstack & X Bot prompt architecture.
+// BotStack · Context & Ketchup Guard (botstack-context-guard v1.1.0)
+// Lineage: poteto (Lauren Tan / @poteto · 土豆姐)'s pstack & X Bot prompt architecture.
 // Headless Kettu Bot optimization module — zero custom UI, zero external MCP, pure sandbox ES2022.
 
 ;(function () {
   'use strict'
 
   const POTETO_LINEAGE = Object.freeze({
-    author: 'poteto (Lily Scott / @potetotes · 土豆姐)',
-    methodology: 'pstack 24 engineering principles + X (@potetotes) Bot prompt architecture',
+    author: 'poteto (Lauren Tan / @poteto · 土豆姐)',
+    methodology:
+      'pstack 24 engineering principles + Dec 2026 3 elemental meta-skills + X (@poteto) Bot prompt architecture',
     pillars: Object.freeze({
       'pstack-router':
-        'cursor/plugins/pstack (24 principle leaves, selective mode playbooks, reframe-and-sharpen)',
+        'cursor/plugins/pstack (24 principle leaves, 20 playbooks, full /reframe & /sharpen, /in-your-own-words, /swarm coordinate_work) + X (@poteto) Dec 2026 /design-principles & /project-goals',
       'context-guard':
-        'pstack Guard the Context Window + X (@potetotes) single-front-desk ketchup brief & <=1,600B delta handoffs',
+        'pstack Guard the Context Window + X (@poteto) single-front-desk ketchup / bro catch-up brief, session-pickup & <=1,600B delta handoffs',
       'execution-guard':
-        'pstack Encode Lessons in Structure, Boundary Discipline, Separate Before Serializing Shared State + poteto/noodle',
+        'pstack Encode Lessons in Structure, Boundary Discipline, Separate Before Serializing Shared State + X (@poteto) "shift left" & /correct 4-rung enforcement',
       'prose-diet':
-        'pstack no-prose ablation skill + poteto/brainmaxxing (reflect capture vs meditate pruning, 32 KiB prose budget)',
+        'pstack no-prose ablation, /no-comments (Comment Sicko), /unslop + poteto/brainmaxxing (reflect capture vs meditate pruning, 32 KiB prose budget)',
       'empirical-verify':
-        'pstack Prove It Works, Explain the Number, benchmark-checklist + poteto/verification-skill-example (negative controls & fixed-horizon p95)',
+        'pstack Prove It Works, Explain the Number, benchmark-checklist, /statechart + X (@poteto) Dec 2026 /empirical-research & poteto/verification-skill-example',
     }),
   })
 

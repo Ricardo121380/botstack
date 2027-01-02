@@ -1,26 +1,26 @@
-# BotStack · pstack 提示词路由 (`botstack-pstack-router` v1.0.0)
+# BotStack · pstack 提示词路由 (`botstack-pstack-router` v1.1.0)
 
 > 基于土豆姐 poteto/pstack 与 X 提示词的会话路由
 
 ## 方法论溯源与致敬（Origins & Lineage）
 
-直接承袭自**土豆姐（`poteto` / Lily Scott / X `@potetotes`）**的 [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 条工程原则（*Never broadcast the whole library*）、14 套任务模式剧本与 `reframe-and-sharpen` 技能，融合她在 X 上分享的 Bot 任务路由提示词。
+直接承袭自**土豆姐（Lauren Tan / `@poteto`，前 `@potetotes`）**的 [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 条工程原则、20 套模式剧本、完整版 `/reframe` + `/sharpen`、`/in-your-own-words` 与 `/swarm`，融合她 2026-12 最新 X 发布的三大决定级元技能（`/design-principles`、`/project-goals`、`/empirical-research`）与速涂最大熵原型法。
 
-- **原始灵感与方法论作者**：**土豆姐（`poteto` / Lily Scott / X `@potetotes`）** —— [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 条工程原则与技能库，以及她在 X 上公开分享的自治 Bot 提示词与上下文治理体系。
+- **原始灵感与方法论作者**：**土豆姐（Lauren Tan / [`@poteto`](https://x.com/poteto)，前 `@potetotes`）** —— [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 条工程原则与技能体系，以及她在 X 上公开分享的自治 Bot 提示词、上下文治理与 2026-12 三大决定级元技能实践。
 - **架构形态**：纯无界面（Headless，0 个 `views` / `slots`）、零外部定制 MCP（0 个 `mcp.json` / `process.run`），直接运行于 Kettu 常驻沙箱内存，即装即用优化任意用户自己的任何 Bot、工作流任务与定时例程。
 
 ## 核心优化能力
 
-- 在 `session.beforeSend` 按任务意图精准挂载 `<=240 B`（精简）或 `<=384 B`（标准）执行契约，绝不全量广播冗长规则库。
-- 精简模式自动跳过日常短寒暄；当提示词要求只读分析或仅验证时自动锁定边界并抑制一切文件写入步骤。
-- 内置零外部 MCP 的沙箱原生工具（`pstack_route`、`reframe_and_sharpen`）与 2 份便携 `SKILL.md`（`pstack-principles`、`reframe-sharpen`）。
+- 在 `session.beforeSend` 按 20 套双语剧本（新增意图对齐、`shift-left` 左移纠偏、`hillclimb` 单指标爬山、速涂最大熵原型、代码考古与状态机验证）精准挂载 `<=240 B` 精简契约。
+- 遇到 `/in-your-own-words`、反向逐题采访、`/how`、`/why` 等指令自动锁定只读边界，确认意图前绝不乱改代码。
+- 内置 4 个零外部 MCP 沙箱工具（`pstack_route`、五模式 `reframe_and_sharpen`、`evaluate_project_goals` 量化目标校验、`coordinate_work` 分片写集编排）与 4 份便携 `SKILL.md`。
 
 ## 权限、钩子与能力清单
 
 - **申请权限**：`prompt.attach`, `sessions.summary`, `sessions.content`, `tools`
 - **监听生命周期钩子**：`session.beforeSend`
-- **沙箱原生工具**：`pstack_route`, `reframe_and_sharpen`
-- **随包便携技能 (`SKILL.md`)**：`pstack-principles`, `reframe-sharpen`
+- **沙箱原生工具**：`pstack_route`, `reframe_and_sharpen`, `evaluate_project_goals`, `coordinate_work`
+- **随包便携技能 (`SKILL.md`)**：`pstack-principles`, `project-goals`, `reframe-sharpen`, `intent-alignment`
 
 ## 可配置设置项（Kettu 原生插件卡片）
 

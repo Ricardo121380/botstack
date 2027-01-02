@@ -1,26 +1,26 @@
-# BotStack · No-Prose & Memory Diet (`botstack-prose-diet` v1.0.0)
+# BotStack · No-Prose & Memory Diet (`botstack-prose-diet` v1.1.0)
 
 > Bot memory & no-prose audit (poteto pstack & X)
 
 ## Origins & Lineage (`poteto` / `pstack` & X Prompts)
 
-Rooted in **poteto (Lily Scott / `@potetotes` · 土豆姐)**'s `pstack` **`no-prose`** ablation skill, [`poteto/brainmaxxing`](https://github.com/poteto/brainmaxxing) (`reflect` capture separated from `meditate` pruning), and her X Bot memory hygiene prompts.
+Rooted in **poteto (Lauren Tan / `@poteto` · 土豆姐)**'s `pstack` **`no-prose`**, **`/no-comments`** (`Comment Sicko`), and **`/unslop`** skills alongside [`poteto/brainmaxxing`](https://github.com/poteto/brainmaxxing) (`reflect` capture separated from `meditate` pruning) and her Dec 2026 X (`@poteto`) 4-step unstructured-text audit prompt.
 
-- **Methodology Author**: **poteto (Lily Scott / `@potetotes` · 土豆姐)** — built from her [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 engineering principles & skills and her X (`@potetotes`) autonomous Bot prompt architecture.
+- **Methodology Author**: **poteto (Lauren Tan / [`@poteto`](https://x.com/poteto) · 土豆姐)** — built from her [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 engineering principles & skills and her X (`@poteto`) autonomous Bot prompt architecture.
 - **Headless & Universal**: Zero custom UI (`views`/`slots`) and zero bespoke external MCP servers (`mcp.json`/`process.run`). Runs entirely inside the resident Kettu VM sandbox to optimize any user Bot, Task, or Routine out of the box.
 
 ## Key Capabilities
 
-- Audits `SOUL.md`, `MEMORY.md`, `ROLE.md`, and `AGENTS.md` against a 32 KiB UTF-8 budget via the native `prose_diet_audit` sandbox tool — zero external MCP required.
-- Detects duplicate directives, opposite-polarity (`MUST` vs `NEVER`) conflicts, expired `until YYYY-MM-DD` clauses, machine-private paths, and mechanical rules convertible to deterministic hooks.
+- Audits `SOUL.md`, `MEMORY.md`, `ROLE.md`, and `AGENTS.md` against a 32 KiB UTF-8 budget via `prose_diet_audit` (catching duplicates, `MUST` vs `NEVER` conflicts, expired rules, private paths, and mechanical rules convertible to hooks).
+- Adds `code_comment_audit` (`/no-comments` + `/unslop`) to catch viral workaround/excuse comments, `@ts-ignore`/`eslint-disable` suppressions, commented-out dead code, and AI prose tells while preserving JSDoc/invariant headers.
 - Never auto-deletes high-impact judgment notes (`autoDelete: false`), and guards Bot instruction files against accidental credential writes or unreviewed shell truncation (`>` / `rm`).
 
 ## Least-Privilege Surface
 
 - **Permissions**: `tools`, `requests.check`, `sessions.summary`
 - **Lifecycle Hooks**: `session.beforeTool`, `session.permissionRequested`
-- **Native Sandbox Tools**: `prose_diet_audit`
-- **Portable Skills (`SKILL.md`)**: `no-prose-diet`
+- **Native Sandbox Tools**: `prose_diet_audit`, `code_comment_audit`
+- **Portable Skills (`SKILL.md`)**: `no-prose-diet`, `no-comments-unslop`
 
 ## Declarative Settings
 

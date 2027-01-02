@@ -1,26 +1,27 @@
 // @ts-check
 /// <reference types="@kettuai/plugin-api" />
-// BotStack · pstack Router (botstack-pstack-router v1.0.0)
-// Lineage: poteto (Lily Scott / @potetotes · 土豆姐)'s pstack & X Bot prompt architecture.
+// BotStack · pstack Router (botstack-pstack-router v1.1.0)
+// Lineage: poteto (Lauren Tan / @poteto · 土豆姐)'s pstack & X Bot prompt architecture.
 // Headless Kettu Bot optimization module — zero custom UI, zero external MCP, pure sandbox ES2022.
 
 ;(function () {
   'use strict'
 
   const POTETO_LINEAGE = Object.freeze({
-    author: 'poteto (Lily Scott / @potetotes · 土豆姐)',
-    methodology: 'pstack 24 engineering principles + X (@potetotes) Bot prompt architecture',
+    author: 'poteto (Lauren Tan / @poteto · 土豆姐)',
+    methodology:
+      'pstack 24 engineering principles + Dec 2026 3 elemental meta-skills + X (@poteto) Bot prompt architecture',
     pillars: Object.freeze({
       'pstack-router':
-        'cursor/plugins/pstack (24 principle leaves, selective mode playbooks, reframe-and-sharpen)',
+        'cursor/plugins/pstack (24 principle leaves, 20 playbooks, full /reframe & /sharpen, /in-your-own-words, /swarm coordinate_work) + X (@poteto) Dec 2026 /design-principles & /project-goals',
       'context-guard':
-        'pstack Guard the Context Window + X (@potetotes) single-front-desk ketchup brief & <=1,600B delta handoffs',
+        'pstack Guard the Context Window + X (@poteto) single-front-desk ketchup / bro catch-up brief, session-pickup & <=1,600B delta handoffs',
       'execution-guard':
-        'pstack Encode Lessons in Structure, Boundary Discipline, Separate Before Serializing Shared State + poteto/noodle',
+        'pstack Encode Lessons in Structure, Boundary Discipline, Separate Before Serializing Shared State + X (@poteto) "shift left" & /correct 4-rung enforcement',
       'prose-diet':
-        'pstack no-prose ablation skill + poteto/brainmaxxing (reflect capture vs meditate pruning, 32 KiB prose budget)',
+        'pstack no-prose ablation, /no-comments (Comment Sicko), /unslop + poteto/brainmaxxing (reflect capture vs meditate pruning, 32 KiB prose budget)',
       'empirical-verify':
-        'pstack Prove It Works, Explain the Number, benchmark-checklist + poteto/verification-skill-example (negative controls & fixed-horizon p95)',
+        'pstack Prove It Works, Explain the Number, benchmark-checklist, /statechart + X (@poteto) Dec 2026 /empirical-research & poteto/verification-skill-example',
     }),
   })
 
@@ -188,7 +189,7 @@
   })
 
   /**
-   * 14 bilingual mode playbooks distilled from poteto's pstack & X Bot orchestration prompts.
+   * 20 bilingual mode playbooks distilled from poteto's pstack & X (@poteto) Bot prompts (through Dec 2026).
    * @type {Readonly<Record<string, { match: RegExp, steps: readonly string[], rules: readonly string[], terms: readonly string[], proof: string, skills: readonly string[] }>>}
    */
   const PSTACK_BOOKS = Object.freeze({
@@ -274,7 +275,7 @@
       skills: ['ketchup-handoff'],
     },
     eval: {
-      match: /\beval(?:uation|uate)?\b|cross.judge|blind (?:review|grading)|评测|盲评|盲审|跨厂商/i,
+      match: /\b(?:evaluation|evaluate|eval)\b|cross.judge|blind (?:review|grading)|评测|盲评|盲审|跨厂商/i,
       steps: [
         'Freeze rubric and probes',
         'Anonymize artifacts',
@@ -285,6 +286,20 @@
       terms: ['counterbalancing', 'different model family', 'negative control'],
       proof: 'Paired blind grades, failing control, and independent judge family',
       skills: ['empirical-verify'],
+    },
+    hillclimb: {
+      match:
+        /\bhill[ -]?climb(?:ing)?\b|scientific loop|爬山(?:优化|循环)|单指标(?:循环|逼近|迭代)/i,
+      steps: [
+        'Pin one scalar metric and frozen baseline',
+        'Test one falsifiable hypothesis per iteration',
+        'Measure paired before/after on unchanged harness',
+        'Commit accepted win atomically or revert loss',
+      ],
+      rules: ['number', 'premise', 'units', 'prove'],
+      terms: ['scalar objective', 'atomic win-or-revert', 'limiter shift'],
+      proof: 'Monotonic commit ledger with paired measurements and reverted non-wins',
+      skills: ['empirical-verify', 'project-goals', 'empirical-research'],
     },
     'perf-issue': {
       match:
@@ -300,9 +315,79 @@
       proof: 'Paired sample count (>=20), p95 comparison, and zero error increase',
       skills: ['empirical-verify'],
     },
+    'intent-alignment': {
+      match:
+        /\/(?:in-your-own-words|bro)\b|\bin your own words\b|\brestate my goals?\b|ask me (?:one question|questions one) at a time|\breverse interview\b|用你自己的话复述|复述(?:一下|一遍)?我的(?:真实)?目标|一次(?:只)?问我一个问题|反向采访|说人话/i,
+      steps: [
+        'Restate goal and problem in plain human words (/bro)',
+        'Ask one high-leverage boundary question at a time',
+        'Walk through 2-3 concrete examples before automating',
+        'Hold all file edits until intent is confirmed',
+      ],
+      rules: ['load', 'boundary', 'outcome'],
+      terms: ['plain-language playback', 'single-question interview', 'decision boundary'],
+      proof: 'Jargon-free goal playback and explicit human confirmation before edits',
+      skills: ['intent-alignment', 'project-goals'],
+    },
+    'shift-left': {
+      match:
+        /\bshift[ -]left\b|\/correct\b|\/no-comments\b|repeat(?:ed|ing)? (?:mistake|correction|agent error)s?|fix the environment|workaround comments?|反复(?:犯错|纠正|出错)|老犯同(?:一|个)错|环境加固|左移|清理(?:无用)?注释/i,
+      steps: [
+        'Mine recurring mistake class or workaround weed',
+        'Eliminate in data structures or types first',
+        'Encode lint, hook, or behavior test',
+        'Prove check fails on past bad case before adding prose',
+      ],
+      rules: ['structure', 'types', 'root', 'subtract'],
+      terms: ['shift-left ladder', 'historical bad-case replay', 'zero excuse comments'],
+      proof: 'Deterministic check failing on historical mistake class with zero prose bloat',
+      skills: ['poteto-execution-discipline', 'no-comments-unslop'],
+    },
+    'formal-statechart': {
+      match:
+        /\/statechart\b|\b(?:statechart|tla\+?|lean\s*4|kani|model[ -]check(?:er|ing)?|formal(?:ly)? (?:verify|prove|verification)|property[ -]based test(?:ing)?)\b|状态图|状态机建模|形式化(?:验证|证明)|属性测试/i,
+      steps: [
+        'Extract finite states, events, and invariants',
+        'Check reachability, liveness, and deadlock freedom',
+        'Render Mermaid stateDiagram marking shortest counterexample',
+        'Replay counterexample trace against real implementation',
+      ],
+      rules: ['domain', 'types', 'idempotent', 'prove'],
+      terms: ['liveness & deadlock freedom', 'linearizability', 'shortest counterexample'],
+      proof: 'Verified statechart, counterexample trace check, and real-code replay',
+      skills: ['empirical-verify', 'empirical-research'],
+    },
+    'max-entropy-prototype': {
+      match:
+        /\b(?:max[ -]entropy|embrace the slop|speedpaint(?:ing)?|throwaway prototypes?|\/arena\b|competing prototypes?|rageprompt(?:ing)?)\b|(?:[3-9]|five|three)\s+(?:rough\s+|divergent\s+|throwaway\s+)?prototypes|最大熵|速涂|拥抱垃圾|反套路原型|同题赛马|暴走提示词/i,
+      steps: [
+        'List 10 cliché defaults and ban all of them',
+        'Build 3-5 maximally divergent rough prototypes behind one switcher',
+        'Harvest high-signal mechanics across variants',
+        'Verify refined winner against acceptance criteria',
+      ],
+      rules: ['alternatives', 'experience', 'subtract', 'prove'],
+      terms: ['maximum-entropy exploration', 'anti-cliché banlist', 'arena synthesis'],
+      proof: '10-cliché banlist, switchable divergent prototypes, and verified synthesis',
+      skills: ['reframe-sharpen', 'pstack-principles'],
+    },
+    'code-archaeology': {
+      match:
+        /\/(?:how|why|teach|blast-radius)\b|\bblast[ -]radius\b|\bwalk me through\b|爆炸半径|影响面分析|怎么工作的|为什么这么设计|代码走读/i,
+      steps: [
+        'Trace live data shapes and call-site control flow (/how)',
+        'Cite commit/PR record vs marked inference (/why)',
+        'Prove blast-radius safety invariant by running code',
+        'Weave progressive diagram explanation (/teach)',
+      ],
+      rules: ['load', 'root', 'behavior', 'prove'],
+      terms: ['call-site trace', 'provenance vs inference', 'proven safety invariant'],
+      proof: 'Code/commit citations, explicit unknowns, and executed blast-radius check',
+      skills: ['intent-alignment', 'pstack-principles'],
+    },
     research: {
       match:
-        /research|investigat|primary source|causal (?:claim|effect)|confound(?:er|ing)|source independence|替代解释|混杂因素|信源|逐字引用|引用自|因果|对照实验|低成本实验|调(?:研|查)|检索|取证|查证|一手|研究/i,
+        /\/empirical-research\b|research|investigat|primary source|causal (?:claim|effect)|confound(?:er|ing)|source independence|替代解释|混杂因素|信源|逐字引用|引用自|因果|对照实验|低成本实验|调(?:研|查)|检索|取证|查证|一手|研究/i,
       steps: [
         'Frame two competing explanations',
         'Read primary sources directly',
@@ -312,7 +397,7 @@
       rules: ['boundary', 'alternatives', 'context'],
       terms: ['primary provenance', 'counterevidence', 'measured vs inferred'],
       proof: 'Primary citations, timestamps, explicit uncertainties, and falsifiers',
-      skills: ['reframe-sharpen'],
+      skills: ['reframe-sharpen', 'empirical-research'],
     },
     refactoring: {
       match: /refactor|migrat|restructure|modular|重构|迁移|拆分|模块化/i,
@@ -328,7 +413,7 @@
       skills: ['pstack-principles', 'empirical-verify'],
     },
     'bug-fix': {
-      match: /\b(?:bug|regression|crash|broken|error|fix|fails?)\b|报错|崩溃|修复|故障|回归|异常/i,
+      match: /\b(?:bug(?:[ -]duty)?|regression|crash|broken|error|fix|fails?)\b|报错|崩溃|修复|故障|回归|异常/i,
       steps: [
         'Reproduce on unchanged inputs',
         'Locate first faulty transition',
@@ -342,7 +427,7 @@
     },
     swarm: {
       match:
-        /multi.agent|parallel|swarm|多\s*(?:agent|智能体|代理|bot)|并行|分片|协同|多人|任务拆分|交接|派单|handoff|assign (?:roles|work)/i,
+        /multi.agent|parallel|swarm|session[ -]pickup|pause[ -]safely|多\s*(?:agent|智能体|代理|bot)|并行|分片|协同|多人|任务拆分|交接|派单|接手会话|安全挂起|handoff|assign (?:roles|work)/i,
       steps: [
         'Isolate write scopes before dispatch',
         'Send <=1,600 B delta handoffs only',
@@ -365,10 +450,10 @@
       rules: ['idempotent', 'unblock', 'outcome'],
       terms: ['idempotent retry', 'loop breaker', 'ketchup decision brief'],
       proof: 'Bounded retries, verified end state, and separated human approvals',
-      skills: ['ketchup-handoff', 'poteto-execution-discipline'],
+      skills: ['ketchup-handoff', 'poteto-execution-discipline', 'project-goals'],
     },
     feature: {
-      match: /feature|implement|build|add|create|功能|实现|开发|新增|构建/i,
+      match: /\/project-goals\b|\/architect\b|feature|implement|build|add|create|功能|实现|开发|新增|构建|项目目标/i,
       steps: [
         'Define observable acceptance contract',
         'Choose data shapes before control flow',
@@ -378,7 +463,7 @@
       rules: ['foundation', 'domain', 'experience', 'prove'],
       terms: ['data invariants', 'vertical slice', 'negative control'],
       proof: 'Working caller path plus a failing negative control',
-      skills: ['pstack-principles', 'empirical-verify'],
+      skills: ['pstack-principles', 'project-goals', 'empirical-verify'],
     },
   })
 
@@ -398,7 +483,7 @@
     Object.freeze(Object.keys(PSTACK_BOOKS))
   )
   const INSPECTION_RE =
-    /read[ -]?only|do not (?:edit|modify|change)|inspect only|plan only|只做规划|仅分析|只分析|不改文件|只读|不要(?:改|动|执行|操作)|仅(?:审查|检查|调(?:研|查))|先给.{0,4}方案/i
+    /read[ -]?only|do not (?:edit|modify|change)|inspect only|plan only|\/(?:in-your-own-words|how|why|teach|blast-radius|bro)\b|\bin your own words\b|\breverse interview\b|ask me (?:one question|questions one) at a time|只做规划|仅分析|只分析|不改文件|只读|不要(?:改|动|执行|操作)|仅(?:审查|检查|调(?:研|查))|先给.{0,4}方案|用你自己的话复述|复述(?:一下|一遍)?我的(?:真实)?目标|一次(?:只)?问我一个问题|反向采访/i
   const GATED_EFFECT_RE =
     /deploy|publish|migration|delete|发版|上线|release|生产|删除|迁移|发布|部署/i
   const TRIVIAL_CHAT_RE = /^(?:hi|hello|hey|thanks|thank you|ok|okay|yes|no|你好|谢谢|收到|好的|嗯|在吗)[!！.。?？\s]*$/i
@@ -494,29 +579,458 @@
     return value
   }
 
+  const REFRAME_LEXICON = Object.freeze({
+    ux: Object.freeze([
+      ['perceived latency', 'Instant visual response before background work finishes'],
+      ['optimistic UI', 'Apply state change immediately and roll back cleanly on error'],
+      ['progressive disclosure', 'Surface primary controls first; defer secondary complexity'],
+      ['information scent', 'Cues letting users predict what lies behind an action'],
+      ['graceful degradation', 'Preserve core utility when dependencies fail or stall'],
+      ['coyote time', 'Brief forgiveness window accepting input right after state exit'],
+      ['hitstop & impact frame', 'Tactile micro-pause confirming high-impact state change'],
+      ['diegetic UI', 'Embed status feedback inside the domain object itself'],
+    ]),
+    systems: Object.freeze([
+      ['liveness', 'Guarantee every pending operation eventually completes or fails cleanly'],
+      ['deadlock freedom', 'No reachable state cycle blocks all forward progress'],
+      ['linearizability', 'Concurrent operations appear atomic in real-time order'],
+      ['vacuously true', 'False-green check caused by an empty input set or skipped probe'],
+      ['shift left', 'Move defect capture from prose/review upstream into types, lints, or tests'],
+      ['idempotent convergence', 'Repeated retries yield the exact same state without duplicates'],
+      ['observational equivalence', 'Identical externally visible outputs across all frozen inputs'],
+      ['disjoint write set', 'Partition mutable files so parallel workers never collide'],
+    ]),
+  })
+
+  const REFRAME_ANALOGIES = Object.freeze({
+    default: Object.freeze([
+      {
+        field: 'Industrial manufacturing (Andy Grove breakfast factory)',
+        mapping: 'Throughput is governed by the limiting verification step; catch defects at the lowest-value stage.',
+        breaksAt: 'Software specs evolve during discovery, whereas physical assembly lines build fixed SKUs.',
+      },
+      {
+        field: 'Distributed database consensus & write-ahead logs',
+        mapping: 'Isolate writers before serializing shared state and carry compact delta checkpoints.',
+        breaksAt: 'LLM context compaction is lossy, so locked invariants must be re-verified after cliffs.',
+      },
+    ]),
+    creative: Object.freeze([
+      {
+        field: 'Concept-art speedpainting (maximum-entropy thumbnails)',
+        mapping: 'Ban the 10 most common clichés and sketch 5 divergent rough silhouettes before rendering detail.',
+        breaksAt: 'Interactive software still needs one runnable switcher and behavioral verification on the winner.',
+      },
+      {
+        field: 'Film editing & room-tone continuity',
+        mapping: 'Separate subtext from dialogue and check real frame/transient boundaries across every cut.',
+        breaksAt: 'Style preferences remain human taste decisions that automated probes cannot sign off.',
+      },
+    ]),
+  })
+
+  const REFRAME_MODES = Object.freeze([
+    'sharpen',
+    'delusional-100x',
+    'max-entropy',
+    'in-your-own-words',
+    'reverse-interview',
+  ])
+
   /**
-   * Reframes and sharpens an ambiguous goal using poteto's pstack domain vocabulary and falsifier prompt.
+   * Reframes and sharpens an ambiguous goal using poteto's full `/reframe` + `/sharpen` + Dec 2026 prompt modes.
    * @param {string} goal
    * @param {string} [override]
    * @param {boolean} [preserveReadOnly]
+   * @param {string} [mode]
    */
-  function pstackSharpen(goal, override, preserveReadOnly = true) {
+  function pstackSharpen(goal, override, preserveReadOnly = true, mode = 'sharpen') {
+    const effMode = mode === undefined || mode === '' ? 'sharpen' : String(mode)
+    if (!REFRAME_MODES.includes(effMode)) {
+      throw new Error('Unknown sharpen mode: ' + effMode)
+    }
     const plan = pstackRoute(goal, override, preserveReadOnly)
-    const domain = PSTACK_BOOKS[plan.playbook].terms.join(', ')
+    const baseTerms = PSTACK_BOOKS[plan.playbook].terms
+    const isUxOrCreative =
+      plan.playbook === 'max-entropy-prototype' ||
+      plan.playbook === 'story-edit' ||
+      plan.playbook === 'shot-continuity' ||
+      /\b(?:ui|ux|design|layout|animation|interaction|game|prototype|界面|交互|设计|动画|体验|原型)\b/i.test(goal)
+    const lexBank = isUxOrCreative ? REFRAME_LEXICON.ux : REFRAME_LEXICON.systems
+    const expertTerms = [
+      ...baseTerms.map((t) => ({ term: t, why: 'Core ' + plan.playbook + ' invariant' })),
+      ...lexBank.slice(0, 6).map(([term, why]) => ({ term, why })),
+    ]
+    const domain = baseTerms.join(', ')
+    const candidateProblems = [
+      {
+        problem: 'Primary (' + plan.playbook + '): ' + plan.steps[0],
+        distinguishingSignal: 'Observable gap sits on ' + baseTerms[0],
+      },
+      {
+        problem: 'Upstream boundary / premise mismatch rather than local symptom',
+        distinguishingSignal: 'Two local patches fail the same gate or need workaround comments',
+      },
+    ]
+    const analogies = isUxOrCreative ? REFRAME_ANALOGIES.creative : REFRAME_ANALOGIES.default
+
+    let modeDirective = ''
+    if (effMode === 'delusional-100x') {
+      modeDirective =
+        '100x Stretch Target (poteto delusional prompt): Aim for a 100x improvement or 50% complexity deletion rather than an incremental tweak. Guardrails: (1) commit paired baseline measurement first; (2) treat all existing tests as read-only; (3) report true physical/architectural limits honestly instead of fabricating numbers.'
+    } else if (effMode === 'max-entropy') {
+      modeDirective =
+        'Max-Entropy Exploration (poteto Embrace the Slop): List the 10 most common cliché approaches and ban all of them. Build 5 maximally divergent rough throwaway prototypes behind one live switcher, harvest the best mechanics, then verify the refined winner.'
+    } else if (effMode === 'in-your-own-words') {
+      modeDirective =
+        'Intent Playback (/in-your-own-words + /bro): Do NOT edit any files yet. Restate in plain, jargon-free human words what my true goal is, what core problem is being solved, and what trade-offs remain open.'
+    } else if (effMode === 'reverse-interview') {
+      modeDirective =
+        'Reverse Interview: Do NOT automate or edit code yet. Ask me one high-leverage question at a time to uncover decision criteria, raw inputs, verification checks, and escalation boundaries; walk through 2-3 concrete examples first.'
+    } else {
+      modeDirective =
+        'Sharpen 4-Check (/sharpen deeper-not-bigger): (1) Include what a top expert does unasked; (2) start from primary raw artifacts; (3) use deterministic tools/probes; (4) settle empirical forks via quick experiments while leaving product taste to the human.'
+    }
+
     return {
-      origin: 'poteto/pstack (reframe-and-sharpen)',
+      origin: 'poteto/pstack (/reframe + /sharpen) + X (@poteto) Dec 2026 lexicon',
+      mode: effMode,
       playbook: plan.playbook,
       domain,
       principles: plan.principles,
+      candidateProblems,
+      expertTerms,
+      analogies,
       prompt: [
         goal.trim(),
         'Authority & scope: ' + plan.scope + ' (' + plan.principles.join(' · ') + ').',
-        'Focus vocabulary: ' + domain + '.',
+        'Focus vocabulary: ' +
+          expertTerms
+            .slice(0, 8)
+            .map((e) => e.term)
+            .join(', ') +
+          '.',
+        modeDirective,
         'Execution path: ' + plan.steps.join(' -> ') + '.',
         'Acceptance proof: ' + plan.evidence + '. State what observation would falsify your conclusion.',
       ].join('\n'),
       executed: false,
     }
+  }
+
+  const VAGUE_METRIC_RE =
+    /^(?:fast(?:er)?|good|better|clean(?:er)?|nice|robust|scalable|seamless|improve[d]?|optimize[d]?|high[ -]?quality|尽量|更好|更快|更稳|优化(?:一下)?|提升质量|合理|流畅)$/i
+  const QUANTIFIED_TARGET_RE =
+    /(?:\d|<=|>=|<|>|%|ms\b|ns\b|us\b|s\b|kb\b|kib\b|mb\b|mib\b|gb\b|bytes?\b|zero\b|0\b|pass\b|100%|p95\b|p99\b|无|零)/i
+
+  /**
+   * Evaluates project & subsystem success criteria per poteto's Dec 28, 2026 `/project-goals` + `/design-principles`
+   * elemental meta-skills so Bots can make autonomous trade-off decisions without constant human micromanagement.
+   * @param {{
+   *   projectGoal: string,
+   *   designPrinciples?: string[],
+   *   subsystems: Array<{ name: string, metric?: string, target?: string, probe?: string, nonGoal?: string }>,
+   *   proposal?: string
+   * }} spec
+   */
+  function evaluateProjectGoals(spec) {
+    if (!spec || typeof spec !== 'object' || Array.isArray(spec)) {
+      throw new Error('Provide a project goals specification object')
+    }
+    const projectGoal = typeof spec.projectGoal === 'string' ? spec.projectGoal.trim() : ''
+    if (!projectGoal || projectGoal.length > 4096) {
+      throw new Error('Provide projectGoal of 1-4096 characters')
+    }
+    if (!Array.isArray(spec.subsystems) || spec.subsystems.length === 0 || spec.subsystems.length > 32) {
+      throw new Error('Provide 1-32 subsystem goal entries')
+    }
+    const priorityOrder = Array.isArray(spec.designPrinciples)
+      ? spec.designPrinciples
+          .map((p) => String(p || '').trim())
+          .filter((p) => p.length > 0 && p.length <= 160)
+          .slice(0, 12)
+      : []
+
+    /** @type {string[]} */
+    const vagueGoals = []
+    /** @type {string[]} */
+    const missingProbes = []
+    /** @type {string[]} */
+    const subsystemSummaries = []
+
+    for (let i = 0; i < spec.subsystems.length; i++) {
+      const sub = spec.subsystems[i]
+      if (!sub || typeof sub !== 'object') {
+        vagueGoals.push('subsystem-' + (i + 1) + ': invalid entry')
+        continue
+      }
+      const name = String(sub.name || 'subsystem-' + (i + 1)).trim()
+      const metric = String(sub.metric || '').trim()
+      const target = String(sub.target || '').trim()
+      const probe = String(sub.probe || '').trim()
+      if (!metric || VAGUE_METRIC_RE.test(metric)) {
+        vagueGoals.push(name + ': vague or missing metric ("' + (metric || 'empty') + '")')
+      }
+      if (!target || VAGUE_METRIC_RE.test(target) || !QUANTIFIED_TARGET_RE.test(target)) {
+        vagueGoals.push(name + ': target lacks numeric threshold or hard invariant ("' + (target || 'empty') + '")')
+      }
+      if (!probe || /^(?:n\/?a|tbd|todo|none|manual|-+)$/i.test(probe)) {
+        missingProbes.push(name + ': missing executable verification probe (vacuously-true risk)')
+      }
+      if (subsystemSummaries.length < 6) {
+        subsystemSummaries.push(name + ':' + (metric || '?') + ' ' + (target || '?'))
+      }
+    }
+
+    /** @type {string[]} */
+    const gaps = [...vagueGoals, ...missingProbes]
+    if (priorityOrder.length < 2) {
+      gaps.push('Define >=2 ordered designPrinciples (e.g. ["correctness > latency", "zero-UI > convenience"]) to resolve trade-offs autonomously')
+    }
+
+    const ok = gaps.length === 0
+    const contractLines = [
+      '[BotStack · poteto/project-goals] ' + projectGoal.slice(0, 140),
+      'Priority: ' + (priorityOrder.length ? priorityOrder.slice(0, 4).join(' > ') : 'unspecified'),
+      'Targets: ' + subsystemSummaries.join(' | '),
+    ]
+    if (typeof spec.proposal === 'string' && spec.proposal.trim()) {
+      contractLines.push('Evaluate proposal empirically against above targets: ' + spec.proposal.trim().slice(0, 120))
+    }
+    const decisionContract = contractLines.join('\n')
+
+    return {
+      origin: 'poteto X (@poteto, 2026-12-28) 3 elemental meta-skills (/design-principles + /project-goals + /empirical-research)',
+      ok,
+      verdict: ok ? 'autonomous-ready' : 'needs-quantification',
+      checkedSubsystems: spec.subsystems.length,
+      priorityOrder,
+      vagueGoals,
+      missingProbes,
+      gaps,
+      contractBytes: utf8Bytes(decisionContract),
+      decisionContract,
+    }
+  }
+
+  const SHARD_ID_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/i
+
+  /**
+   * Normalizes a relative workspace scope path for disjoint-write-set checking (`/swarm`).
+   * @param {string} raw
+   * @returns {string}
+   */
+  function normalizeShardScope(raw) {
+    const s = String(raw || '')
+      .trim()
+      .replace(/\\/g, '/')
+      .replace(/^\.\/+/, '')
+      .replace(/\/+/g, '/')
+      .replace(/\/$/, '')
+    if (!s || s.startsWith('/') || /^[a-z]:/i.test(s) || s.split('/').includes('..')) {
+      throw new Error('Shard scope must be a clean relative workspace path: ' + raw)
+    }
+    return s.normalize('NFKC').toLowerCase()
+  }
+
+  /**
+   * Checks whether two normalized relative paths overlap (same path or parent/child).
+   * @param {string} a
+   * @param {string} b
+   * @returns {boolean}
+   */
+  function scopesOverlap(a, b) {
+    return a === b || a.startsWith(b + '/') || b.startsWith(a + '/')
+  }
+
+  /**
+   * Pure-ES2022 sandbox port of BotStack's `/swarm` `coordinate_work` planner:
+   * isolates overlapping file writers into sequential waves, enforces <=1,600 B shard briefs,
+   * flags 3x repeated progress fingerprints (`stop`), and checks cross-family judge independence.
+   * @param {{
+   *   goal: string,
+   *   constraints?: string[],
+   *   limit?: number,
+   *   judge?: string,
+   *   shards: Array<{ id: string, task: string, scope: string, after?: string[], readOnly?: boolean, model?: string }>,
+   *   results?: Array<{ id: string, status: 'working' | 'blocked' | 'done', fingerprints?: string[] }>
+   * }} input
+   */
+  function coordinateWork(input) {
+    if (!input || typeof input !== 'object') throw new Error('Provide a coordination plan object')
+    const goal = typeof input.goal === 'string' ? input.goal.trim() : ''
+    if (!goal || goal.length > 4096) throw new Error('Provide a goal of 1-4096 characters')
+    if (!Array.isArray(input.shards) || input.shards.length === 0 || input.shards.length > 24) {
+      throw new Error('Provide 1-24 shards')
+    }
+    const concurrencyLimit =
+      typeof input.limit === 'number' && Number.isInteger(input.limit) && input.limit >= 1 && input.limit <= 24
+        ? input.limit
+        : 4
+
+    /** @type {Map<string, { id: string, task: string, scope: string, normScope: string, after: string[], readOnly: boolean, model: string }>} */
+    const byId = new Map()
+    for (let i = 0; i < input.shards.length; i++) {
+      const raw = input.shards[i]
+      if (!raw || typeof raw !== 'object') throw new Error('Invalid shard at index ' + i)
+      const id = String(raw.id || '').trim()
+      if (!SHARD_ID_RE.test(id)) throw new Error('Invalid shard id: ' + id)
+      if (byId.has(id)) throw new Error('Duplicate shard id: ' + id)
+      const task = String(raw.task || '').trim()
+      if (!task) throw new Error('Shard ' + id + ' missing task')
+      const normScope = normalizeShardScope(raw.scope)
+      const after = Array.isArray(raw.after) ? raw.after.map((d) => String(d).trim()).filter(Boolean) : []
+      byId.set(id, {
+        id,
+        task,
+        scope: String(raw.scope).trim(),
+        normScope,
+        after,
+        readOnly: raw.readOnly === true,
+        model: String(raw.model || '').trim(),
+      })
+    }
+
+    for (const shard of byId.values()) {
+      for (const dep of shard.after) {
+        if (!byId.has(dep) || dep === shard.id) {
+          throw new Error('Shard ' + shard.id + ' references unknown or self dependency: ' + dep)
+        }
+      }
+    }
+
+    /** @type {string[][]} */
+    const waves = []
+    /** @type {Set<string>} */
+    const scheduled = new Set()
+    /** @type {string[]} */
+    const writeConflictsSeparated = []
+
+    while (scheduled.size < byId.size) {
+      /** @type {typeof byId extends Map<any, infer V> ? V[] : never} */
+      const ready = []
+      for (const shard of byId.values()) {
+        if (scheduled.has(shard.id)) continue
+        if (shard.after.every((dep) => scheduled.has(dep))) ready.push(shard)
+      }
+      if (!ready.length) throw new Error('Dependency cycle detected across shards')
+
+      /** @type {typeof ready} */
+      const wave = []
+      for (let i = 0; i < ready.length && wave.length < concurrencyLimit; i++) {
+        const cand = ready[i]
+        let conflict = false
+        for (let j = 0; j < wave.length; j++) {
+          const peer = wave[j]
+          if ((!cand.readOnly || !peer.readOnly) && scopesOverlap(cand.normScope, peer.normScope)) {
+            conflict = true
+            writeConflictsSeparated.push(cand.id + '<->' + peer.id + ' (' + cand.scope + ')')
+            break
+          }
+        }
+        if (!conflict) wave.push(cand)
+      }
+      const waveIds = wave.map((w) => w.id)
+      for (const id of waveIds) scheduled.add(id)
+      waves.push(waveIds)
+    }
+
+    const constraintsLine =
+      Array.isArray(input.constraints) && input.constraints.length
+        ? input.constraints.slice(0, 6).join('; ')
+        : 'Preserve existing tests and boundaries'
+
+    /** @type {Record<string, { bytes: number, withinBudget: boolean, text: string }>} */
+    const briefs = {}
+    for (const shard of byId.values()) {
+      const text = [
+        '[BotStack · poteto/swarm:' + shard.id + '] ' + (shard.readOnly ? 'READ-ONLY' : 'WRITE-SCOPE: ' + shard.scope),
+        'Goal: ' + goal.slice(0, 220),
+        'Task: ' + shard.task.slice(0, 320),
+        'Locks: ' + constraintsLine.slice(0, 260),
+        'Stop: 2 identical non-progress attempts or out-of-scope write required.',
+      ].join('\n')
+      const bytes = utf8Bytes(text)
+      briefs[shard.id] = { bytes, withinBudget: bytes <= 1600, text }
+    }
+
+    /** @type {string[]} */
+    const stop = []
+    /** @type {Set<string>} */
+    const doneIds = new Set()
+    if (Array.isArray(input.results)) {
+      for (const r of input.results) {
+        if (!r || typeof r !== 'object' || !byId.has(r.id)) continue
+        if (r.status === 'done') doneIds.add(r.id)
+        if (Array.isArray(r.fingerprints) && r.fingerprints.length >= 3) {
+          const counts = new Map()
+          for (const fp of r.fingerprints) {
+            const k = String(fp)
+            const nextCount = (counts.get(k) || 0) + 1
+            counts.set(k, nextCount)
+            if (nextCount >= 3) {
+              stop.push(r.id)
+              break
+            }
+          }
+        }
+      }
+    }
+
+    let nextWave = /** @type {string[]} */ ([])
+    for (let w = 0; w < waves.length; w++) {
+      const pending = waves[w].filter((id) => !doneIds.has(id) && !stop.includes(id))
+      if (pending.length) {
+        nextWave = pending
+        break
+      }
+    }
+
+    /** @type {string[]} */
+    const judgeWarnings = []
+    if (typeof input.judge === 'string' && input.judge.trim()) {
+      const jFam = shardModelFamily(input.judge)
+      if (jFam === 'unknown') {
+        judgeWarnings.push('Judge model family is unknown; use a verified cross-family reviewer')
+      } else {
+        for (const shard of byId.values()) {
+          if (!shard.readOnly && shard.model) {
+            const aFam = shardModelFamily(shard.model)
+            if (aFam === jFam) {
+              judgeWarnings.push('Judge (' + input.judge + ') shares family ' + jFam + ' with writer shard "' + shard.id + '"')
+            }
+          }
+        }
+      }
+    }
+
+    return {
+      origin: 'poteto/pstack (/swarm & Separate Before Serializing Shared State)',
+      waves,
+      writeConflictsSeparated,
+      next: nextWave,
+      stop,
+      judgeWarnings,
+      briefs,
+    }
+  }
+
+  /**
+   * Lightweight provider family helper inside `@section:pstack` so `pstack-router` remains standalone.
+   * @param {string} model
+   * @returns {string}
+   */
+  function shardModelFamily(model) {
+    const m = String(model || '').toLowerCase()
+    if (/claude|opus|sonnet|haiku|fable|anthropic/.test(m)) return 'Anthropic'
+    if (/gpt|codex|openai|\bo[134]\b/.test(m)) return 'OpenAI'
+    if (/gemini|google/.test(m)) return 'Google'
+    if (/grok|xai/.test(m)) return 'xAI'
+    if (/deepseek/.test(m)) return 'DeepSeek'
+    if (/qwen|tongyi/.test(m)) return 'Qwen'
+    if (/llama|meta/.test(m)) return 'Meta'
+    if (/mistral|codestral/.test(m)) return 'Mistral'
+    return 'unknown'
   }
 
   /** @type {Map<string, { playbook: string, scope: string, bytes: number, header: string, principles: string[] } | null>} */
@@ -791,30 +1305,57 @@
     }
   })
 
+  /** @param {unknown} raw @returns {any} */
+  function parseJsonObject(raw) {
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw
+    if (typeof raw !== 'string' || !raw.trim()) throw new Error('Expected a non-empty JSON object string')
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Expected a JSON object')
+    }
+    return parsed
+  }
+
   exports.pstack_route = async (/** @type {{ goal: string, playbook?: string }} */ args) => {
     const cfg = await syncSettings()
     return pstackRoute(args?.goal, args?.playbook, cfg.preserveReadOnly)
   }
 
-  exports.reframe_and_sharpen = async (/** @type {{ goal: string, playbook?: string }} */ args) => {
+  exports.reframe_and_sharpen = async (
+    /** @type {{ goal: string, playbook?: string, mode?: 'sharpen' | 'delusional-100x' | 'max-entropy' | 'in-your-own-words' | 'reverse-interview' }} */ args,
+  ) => {
     const cfg = await syncSettings()
-    return pstackSharpen(args?.goal, args?.playbook, cfg.preserveReadOnly)
+    return pstackSharpen(args?.goal, args?.playbook, cfg.preserveReadOnly, args?.mode)
   }
+
+  exports.evaluate_project_goals = async (/** @type {{ specJson: string | Record<string, any> }} */ args) =>
+    evaluateProjectGoals(parseJsonObject(args?.specJson))
+
+  exports.coordinate_work = async (/** @type {{ planJson: string | Record<string, any> }} */ args) =>
+    coordinateWork(parseJsonObject(args?.planJson))
 
   exports.route = async (/** @type {{ goal: string, playbook?: string }} */ args) => {
     const cfg = await syncSettings()
     return pstackRoute(args?.goal, args?.playbook, cfg.preserveReadOnly)
   }
 
-  exports.sharpen = async (/** @type {{ goal: string, playbook?: string }} */ args) => {
+  exports.sharpen = async (
+    /** @type {{ goal: string, playbook?: string, mode?: 'sharpen' | 'delusional-100x' | 'max-entropy' | 'in-your-own-words' | 'reverse-interview' }} */ args,
+  ) => {
     const cfg = await syncSettings()
-    return pstackSharpen(args?.goal, args?.playbook, cfg.preserveReadOnly)
+    return pstackSharpen(args?.goal, args?.playbook, cfg.preserveReadOnly, args?.mode)
   }
 
   exports.brief = async (/** @type {{ text: string, mode?: 'lean' | 'standard' }} */ args) => {
     const cfg = await syncSettings()
     return pstackBrief(args?.text, args?.mode || cfg.briefMode, cfg.preserveReadOnly)
   }
+
+  exports.evaluateGoals = (/** @type {Record<string, any>} */ args) =>
+    evaluateProjectGoals(parseJsonObject(args?.specJson ?? args))
+
+  exports.coordinateWork = (/** @type {Record<string, any>} */ args) =>
+    coordinateWork(parseJsonObject(args?.planJson ?? args))
 
   exports.lineage = () => ({
     module: 'botstack-pstack-router',

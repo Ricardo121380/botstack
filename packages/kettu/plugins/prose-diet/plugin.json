@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
   "name": "botstack-prose-diet",
   "displayName": "BotStack · No-Prose & Memory Diet",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Bot memory & no-prose audit (poteto pstack & X)",
   "repository": "https://github.com/Ricardo121380/botstack",
   "license": "MIT",
@@ -181,12 +181,37 @@
             ],
             "additionalProperties": false
           }
+        },
+        {
+          "name": "code_comment_audit",
+          "description": "Audit source code, diffs, or copy for viral workaround comments, lint/type suppressions (@ts-ignore, eslint-disable), commented-out dead code, and AI prose slop (poteto's /no-comments Comment Sicko & /unslop).",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "description": "Source code, diff, or prose text to audit."
+              },
+              "name": {
+                "type": "string",
+                "description": "File label for line findings (e.g. src/handler.ts, PR.md)."
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "additionalProperties": false
+          }
         }
       ],
       "provides": [
         {
           "name": "auditProse",
           "description": "Run char-code accelerated No-Prose / Brainmaxxing audit on Markdown text."
+        },
+        {
+          "name": "auditComments",
+          "description": "Audit source or prose for workaround comments, suppressions, dead code, and AI slop."
         },
         {
           "name": "lineage",

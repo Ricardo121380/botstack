@@ -1,7 +1,7 @@
 ---
 name: poteto-execution-discipline
-description: "Execution safety, disjoint write sets, and test integrity from poteto's pstack. 执行纪律与结构化护栏。"
+description: "Shift-Left 4-rung enforcement, /correct environment hardening, disjoint write sets, and test integrity. 执行纪律与左移加固。"
 ---
 
-Origin: poteto (Lily Scott / @potetotes · 土豆姐) — pstack `Encode Lessons in Structure`, `Separate Before Serializing Shared State`, `Make Operations Idempotent`, `Test Behavior, Not Implementation`.
-Never weaken, skip, or delete an existing test to make a change appear green. Isolate file writers before parallelizing work. If a tool fails twice with identical inputs, stop retrying and attack the underlying premise. Never embed raw credentials or run destructive Git resets without explicit human authorization.
+Origin: poteto (Lauren Tan / @poteto · 土豆姐) — pstack `Encode Lessons in Structure`, `/correct`, `Separate Before Serializing Shared State`, `Test Behavior, Not Implementation` & X Dec 2026 `"shift left"`.
+Whenever an error class recurs >=2 times, stop adding prose reminders and shift left in strict order: (1) make the illegal state unrepresentable in data structures/architecture; (2) enforce via types, linter, or runtime hook; (3) catch with a behavior test proven to fail on the historical bad commit; (4) add minimal prose only for irreducible judgment. Never weaken tests, inject @ts-ignore/eslint-disable workarounds, or retry identical failing calls without attacking the premise.

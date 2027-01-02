@@ -1,12 +1,12 @@
-# BotStack · Context & Ketchup Guard (`botstack-context-guard` v1.0.0)
+# BotStack · Context & Ketchup Guard (`botstack-context-guard` v1.1.0)
 
 > Bot context & handoff guard (poteto pstack & X)
 
 ## Origins & Lineage (`poteto` / `pstack` & X Prompts)
 
-Built from **poteto (Lily Scott / `@potetotes` · 土豆姐)**'s `pstack` **`Guard the Context Window`** principle and her X (`@potetotes`) single-front-desk **`ketchup` decision brief** and **`<=1,600 B` delta handoff** prompts.
+Built from **poteto (Lauren Tan / `@poteto` · 土豆姐)**'s `pstack` **`Guard the Context Window`**, `/ketchup`, `/bro`, `session-pickup`, and `pause-safely` workflows alongside her X (`@poteto`) single-front-desk decision brief and **`<=1,600 B` delta handoff** prompts.
 
-- **Methodology Author**: **poteto (Lily Scott / `@potetotes` · 土豆姐)** — built from her [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 engineering principles & skills and her X (`@potetotes`) autonomous Bot prompt architecture.
+- **Methodology Author**: **poteto (Lauren Tan / [`@poteto`](https://x.com/poteto) · 土豆姐)** — built from her [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 engineering principles & skills and her X (`@poteto`) autonomous Bot prompt architecture.
 - **Headless & Universal**: Zero custom UI (`views`/`slots`) and zero bespoke external MCP servers (`mcp.json`/`process.run`). Runs entirely inside the resident Kettu VM sandbox to optimize any user Bot, Task, or Routine out of the box.
 
 ## Key Capabilities

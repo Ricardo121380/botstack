@@ -1,11 +1,11 @@
 # BotStack architecture
 
-BotStack (`v0.8.2` core/Orca, with BotStack for Kettu `1.0.0`) is organized as a **3-package monorepo** separating pure domain logic from host-specific runtimes, rooted in **poteto (`@potetotes` · 土豆姐)**'s `pstack` principles and X Bot prompt architecture:
+BotStack (`v0.8.2` core/Orca, with BotStack for Kettu `1.1.0`) is organized as a **3-package monorepo** separating pure domain logic from host-specific runtimes, rooted in **poteto (Lauren Tan / `@poteto` · 土豆姐)**'s `pstack` principles and X Bot prompt architecture:
 
 ```mermaid
 flowchart TB
   CORE["@botstack/core (packages/core · v0.8.2)\n32 pure TS modules · zero runtime deps\ncreateMcpServer · policy · episode · memory · delivery · workflow"]
-  KETTU["@botstack/kettu (packages/kettu · v1.0.0)\n5 on-demand headless Bot optimization plugins + suite\nZero UI · Zero external bespoke MCP · >100x resident sandbox p95"]
+  KETTU["@botstack/kettu (packages/kettu · v1.1.0)\n5 on-demand headless Bot optimization plugins + suite\nZero UI · Zero external bespoke MCP · >100x resident sandbox p95"]
   ORCA["@botstack/orca (packages/orca · v0.8.2)\nIndependent Orca sidebar plugin · 5 lifecycle hooks\n14-tool MCP (8 profiles) · read-only SQLite/CLI · standalone scripts/pack.mjs"]
   CORE -.->|poteto/pstack domain model & p95 benchmark gate| KETTU
   CORE --> ORCA
@@ -14,7 +14,7 @@ flowchart TB
 |Package|Version|Host & runtime|Boundary|
 |---|---|---|---|
 |`@botstack/core` (`packages/core`)|`0.8.2`|Node.js `>=24`, pure TypeScript (`"./*": "./src/*.ts"`), zero runtime deps|Zero imports of `orca`, `@botstack/orca`, `@kettuai/plugin-api`, `node:sqlite`, or `node:child_process`, and zero host-specific wording. Enforced by `packages/core/test/purity.test.mjs`. Exposes `createMcpServer(adapter)` (12 core read-only tools) and host-parameterized policy, episode, memory, delivery, review, workflow, and evaluation modules.|
-|`@botstack/kettu` (`packages/kettu`)|`1.0.0`|Kettu resident JS sandbox plugins (`plugins/{pstack-router,context-guard,execution-guard,prose-diet,empirical-verify,suite}`)|Modular, UI-free, zero-external-MCP Bot optimization plugin suite for any Kettu user's Bots. Pure ES2022 sandbox scripts (`sh.kettu/main.js`) sliced per module from `src/engine.mjs`, portable `skills/*/SKILL.md`, declarative Kettu `settings`, `provides`/`requires` inter-plugin composition, on-demand `src/pack.mjs --modules=...`, and paired `p95` `>100x` speedup (`~400x+` measured) over the legacy `0.2.0` subprocess bridge.|
+|`@botstack/kettu` (`packages/kettu`)|`1.1.0`|Kettu resident JS sandbox plugins (`plugins/{pstack-router,context-guard,execution-guard,prose-diet,empirical-verify,suite}`)|Modular, UI-free, zero-external-MCP Bot optimization plugin suite for any Kettu user's Bots. Pure ES2022 sandbox scripts (`sh.kettu/main.js`) sliced per module from `src/engine.mjs`, 20 playbooks, 10 native sandbox tools, 10 portable `skills/*/SKILL.md`, declarative Kettu `settings`, `provides`/`requires` inter-plugin composition, on-demand `src/pack.mjs --modules=...`, and paired `p95` `>100x` speedup (`~400x+` measured) over the legacy `0.2.0` subprocess bridge.|
 |`@botstack/orca` (`packages/orca`)|`0.8.2`|Orca `>=1.4.300` trusted-worker plugin (`orca-plugin.json`, `src/worker.ts`, `src/panel.tsx`)|Independent Orca sidebar edition. Five lifecycle hooks, 14-tool stdio MCP (`src/mcp.ts`: 12 core tools + `audit_bot_prose` & `bot_fleet_ops`), 8 profiles, read-only SQLite/CLI telemetry adapters, and zero-workspace standalone packer (`scripts/pack.mjs`).|
 
 The Orca sidebar answers “what needs a decision?” first. Drill down into evidence in Fleet, inspect schedules in Routines/Flow, and isolate all mutations behind explicit preview + confirmation gates. In Kettu (`packages/kettu` `1.0.0`), BotStack runs headlessly inside Kettu's JS sandbox with zero custom UI pages and zero external MCP processes.

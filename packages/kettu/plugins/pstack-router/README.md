@@ -1,26 +1,26 @@
-# BotStack · pstack Router (`botstack-pstack-router` v1.0.0)
+# BotStack · pstack Router (`botstack-pstack-router` v1.1.0)
 
 > Bot prompt router from poteto's pstack & X prompts
 
 ## Origins & Lineage (`poteto` / `pstack` & X Prompts)
 
-Directly embodies **poteto (Lily Scott / `@potetotes` · 土豆姐)**'s [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 engineering principle leaves (*Never broadcast the whole library*), 14 mode playbooks, and `reframe-and-sharpen` skill, combined with her X (`@potetotes`) autonomous Bot routing prompts.
+Directly embodies **poteto (Lauren Tan / `@poteto` · 土豆姐)**'s [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 engineering principles, 20 mode playbooks, full `/reframe` + `/sharpen`, `/in-your-own-words`, and `/swarm`, united with her Dec 2026 X (`@poteto`) 3 elemental meta-skills (`/design-principles`, `/project-goals`, `/empirical-research`) and `Embrace the Slop` max-entropy prototyping.
 
-- **Methodology Author**: **poteto (Lily Scott / `@potetotes` · 土豆姐)** — built from her [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 engineering principles & skills and her X (`@potetotes`) autonomous Bot prompt architecture.
+- **Methodology Author**: **poteto (Lauren Tan / [`@poteto`](https://x.com/poteto) · 土豆姐)** — built from her [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 engineering principles & skills and her X (`@poteto`) autonomous Bot prompt architecture.
 - **Headless & Universal**: Zero custom UI (`views`/`slots`) and zero bespoke external MCP servers (`mcp.json`/`process.run`). Runs entirely inside the resident Kettu VM sandbox to optimize any user Bot, Task, or Routine out of the box.
 
 ## Key Capabilities
 
-- Attaches surgical `<=240 B` (Lean) or `<=384 B` (Standard) execution contracts per `session.beforeSend` turn instead of broadcasting a bloated global rulebook.
-- Automatically skips trivial conversational filler in Lean mode and strictly locks read-only / verify-only boundaries whenever a prompt forbids file mutations.
-- Exposes zero-MCP native sandbox tools (`pstack_route`, `reframe_and_sharpen`) and portable skills (`pstack-principles`, `reframe-sharpen`) for any user Bot.
+- Attaches surgical `<=240 B` (Lean) or `<=384 B` (Standard) execution contracts on `session.beforeSend` across 20 playbooks (including `intent-alignment`, `shift-left`, `hillclimb`, `max-entropy-prototype`, `code-archaeology`, and `formal-statechart`).
+- Locks read-only scope automatically on `/in-your-own-words`, `reverse interview`, and `/how`/`/why` prompts so Bots align intent before touching files.
+- Exposes 4 zero-MCP sandbox tools (`pstack_route`, 5-mode `reframe_and_sharpen`, Dec-28 `evaluate_project_goals`, and conflict-aware `coordinate_work`) plus 4 portable skills.
 
 ## Least-Privilege Surface
 
 - **Permissions**: `prompt.attach`, `sessions.summary`, `sessions.content`, `tools`
 - **Lifecycle Hooks**: `session.beforeSend`
-- **Native Sandbox Tools**: `pstack_route`, `reframe_and_sharpen`
-- **Portable Skills (`SKILL.md`)**: `pstack-principles`, `reframe-sharpen`
+- **Native Sandbox Tools**: `pstack_route`, `reframe_and_sharpen`, `evaluate_project_goals`, `coordinate_work`
+- **Portable Skills (`SKILL.md`)**: `pstack-principles`, `project-goals`, `reframe-sharpen`, `intent-alignment`
 
 ## Declarative Settings
 

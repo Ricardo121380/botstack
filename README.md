@@ -1,6 +1,6 @@
 # BotStack
 
-A local-first multi-agent orchestration, policy guardrail, project memory, and delivery-verification toolkit for teams of bots — organized as a **3-package monorepo** (`v0.8.2` core/Orca, `1.0.0` Kettu) and originally synthesized from **poteto (Lily Scott / `@potetotes` · 土豆姐)**'s [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) engineering principles and her X Bot architecture prompts.
+A local-first multi-agent orchestration, policy guardrail, project memory, and delivery-verification toolkit for teams of bots — organized as a **3-package monorepo** (`v0.8.2` core/Orca, `1.1.0` Kettu) and originally synthesized from **poteto (Lauren Tan / [`@poteto`](https://x.com/poteto) · 土豆姐)**'s [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) engineering principles and her X Bot architecture prompts.
 
 Bring owner decisions to a single front desk, hand off only the revision-bound delta (`<=1,600 B` UTF-8), keep project memory human-gated and blind-review isolated, and verify delivery evidence without background model calls.
 
@@ -9,13 +9,13 @@ Bring owner decisions to a single front desk, hand off only the revision-bound d
 | Package | Version | Role & highlights | Guide |
 | --- | --- | --- | --- |
 | [`@botstack/core`](packages/core/README.md) (`packages/core`) | `0.8.2` | Pure, zero-runtime-dependency TypeScript domain library (32 modules). Zero host/Orca/`node:sqlite`/`node:child_process` imports. Exports `createMcpServer` (12 core read-only tools), policy hashing/linting, episode projection & `decisionRepair` replay, Hindsight memory store/context, delivery/review checks, 14 bilingual playbooks, and evaluation gates. | [Core README](packages/core/README.md) |
-| [**BotStack for Kettu**](packages/kettu/README.md) (`packages/kettu`) | `1.0.0` | **Modular, UI-free, zero-MCP Kettu Bot optimization suite.** 5 on-demand installable headless Kettu plugins (`pstack-router`, `context-guard`, `execution-guard`, `prose-diet`, `empirical-verify`) + `suite` meta-plugin. Zero custom UI, zero external bespoke MCP, universal out-of-the-box support for any user's Kettu Bots, explicit `poteto/pstack` & X prompt lineage, and **`>400x` (`>=100x` gated) `p95` performance speedup** inside Kettu's JS sandbox. | [Kettu README](packages/kettu/README.md) |
+| [**BotStack for Kettu**](packages/kettu/README.md) (`packages/kettu`) | `1.1.0` | **Modular, UI-free, zero-MCP Kettu Bot optimization suite.** 5 on-demand installable headless Kettu plugins (`pstack-router`, `context-guard`, `execution-guard`, `prose-diet`, `empirical-verify`) + `suite` meta-plugin. 20 playbooks, 10 native sandbox tools, 10 portable skills (including Dec 28, 2026 `/design-principles`, `/project-goals`, `/empirical-research`), zero UI, zero external bespoke MCP, explicit `Lauren Tan (@poteto)` lineage, and **`>400x` (`>=100x` gated) `p95` performance speedup** inside Kettu's JS sandbox. | [Kettu README](packages/kettu/README.md) |
 | [**BotStack for Orca**](packages/orca/README.md) (`packages/orca`) | `0.8.2` | **Independent Orca sidebar plugin.** Trusted-worker plugin with 5 lifecycle hooks (`handoffGuard`, `mediaGuard`, `policyGuard`, `saveGuard`, etc.), 14 read-only MCP tools across 8 profiles, local SQLite Adoption/Flow/Pressure telemetry, preview-gated Manage mutations, and a zero-workspace standalone packer (`packages/orca/scripts/pack.mjs`). | [Orca README](packages/orca/README.md) |
 
 ```mermaid
 flowchart TB
   CORE["@botstack/core (packages/core · 0.8.2)\n32 pure TS modules · createMcpServer · policy · episode · memory · delivery · workflow"]
-  KETTU["BotStack for Kettu (packages/kettu · 1.0.0)\n5 on-demand headless Bot optimization plugins + suite · zero UI · zero external MCP · >100x sandbox p95"]
+  KETTU["BotStack for Kettu (packages/kettu · 1.1.0)\n5 on-demand headless Bot optimization plugins + suite · zero UI · zero external MCP · >100x sandbox p95"]
   ORCA["BotStack for Orca (packages/orca · 0.8.2)\nOrca sidebar · 5 hooks · 14-tool MCP · SQLite telemetry · standalone pack.mjs"]
   CORE -.->|poteto/pstack domain model & p95 benchmark gate| KETTU
   CORE --> ORCA
@@ -61,21 +61,21 @@ npm run mcp
 | [Rollout & Profiles](docs/ROLLOUT.md) | 14 MCP tools across 8 Orca profiles, Kettu's 5 zero-MCP on-demand sandbox modules, upgrade/rollback, and matched fresh-chat reviews. |
 | [Adoption & Telemetry](docs/ADOPTION.md) | 4-stage funnel (`Installed`/`Discovered`/`Invoked`/`Acked`), Flow UTF-8 bytes & front-desk wake-ups, `pressure.ts` cliffs/boundaries/rewinds, role kits, p95 benchmarks, and blinded trial reproduction. |
 | [Token Budgets](docs/BUDGET.md) | Offline local checks, advisory `brief` header rules (`fallback` vs `plan.inline`), context counters, and 6-case holdout replay. |
-| [Verification](docs/VERIFICATION.md) | v0.8.2 & Kettu 1.0.0 test counts (143 portable tests), 46 mutation controls, unified 4-job CI, and historical empirical measurements. |
+| [Verification](docs/VERIFICATION.md) | v0.8.2 & Kettu 1.1.0 test counts (147 portable tests), 50 mutation controls, unified 4-job CI, and historical empirical measurements. |
 | [Research](docs/RESEARCH.md) · [Changelog](CHANGELOG.md) | Design rationale and release history. |
 
 ---
 
-## BotStack for Kettu (`1.0.0`)
+## BotStack for Kettu (`1.1.0`)
 
-[**BotStack for Kettu**](packages/kettu/README.md) is a modular, headless (UI-free), zero-external-MCP Bot optimization plugin group rooted directly in **poteto (Lily Scott / `@potetotes` · 土豆姐)**'s `pstack` principles and her X Bot prompts:
+[**BotStack for Kettu**](packages/kettu/README.md) is a modular, headless (UI-free), zero-external-MCP Bot optimization plugin group rooted directly in **poteto (Lauren Tan / [`@poteto`](https://x.com/poteto) · 土豆姐)**'s `pstack` principles and her X Bot prompts (through the Dec 28, 2026 3 elemental meta-skills):
 
 - **5 On-Demand Modular Plugins + Optional `suite` Meta-Plugin** (`packages/kettu/plugins/`):
-  1. **`pstack-router`** (`botstack-pstack-router`): Selective prompt routing across poteto's 24 `pstack` principles and 14 playbooks (`<=240 B` lean contract attachment on `session.beforeSend`, strict read-only/verify-only locking, plus native `pstack_route` & `reframe_and_sharpen` tools and 2 skills).
-  2. **`context-guard`** (`botstack-context-guard`): `Guard the Context Window` & X `ketchup` single-front-desk brief — tracks `peakContextTokens` (`250k` prepare / `350k` handoff) and compaction cliffs (`>150k` dropping `<60%`), enforces `<=1,600 B` delta handoff budgets, and flags lossless `.png` reads & image bursts (`>=5`/call or `>=6`/10m) before `>150k` TTFT cache cliffs occur.
-  3. **`execution-guard`** (`botstack-execution-guard`): `Encode Lessons in Structure` — 30-second sliding-window tool loop breaker, inline credential leak hard-blocker, destructive Git/filesystem guard, `[verify]` test-tampering guard, and single-pass pre-compiled policy DFA.
-  4. **`prose-diet`** (`botstack-prose-diet`): `pstack` `no-prose` & `poteto/brainmaxxing` (`reflect` vs `meditate`) — char-code accelerated `prose_diet_audit` for `SOUL.md`/`MEMORY.md`/`ROLE.md`/`AGENTS.md` (`32 KiB` budget, duplicates, `MUST` vs `NEVER` conflicts, expired scopes, private paths, mechanical rules convertible to hooks without auto-deleting judgment memories) plus memory-write protection.
-  5. **`empirical-verify`** (`botstack-empirical-verify`): `Prove It Works` & `benchmark-checklist` — verification-turn checklists plus microsecond sandbox tools `verify_empirically` (enforcing named failing negative controls), `check_benchmark` (fixed-horizon nearest-rank `p95`, rejecting partial `p95`), and `check_judge_family` (cross-family blind review checks).
+  1. **`pstack-router`** (`botstack-pstack-router`): Selective prompt routing across poteto's 24 `pstack` principles and **20 playbooks** (`<=240 B` lean contract attachment on `session.beforeSend`, automatic read-only locking on `/in-your-own-words` / `reverse interview` / `/how` / `/why`, plus 4 native sandbox tools: `pstack_route`, 5-mode `reframe_and_sharpen`, Dec-28 `evaluate_project_goals`, and conflict-aware `coordinate_work`, and 4 skills).
+  2. **`context-guard`** (`botstack-context-guard`): `Guard the Context Window` & X `ketchup` / `/bro` single-front-desk brief — tracks `peakContextTokens` (`250k` prepare / `350k` handoff) and compaction cliffs (`>150k` dropping `<60%`), enforces `<=1,600 B` delta handoff budgets, and flags lossless `.png` reads & image bursts (`>=5`/call or `>=6`/10m) before `>150k` TTFT cache cliffs occur.
+  3. **`execution-guard`** (`botstack-execution-guard`): `Encode Lessons in Structure` & `"shift left"` — 30-second sliding-window tool loop breaker, inline credential leak hard-blocker, destructive Git/filesystem guard, `[verify]` test-tampering guard, opt-in `guardSuppressions` (`@ts-ignore`/`eslint-disable`/`.skip`), and single-pass pre-compiled policy DFA.
+  4. **`prose-diet`** (`botstack-prose-diet`): `pstack` `no-prose`, `/no-comments` (`Comment Sicko`), `/unslop` & `poteto/brainmaxxing` (`reflect` vs `meditate`) — char-code accelerated `prose_diet_audit` (`32 KiB` budget, duplicates, polarity conflicts, expired scopes, private paths, mechanical rules convertible to hooks) plus `code_comment_audit` (viral workaround comments, suppressions, dead code, and AI prose tells) and memory-write protection.
+  5. **`empirical-verify`** (`botstack-empirical-verify`): `Prove It Works`, `benchmark-checklist`, `/statechart` & Dec-28 `/empirical-research` — verification-turn checklists plus microsecond sandbox tools `verify_empirically` (enforcing named failing negative controls), `check_benchmark` (fixed-horizon nearest-rank `p95`), `check_judge_family`, and `audit_statechart` (finite-state reachability, deadlock/livelock shortest counterexamples & Mermaid `stateDiagram-v2`).
 - **Zero UI & Zero Bespoke External MCP**: Works out of the box with any user's Kettu Bots via Kettu's resident JS sandbox hooks, declarative `settings`, portable `skills/*/SKILL.md`, and zero `high`-risk process/bot-mutation permissions.
 - **`>100x` Verified Performance (`~400x+` p95)**: Eliminates cold Python/Node subprocess bridging in favor of resident in-sandbox ES2022 execution, pre-compiled policy DFAs, char-code pre-filters, and MRU/Map caches — verified via `@botstack/core`'s paired `p95` `benchmark()` gate (`npm --prefix packages/kettu run bench`).
 
@@ -222,4 +222,4 @@ Run `node scripts/media-probe.mjs` with FFmpeg for the synthetic timing fixture.
 
 [Architecture](docs/ARCHITECTURE.md) · [Project Memory](docs/MEMORY.md) · [Verification](docs/VERIFICATION.md) · [Research](docs/RESEARCH.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
-Independent community project. Originally built from **poteto (Lily Scott / `@potetotes` · 土豆姐)**'s [pstack](https://github.com/cursor/plugins/tree/main/pstack) ([brainmaxxing](https://github.com/poteto/brainmaxxing), [noodle](https://github.com/poteto/noodle), [verification-skill-example](https://github.com/poteto/verification-skill-example)) and her Bot engineering prompts on X, alongside [Grok Bot](https://x.ai/bot) operational patterns.
+Independent community project. Originally built from **poteto (Lauren Tan / [`@poteto`](https://x.com/poteto) · 土豆姐)**'s [pstack](https://github.com/cursor/plugins/tree/main/pstack) ([brainmaxxing](https://github.com/poteto/brainmaxxing), [noodle](https://github.com/poteto/noodle), [verification-skill-example](https://github.com/poteto/verification-skill-example), [how](https://github.com/poteto/how)) and her Bot engineering prompts on X, alongside [Grok Bot](https://x.ai/bot) operational patterns.

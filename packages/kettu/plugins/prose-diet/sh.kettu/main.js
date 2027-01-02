@@ -1,26 +1,27 @@
 // @ts-check
 /// <reference types="@kettuai/plugin-api" />
-// BotStack · No-Prose & Memory Diet (botstack-prose-diet v1.0.0)
-// Lineage: poteto (Lily Scott / @potetotes · 土豆姐)'s pstack & X Bot prompt architecture.
+// BotStack · No-Prose & Memory Diet (botstack-prose-diet v1.1.0)
+// Lineage: poteto (Lauren Tan / @poteto · 土豆姐)'s pstack & X Bot prompt architecture.
 // Headless Kettu Bot optimization module — zero custom UI, zero external MCP, pure sandbox ES2022.
 
 ;(function () {
   'use strict'
 
   const POTETO_LINEAGE = Object.freeze({
-    author: 'poteto (Lily Scott / @potetotes · 土豆姐)',
-    methodology: 'pstack 24 engineering principles + X (@potetotes) Bot prompt architecture',
+    author: 'poteto (Lauren Tan / @poteto · 土豆姐)',
+    methodology:
+      'pstack 24 engineering principles + Dec 2026 3 elemental meta-skills + X (@poteto) Bot prompt architecture',
     pillars: Object.freeze({
       'pstack-router':
-        'cursor/plugins/pstack (24 principle leaves, selective mode playbooks, reframe-and-sharpen)',
+        'cursor/plugins/pstack (24 principle leaves, 20 playbooks, full /reframe & /sharpen, /in-your-own-words, /swarm coordinate_work) + X (@poteto) Dec 2026 /design-principles & /project-goals',
       'context-guard':
-        'pstack Guard the Context Window + X (@potetotes) single-front-desk ketchup brief & <=1,600B delta handoffs',
+        'pstack Guard the Context Window + X (@poteto) single-front-desk ketchup / bro catch-up brief, session-pickup & <=1,600B delta handoffs',
       'execution-guard':
-        'pstack Encode Lessons in Structure, Boundary Discipline, Separate Before Serializing Shared State + poteto/noodle',
+        'pstack Encode Lessons in Structure, Boundary Discipline, Separate Before Serializing Shared State + X (@poteto) "shift left" & /correct 4-rung enforcement',
       'prose-diet':
-        'pstack no-prose ablation skill + poteto/brainmaxxing (reflect capture vs meditate pruning, 32 KiB prose budget)',
+        'pstack no-prose ablation, /no-comments (Comment Sicko), /unslop + poteto/brainmaxxing (reflect capture vs meditate pruning, 32 KiB prose budget)',
       'empirical-verify':
-        'pstack Prove It Works, Explain the Number, benchmark-checklist + poteto/verification-skill-example (negative controls & fixed-horizon p95)',
+        'pstack Prove It Works, Explain the Number, benchmark-checklist, /statechart + X (@poteto) Dec 2026 /empirical-research & poteto/verification-skill-example',
     }),
   })
 
@@ -815,6 +816,179 @@
 
   const BOT_PROSE_FILE_RE = /(?:^|[\\/])(?:SOUL|MEMORY|ROLE|AGENTS|CLAUDE|SKILL)\.md$/i
 
+  const WORKAROUND_COMMENT_RE =
+    /\b(?:workaround|temp(?:orary)?\s+(?:fix|hack|patch)|band-?aid|hacky?|kludge|fixme|todo:\s*(?:remove|clean|delete|fix\s+later)|do\s+not\s+touch)\b|临时(?:绕过|补丁|修复|方案)|权宜之计|先凑合/i
+  const LINT_SUPPRESS_COMMENT_RE =
+    /(?:@ts-ignore\b|@ts-nocheck\b|@ts-expect-error(?!\s+\S)|eslint-disable(?:-next-line|-line)?\b|biome-ignore\b|#\s*(?:type:\s*ignore|noqa)\b|#\[allow\(|\/\/\s*nolint\b)/i
+  const PRESERVED_DOC_COMMENT_RE =
+    /(?:@[a-zA-Z]+\b|^\/\/\/\s*<reference\b|copyright\b|spdx-license-identifier\b|license\b|\binvariant\b|\brfc\s*\d+|\bsafety\s*:|\bwhy\s*:)/i
+  const COMMENTED_CODE_RE =
+    /^(?:const|let|var|function|return|if|else|for|while|import|export|class|def|elif|except|pub\s+fn|fn)\b|[;{}]\s*$/
+  const AI_SLOP_PHRASES = Object.freeze([
+    'delve into',
+    'it is important to note',
+    "it's important to note",
+    'rich tapestry',
+    'testament to',
+    'seamless integration',
+    'robust and scalable',
+    'in conclusion,',
+    'leveraging cutting-edge',
+    'game-changer',
+    '值得一提的是',
+    '总而言之',
+    '毋庸置疑',
+    '全方位赋能',
+    '抓手与闭环',
+  ])
+
+  /**
+   * Audits code/diff/markdown text for viral workaround comments, lint/type suppressions,
+   * commented-out dead code, and AI prose slop per poteto's `/no-comments` (Comment Sicko) & `/unslop`.
+   * @param {string} text
+   * @param {string} [name]
+   */
+  function codeCommentAudit(text, name = 'source.ts') {
+    if (typeof text !== 'string') throw new Error('Expected source or markdown text string')
+    const lines = text.split(/\r?\n/)
+    const counts = {
+      workaround: 0,
+      suppression: 0,
+      deadCode: 0,
+      redundant: 0,
+      preservedDoc: 0,
+      aiSlop: 0,
+    }
+    /** @type {Array<{ line: number, category: string, snippet: string, action: string }>} */
+    const findings = []
+    const pushFinding = (/** @type {number} */ line, /** @type {string} */ category, /** @type {string} */ raw, /** @type {string} */ action) => {
+      if (findings.length < 32) {
+        findings.push({
+          line,
+          category,
+          snippet: raw.trim().slice(0, 100),
+          action,
+        })
+      }
+    }
+
+    let inBlockComment = false
+    for (let i = 0; i < lines.length; i++) {
+      const rawLine = lines[i]
+      const trimmed = rawLine.trim()
+      if (!trimmed) continue
+      const lowerLine = trimmed.toLowerCase()
+
+      for (let s = 0; s < AI_SLOP_PHRASES.length; s++) {
+        if (lowerLine.indexOf(AI_SLOP_PHRASES[s]) >= 0) {
+          counts.aiSlop++
+          pushFinding(
+            i + 1,
+            'ai-slop',
+            trimmed,
+            'Unslop AI filler ("' + AI_SLOP_PHRASES[s] + '"); state the concrete fact directly',
+          )
+          break
+        }
+      }
+
+      let commentBody = ''
+      if (inBlockComment) {
+        const closeIdx = trimmed.indexOf('*/')
+        if (closeIdx >= 0) {
+          commentBody = trimmed.slice(0, closeIdx).replace(/^\*\s?/, '').trim()
+          inBlockComment = false
+        } else {
+          commentBody = trimmed.replace(/^\*\s?/, '').trim()
+        }
+      } else if (trimmed.startsWith('//')) {
+        commentBody = trimmed.replace(/^\/+\s?/, '').trim()
+      } else if (trimmed.startsWith('/*')) {
+        const closeIdx = trimmed.indexOf('*/', 2)
+        if (closeIdx >= 0) {
+          commentBody = trimmed.slice(2, closeIdx).replace(/^\*\s?/, '').trim()
+        } else {
+          inBlockComment = true
+          commentBody = trimmed.slice(2).replace(/^\*\s?/, '').trim()
+        }
+      } else if (trimmed.startsWith('#') && !trimmed.startsWith('#!') && !/\.md$/i.test(name)) {
+        commentBody = trimmed.slice(1).trim()
+      } else {
+        // Check trailing inline suppression or workaround comment after code
+        const slIdx = trimmed.indexOf('//')
+        const pyIdx = slIdx < 0 && !/\.md$/i.test(name) ? trimmed.indexOf(' # ') : -1
+        const cIdx = slIdx >= 0 ? slIdx : pyIdx
+        if (cIdx > 0) {
+          commentBody = trimmed.slice(cIdx + 2).trim()
+        }
+      }
+
+      if (!commentBody) continue
+
+      if (LINT_SUPPRESS_COMMENT_RE.test(trimmed)) {
+        counts.suppression++
+        pushFinding(
+          i + 1,
+          'suppression',
+          trimmed,
+          'Shift left: fix underlying type/lint invariant instead of suppressing the checker',
+        )
+        continue
+      }
+      if (PRESERVED_DOC_COMMENT_RE.test(trimmed) || PRESERVED_DOC_COMMENT_RE.test(commentBody)) {
+        counts.preservedDoc++
+        continue
+      }
+      if (WORKAROUND_COMMENT_RE.test(commentBody)) {
+        counts.workaround++
+        pushFinding(
+          i + 1,
+          'workaround',
+          trimmed,
+          'Agents copy workaround excuses like weeds: fix root cause or encode a structural lint/type guard',
+        )
+        continue
+      }
+      if (COMMENTED_CODE_RE.test(commentBody)) {
+        counts.deadCode++
+        pushFinding(
+          i + 1,
+          'dead-code',
+          trimmed,
+          'Delete commented-out code (Git history already preserves it)',
+        )
+        continue
+      }
+      if (
+        /^(?:increment|decrement|return|set|get|loop|call|assign|initialize|init|check if)\s+\w+/i.test(
+          commentBody,
+        ) &&
+        commentBody.length <= 64
+      ) {
+        counts.redundant++
+        pushFinding(
+          i + 1,
+          'redundant',
+          trimmed,
+          'Delete comment that merely restates the next line of code (/no-comments)',
+        )
+      }
+    }
+
+    const actionable =
+      counts.workaround + counts.suppression + counts.deadCode + counts.redundant + counts.aiSlop
+    return {
+      origin: 'poteto/pstack (/no-comments · Comment Sicko · /unslop)',
+      name,
+      clean: actionable === 0,
+      actionableCount: actionable,
+      counts,
+      findings,
+      guidance:
+        'Delete comments that restate code or excuse temporary hacks; turn claimed constraints into types, lints, or tests.',
+    }
+  }
+
 
   let auditsRun = 0
   let protectedWrites = 0
@@ -927,6 +1101,12 @@
     const budget = validBudget(args?.budgetBytes, cfg.proseBudgetBytes)
     return proseDietAudit(args?.text, args?.name || 'MEMORY.md', budget, Date.now())
   }
+
+  exports.code_comment_audit = async (/** @type {{ text: string, name?: string }} */ args) =>
+    codeCommentAudit(args?.text, args?.name || 'source.ts')
+
+  exports.auditComments = (/** @type {{ text: string, name?: string }} */ args) =>
+    codeCommentAudit(args?.text, args?.name || 'source.ts')
 
   exports.lineage = () => ({
     module: 'botstack-prose-diet',

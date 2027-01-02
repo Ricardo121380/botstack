@@ -1,19 +1,19 @@
-# BotStack · Execution & Policy Guard (`botstack-execution-guard` v1.0.0)
+# BotStack · Execution & Policy Guard (`botstack-execution-guard` v1.1.0)
 
 > Loop, secret & policy guard (poteto pstack & X)
 
 ## Origins & Lineage (`poteto` / `pstack` & X Prompts)
 
-Implements **poteto (Lily Scott / `@potetotes` · 土豆姐)**'s `pstack` **`Encode Lessons in Structure`**, **`Attack the Premise`**, **`Boundary Discipline`**, **`Separate Before Serializing Shared State`**, and **`Test Behavior, Not Implementation`** principles alongside her X autonomous Bot execution guardrails.
+Implements **poteto (Lauren Tan / `@poteto` · 土豆姐)**'s `pstack` **`Encode Lessons in Structure`**, **`Attack the Premise`**, **`Boundary Discipline`**, and `/correct` alongside her Dec 2026 X (`@poteto`) **`"shift left"`** deterministic enforcement ladder.
 
-- **Methodology Author**: **poteto (Lily Scott / `@potetotes` · 土豆姐)** — built from her [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 engineering principles & skills and her X (`@potetotes`) autonomous Bot prompt architecture.
+- **Methodology Author**: **poteto (Lauren Tan / [`@poteto`](https://x.com/poteto) · 土豆姐)** — built from her [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 engineering principles & skills and her X (`@poteto`) autonomous Bot prompt architecture.
 - **Headless & Universal**: Zero custom UI (`views`/`slots`) and zero bespoke external MCP servers (`mcp.json`/`process.run`). Runs entirely inside the resident Kettu VM sandbox to optimize any user Bot, Task, or Routine out of the box.
 
 ## Key Capabilities
 
 - 30-second sliding-window loop breaker using O(1) strided tool-call signatures (`toolSignature`) without false-positiving on normal ranged reads, multi-hunk edits, or search tools.
 - Always hard-denies shell commands leaking raw API credentials or PEM private keys, and intercepts destructive Git/filesystem commands (`rm -rf /`, `git reset --hard`, `git push --force`).
-- Protects test suites from tampering during `[verify]` / verification-only sessions and runs a single-pass pre-compiled DFA linter (`compilePolicy`) for banned models, reasoning efforts, and flags.
+- Protects test suites during `[verify]` sessions, offers an opt-in Shift-Left suppression guard (`guardSuppressions` for `@ts-ignore`/`eslint-disable`/`.skip`), and runs a single-pass policy DFA (`compilePolicy`).
 
 ## Least-Privilege Surface
 
@@ -29,6 +29,7 @@ Implements **poteto (Lily Scott / `@potetotes` · 土豆姐)**'s `pstack` **`Enc
 - **`blockDestructive`** (Guard destructive Git & filesystem commands, default `true`): Catch rm -rf /, git reset --hard, git clean -f, and git push --force.
 - **`blockSecrets`** (Block inline API keys & private keys in commands, default `true`): Deny commands exposing raw API tokens (sk-, ghp_, AKIA...) or PEM private keys.
 - **`protectTests`** (Protect test files across all target sessions, default `false`): Verify-only ([verify] / 仅验证) sessions always protect tests; turn on to protect tests everywhere.
+- **`guardSuppressions`** (Guard lint/type suppressions & .skip injections (Shift Left), default `false`): Flag shell writes injecting @ts-ignore, eslint-disable, # noqa, or test.skip.
 - **`bannedModels`** (Banned models (comma-separated), default `""`): Optional retired or disallowed model identifiers.
 - **`bannedEfforts`** (Banned reasoning efforts (comma-separated), default `"max, ultra"`): Disallowed high-burn effort tiers for routine Bot runs.
 - **`bannedRules`** (Banned phrases / directives (comma-separated), default `""`): Optional forbidden command flags or phrases.

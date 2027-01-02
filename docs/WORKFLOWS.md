@@ -1,6 +1,6 @@
 # Workflow guide · 0.8.2
 
-Open **Plan** in the Orca BotStack sidebar (`@botstack/orca` v0.8.2), or install the headless **`botstack-pstack-router`** module in Kettu (`@botstack/kettu` v1.0.0 — see [`packages/kettu/README.md`](../packages/kettu/README.md)). The workflow tools and [delivery checks](DELIVERY.md) work locally. They do not start agents, change providers or publish results.
+Open **Plan** in the Orca BotStack sidebar (`@botstack/orca` v0.8.2), or install the headless **`botstack-pstack-router`** module in Kettu (`@botstack/kettu` v1.1.0 — see [`packages/kettu/README.md`](../packages/kettu/README.md)). The workflow tools and [delivery checks](DELIVERY.md) work locally. They do not start agents, change providers or publish results.
 
 See [Adoption and quality](ADOPTION.md) for measured usage, role kits, percentile checks and offline replay, and [Project memory](MEMORY.md) for Hindsight-backed `project_context` retrieval.
 
@@ -13,9 +13,9 @@ See [Adoption and quality](ADOPTION.md) for measured usage, role kits, percentil
 
 **Rollback.** Preview **Detach MCP** before removing or moving the installed Orca plugin. Restore only the skills and switches you changed. A direct attachment uses the current local path to `packages/orca/src/mcp.ts` (or packed standalone `src/mcp.ts`) and requires Node 24+ on the agent PATH. Reattach after a versioned install changes that path. Detach refuses another server's command. The `full`, `coordination` and `publishing` profiles expose local inbox/fleet metadata independently of the host inheritance switch; use them only on trusted bots. `verification` and `evidence` never expose `project_context`.
 
-## Kettu modular headless optimization (`@botstack/kettu` 1.0.0)
+## Kettu modular headless optimization (`@botstack/kettu` 1.1.0)
 
-In Kettu (`packages/kettu`), studio-specific workflows and custom UI pages are replaced by **5 bot-agnostic, on-demand installable headless Bot optimization plugins** (`pstack-router`, `context-guard`, `execution-guard`, `prose-diet`, `empirical-verify`) rooted directly in **poteto (`@potetotes` · 土豆姐)**'s `pstack` 24 principles and X Bot prompts. `pstack-router` runs the same 14 bilingual playbooks below in-memory inside Kettu's JS sandbox on `session.beforeSend` (`<=240 B` lean or `<=384 B` standard) and exposes `pstack_route` / `reframe_and_sharpen` with zero external MCP setup.
+In Kettu (`packages/kettu`), studio-specific workflows and custom UI pages are replaced by **5 bot-agnostic, on-demand installable headless Bot optimization plugins** (`pstack-router`, `context-guard`, `execution-guard`, `prose-diet`, `empirical-verify`) rooted directly in **poteto (Lauren Tan / `@poteto` · 土豆姐)**'s `pstack` 24 principles and X Bot prompts (through Dec 28, 2026). `pstack-router` runs 20 bilingual playbooks (the 14 core playbooks below plus `intent-alignment`, `shift-left`, `formal-statechart`, `hillclimb`, `max-entropy-prototype`, and `code-archaeology`) in-memory inside Kettu's JS sandbox on `session.beforeSend` (`<=240 B` lean or `<=384 B` standard) and exposes `pstack_route`, 5-mode `reframe_and_sharpen`, `evaluate_project_goals`, and `coordinate_work` with zero external MCP setup.
 
 ## Route and sharpen
 

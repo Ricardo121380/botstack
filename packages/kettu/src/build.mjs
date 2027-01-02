@@ -441,7 +441,8 @@ export function renderReadme(mod, lang) {
   const doc = mod.readme?.[lang]
   if (!doc) throw new Error(`${mod.id}: missing readme.${lang} metadata in catalog.mjs`)
 
-  const lines = [`# ${title} (\`${mod.pluginName}\` v${VERSION})`, '', `> ${summary}`, '']
+  const modVersion = 'version' in mod && typeof mod.version === 'string' ? mod.version : VERSION
+  const lines = [`# ${title} (\`${mod.pluginName}\` v${modVersion})`, '', `> ${summary}`, '']
 
   if (isZh) {
     lines.push(
@@ -449,7 +450,7 @@ export function renderReadme(mod, lang) {
       '',
       doc.lineage,
       '',
-      '- **原始灵感与方法论作者**：**土豆姐（`poteto` / Lily Scott / X `@potetotes`）** —— [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 条工程原则与技能库，以及她在 X 上公开分享的自治 Bot 提示词与上下文治理体系。',
+      '- **原始灵感与方法论作者**：**土豆姐（Lauren Tan / [`@poteto`](https://x.com/poteto)，前 `@potetotes`）** —— [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 条工程原则与技能体系，以及她在 X 上公开分享的自治 Bot 提示词、上下文治理与 2026-12 三大决定级元技能实践。',
       '- **架构形态**：纯无界面（Headless，0 个 `views` / `slots`）、零外部定制 MCP（0 个 `mcp.json` / `process.run`），直接运行于 Kettu 常驻沙箱内存，即装即用优化任意用户自己的任何 Bot、工作流任务与定时例程。',
       '',
       '## 核心优化能力',
@@ -495,7 +496,7 @@ export function renderReadme(mod, lang) {
       '',
       doc.lineage,
       '',
-      "- **Methodology Author**: **poteto (Lily Scott / `@potetotes` · 土豆姐)** — built from her [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 engineering principles & skills and her X (`@potetotes`) autonomous Bot prompt architecture.",
+      "- **Methodology Author**: **poteto (Lauren Tan / [`@poteto`](https://x.com/poteto) · 土豆姐)** — built from her [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 engineering principles & skills and her X (`@poteto`) autonomous Bot prompt architecture.",
       '- **Headless & Universal**: Zero custom UI (`views`/`slots`) and zero bespoke external MCP servers (`mcp.json`/`process.run`). Runs entirely inside the resident Kettu VM sandbox to optimize any user Bot, Task, or Routine out of the box.',
       '',
       '## Key Capabilities',
@@ -605,7 +606,7 @@ export function renderModule(mod) {
     '// @ts-check',
     '/// <reference types="@kettuai/plugin-api" />',
     `// ${mod.displayName} (${mod.pluginName} v${modVersion})`,
-    "// Lineage: poteto (Lily Scott / @potetotes · 土豆姐)'s pstack & X Bot prompt architecture.",
+    "// Lineage: poteto (Lauren Tan / @poteto · 土豆姐)'s pstack & X Bot prompt architecture.",
     '// Headless Kettu Bot optimization module — zero custom UI, zero external MCP, pure sandbox ES2022.',
     '',
     ';(function () {',

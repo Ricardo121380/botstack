@@ -1,12 +1,12 @@
-# BotStack · 上下文与短交接护栏 (`botstack-context-guard` v1.0.0)
+# BotStack · 上下文与短交接护栏 (`botstack-context-guard` v1.1.0)
 
 > 基于土豆姐 poteto/pstack 与 X 提示词的上下文护栏
 
 ## 方法论溯源与致敬（Origins & Lineage）
 
-源自**土豆姐（`poteto` / Lily Scott / X `@potetotes`）**的 `pstack` **`Guard the Context Window`** 原则，以及她在 X 上公开分享的单前台 **`ketchup` 决策简报**与 **`<=1,600 B` 增量短交接（Delta Handoff）**提示词。
+源自**土豆姐（Lauren Tan / `@poteto`，前 `@potetotes`）**的 `pstack` **`Guard the Context Window`**、`/ketchup`、`/bro`、`session-pickup` 与 `pause-safely` 机制，以及她在 X 上公开分享的单前台决策简报与 **`<=1,600 B` 增量短交接**提示词。
 
-- **原始灵感与方法论作者**：**土豆姐（`poteto` / Lily Scott / X `@potetotes`）** —— [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 条工程原则与技能库，以及她在 X 上公开分享的自治 Bot 提示词与上下文治理体系。
+- **原始灵感与方法论作者**：**土豆姐（Lauren Tan / [`@poteto`](https://x.com/poteto)，前 `@potetotes`）** —— [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 条工程原则与技能体系，以及她在 X 上公开分享的自治 Bot 提示词、上下文治理与 2026-12 三大决定级元技能实践。
 - **架构形态**：纯无界面（Headless，0 个 `views` / `slots`）、零外部定制 MCP（0 个 `mcp.json` / `process.run`），直接运行于 Kettu 常驻沙箱内存，即装即用优化任意用户自己的任何 Bot、工作流任务与定时例程。
 
 ## 核心优化能力

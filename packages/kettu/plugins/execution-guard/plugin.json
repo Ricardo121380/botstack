@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
   "name": "botstack-execution-guard",
   "displayName": "BotStack · Execution & Policy Guard",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Loop, secret & policy guard (poteto pstack & X)",
   "repository": "https://github.com/Ricardo121380/botstack",
   "license": "MIT",
@@ -169,6 +169,19 @@
           }
         },
         {
+          "key": "guardSuppressions",
+          "type": "boolean",
+          "default": false,
+          "title": {
+            "en": "Guard lint/type suppressions & .skip injections (Shift Left)",
+            "zh-CN": "拦截命令行注入 lint/type 抑制符与 .skip（Shift Left）"
+          },
+          "description": {
+            "en": "Flag shell writes injecting @ts-ignore, eslint-disable, # noqa, or test.skip.",
+            "zh-CN": "开启后拦截通过命令行写入 @ts-ignore、eslint-disable、# noqa 或 test.skip 的绕过行为。"
+          }
+        },
+        {
           "key": "bannedModels",
           "type": "string",
           "default": "",
@@ -227,8 +240,12 @@
           "description": "Lint text or command against the pre-compiled policy DFA."
         },
         {
+          "name": "inspectSuppression",
+          "description": "Check a shell command for @ts-ignore, eslint-disable, or test.skip injection."
+        },
+        {
           "name": "guardStats",
-          "description": "Return loop, destructive, secret, test-tamper, and policy hit counters."
+          "description": "Return loop, destructive, secret, test-tamper, suppression, and policy hit counters."
         },
         {
           "name": "lineage",

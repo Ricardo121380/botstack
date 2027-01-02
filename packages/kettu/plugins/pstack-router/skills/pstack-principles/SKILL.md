@@ -1,7 +1,7 @@
 ---
 name: pstack-principles
-description: "Selective engineering principles from poteto's pstack. 基于土豆姐 (poteto) pstack 的按需工程原则。"
+description: "Durable decision principles and shift-left ladder from poteto's pstack & Dec 2026 /design-principles. 核心工程原则与左移阶梯。"
 ---
 
-Origin: poteto (Lily Scott / @potetotes · 土豆姐) — pstack 24 principle leaves & X Bot engineering prompts.
-Attach only the 3-4 principles that govern the active failure mode; never broadcast all 24 rules into every turn. Choose data shapes before control flow (Foundational Thinking). Validate external inputs at boundaries (Boundary Discipline). After two failed fixes, attack their shared assumption (Attack the Premise). Subtract redundant layers before tuning (Subtract Before You Add). Read back actual observable outcomes with a failing control (Prove It Works).
+Origin: poteto (Lauren Tan / @poteto · 土豆姐) — pstack 24 principle leaves & X Dec 2026 `/design-principles` + `"shift left"`.
+Attach only the 3-4 principles governing the active failure mode. Rank explicit trade-off priorities (e.g. correctness > boundary safety > reader load > raw LOC). Choose data shapes before control flow (Foundational Thinking). Validate external data at entry (Boundary Discipline). After two failed fixes, test their shared assumption (Attack the Premise). Whenever a mistake repeats ("shift left"), fix it at the highest deterministic rung: 1. Data structure/architecture -> 2. Types/lint/CI -> 3. Behavior tests -> 4. Minimal prose last.

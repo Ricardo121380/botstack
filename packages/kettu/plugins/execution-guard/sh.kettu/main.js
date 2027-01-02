@@ -1,26 +1,27 @@
 // @ts-check
 /// <reference types="@kettuai/plugin-api" />
-// BotStack · Execution & Policy Guard (botstack-execution-guard v1.0.0)
-// Lineage: poteto (Lily Scott / @potetotes · 土豆姐)'s pstack & X Bot prompt architecture.
+// BotStack · Execution & Policy Guard (botstack-execution-guard v1.1.0)
+// Lineage: poteto (Lauren Tan / @poteto · 土豆姐)'s pstack & X Bot prompt architecture.
 // Headless Kettu Bot optimization module — zero custom UI, zero external MCP, pure sandbox ES2022.
 
 ;(function () {
   'use strict'
 
   const POTETO_LINEAGE = Object.freeze({
-    author: 'poteto (Lily Scott / @potetotes · 土豆姐)',
-    methodology: 'pstack 24 engineering principles + X (@potetotes) Bot prompt architecture',
+    author: 'poteto (Lauren Tan / @poteto · 土豆姐)',
+    methodology:
+      'pstack 24 engineering principles + Dec 2026 3 elemental meta-skills + X (@poteto) Bot prompt architecture',
     pillars: Object.freeze({
       'pstack-router':
-        'cursor/plugins/pstack (24 principle leaves, selective mode playbooks, reframe-and-sharpen)',
+        'cursor/plugins/pstack (24 principle leaves, 20 playbooks, full /reframe & /sharpen, /in-your-own-words, /swarm coordinate_work) + X (@poteto) Dec 2026 /design-principles & /project-goals',
       'context-guard':
-        'pstack Guard the Context Window + X (@potetotes) single-front-desk ketchup brief & <=1,600B delta handoffs',
+        'pstack Guard the Context Window + X (@poteto) single-front-desk ketchup / bro catch-up brief, session-pickup & <=1,600B delta handoffs',
       'execution-guard':
-        'pstack Encode Lessons in Structure, Boundary Discipline, Separate Before Serializing Shared State + poteto/noodle',
+        'pstack Encode Lessons in Structure, Boundary Discipline, Separate Before Serializing Shared State + X (@poteto) "shift left" & /correct 4-rung enforcement',
       'prose-diet':
-        'pstack no-prose ablation skill + poteto/brainmaxxing (reflect capture vs meditate pruning, 32 KiB prose budget)',
+        'pstack no-prose ablation, /no-comments (Comment Sicko), /unslop + poteto/brainmaxxing (reflect capture vs meditate pruning, 32 KiB prose budget)',
       'empirical-verify':
-        'pstack Prove It Works, Explain the Number, benchmark-checklist + poteto/verification-skill-example (negative controls & fixed-horizon p95)',
+        'pstack Prove It Works, Explain the Number, benchmark-checklist, /statechart + X (@poteto) Dec 2026 /empirical-research & poteto/verification-skill-example',
     }),
   })
 
@@ -646,6 +647,20 @@
     lastSigOut = out
     return out
   }
+  const SUPPRESSION_INJECT_RE =
+    /(?:@ts-ignore\b|@ts-nocheck\b|eslint-disable(?:-next-line|-line)?\b|biome-ignore\b|#\s*(?:type:\s*ignore|noqa)\b|#\[allow\(|\/\/\s*nolint\b|\b(?:it|test|describe)\.skip\s*\()/i
+
+  /**
+   * Detects shell commands injecting lint/type suppressions or `.skip(` test bypasses (poteto's Shift Left).
+   * Only checks mutating shell commands (`>`, `>>`, `tee`, `sed -i`, `perl -pi`, `cat <<`) to avoid flagging grep/search.
+   * @param {string} cmd
+   * @returns {string | null}
+   */
+  function inspectSuppressionWrite(cmd) {
+    if (!cmd || !SHELL_WRITE_RE.test(cmd)) return null
+    const m = SUPPRESSION_INJECT_RE.exec(cmd)
+    return m ? m[0] : null
+  }
 
 
   /** @type {Map<string, { sig: string, tool: string, kind: string, cmd: string, pathsKey: string, count: number, at: number }>} */
@@ -660,6 +675,7 @@
     destructive: 0,
     secrets: 0,
     testTamper: 0,
+    suppressions: 0,
     policy: 0,
   }
 
@@ -692,6 +708,7 @@
       blockDestructive,
       blockSecrets,
       protectTests,
+      guardSuppressions,
       bannedModels,
       bannedEfforts,
       bannedRules,
@@ -703,6 +720,7 @@
       kettu.call('settings.get', 'blockDestructive'),
       kettu.call('settings.get', 'blockSecrets'),
       kettu.call('settings.get', 'protectTests'),
+      kettu.call('settings.get', 'guardSuppressions'),
       kettu.call('settings.get', 'bannedModels'),
       kettu.call('settings.get', 'bannedEfforts'),
       kettu.call('settings.get', 'bannedRules'),
@@ -720,6 +738,7 @@
       blockDestructive: blockDestructive !== false,
       blockSecrets: blockSecrets !== false,
       protectTests: protectTests === true,
+      guardSuppressions: guardSuppressions === true,
       strictMode: strictMode === true,
       policy,
     }
@@ -830,6 +849,21 @@
       }
     }
 
+    // 3b. Opt-in Shift-Left lint/type suppression & test.skip injection guard
+    if (cfg.guardSuppressions && cmd) {
+      const supHit = inspectSuppressionWrite(cmd)
+      if (supHit) {
+        if (shouldCount) stats.suppressions++
+        return {
+          hardDeny: cfg.strictMode,
+          reason:
+            '[BotStack · Shift Left] Shell write injecting "' +
+            supHit +
+            '" detected. Fix the underlying type/lint/test invariant instead of suppressing it.',
+        }
+      }
+    }
+
     // 4. Pre-compiled Policy DFA check (command + active session model/effort)
     const sessionHeader =
       (session?.model ? '--model=' + session.model + '\n' : '') +
@@ -919,6 +953,10 @@
     const violations = lintWithCompiledPolicy(String(args?.text || ''), cfg.policy)
     return { ok: violations.length === 0, violations }
   }
+
+  exports.inspectSuppression = (/** @type {{ command: string }} */ args) => ({
+    match: inspectSuppressionWrite(String(args?.command || '')),
+  })
 
   exports.guardStats = () => ({ ...stats })
 

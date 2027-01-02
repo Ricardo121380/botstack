@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
   "name": "botstack",
   "displayName": "BotStack Suite (poteto / pstack Edition)",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "All 5 headless Bot modules (poteto pstack & X)",
   "repository": "https://github.com/Ricardo121380/botstack",
   "license": "MIT",

@@ -1,26 +1,27 @@
 // @ts-check
 /// <reference types="@kettuai/plugin-api" />
-// BotStack · Empirical Verify & p95 Gate (botstack-empirical-verify v1.0.0)
-// Lineage: poteto (Lily Scott / @potetotes · 土豆姐)'s pstack & X Bot prompt architecture.
+// BotStack · Empirical Verify & p95 Gate (botstack-empirical-verify v1.1.0)
+// Lineage: poteto (Lauren Tan / @poteto · 土豆姐)'s pstack & X Bot prompt architecture.
 // Headless Kettu Bot optimization module — zero custom UI, zero external MCP, pure sandbox ES2022.
 
 ;(function () {
   'use strict'
 
   const POTETO_LINEAGE = Object.freeze({
-    author: 'poteto (Lily Scott / @potetotes · 土豆姐)',
-    methodology: 'pstack 24 engineering principles + X (@potetotes) Bot prompt architecture',
+    author: 'poteto (Lauren Tan / @poteto · 土豆姐)',
+    methodology:
+      'pstack 24 engineering principles + Dec 2026 3 elemental meta-skills + X (@poteto) Bot prompt architecture',
     pillars: Object.freeze({
       'pstack-router':
-        'cursor/plugins/pstack (24 principle leaves, selective mode playbooks, reframe-and-sharpen)',
+        'cursor/plugins/pstack (24 principle leaves, 20 playbooks, full /reframe & /sharpen, /in-your-own-words, /swarm coordinate_work) + X (@poteto) Dec 2026 /design-principles & /project-goals',
       'context-guard':
-        'pstack Guard the Context Window + X (@potetotes) single-front-desk ketchup brief & <=1,600B delta handoffs',
+        'pstack Guard the Context Window + X (@poteto) single-front-desk ketchup / bro catch-up brief, session-pickup & <=1,600B delta handoffs',
       'execution-guard':
-        'pstack Encode Lessons in Structure, Boundary Discipline, Separate Before Serializing Shared State + poteto/noodle',
+        'pstack Encode Lessons in Structure, Boundary Discipline, Separate Before Serializing Shared State + X (@poteto) "shift left" & /correct 4-rung enforcement',
       'prose-diet':
-        'pstack no-prose ablation skill + poteto/brainmaxxing (reflect capture vs meditate pruning, 32 KiB prose budget)',
+        'pstack no-prose ablation, /no-comments (Comment Sicko), /unslop + poteto/brainmaxxing (reflect capture vs meditate pruning, 32 KiB prose budget)',
       'empirical-verify':
-        'pstack Prove It Works, Explain the Number, benchmark-checklist + poteto/verification-skill-example (negative controls & fixed-horizon p95)',
+        'pstack Prove It Works, Explain the Number, benchmark-checklist, /statechart + X (@poteto) Dec 2026 /empirical-research & poteto/verification-skill-example',
     }),
   })
 
@@ -428,7 +429,192 @@
   }
 
   const VERIFY_TURN_TRIGGER_RE =
-    /\b(?:benchmark|p95|release|sign[ -]?off|verify|acceptance|blind review|evaluation|eval)\b|验收|发版|盲审|盲评|性能测试|压测|基准测试/i
+    /\b(?:benchmark|p95|release|sign[ -]?off|verify|acceptance|blind review|evaluation|eval|statechart|bug[ -]duty)\b|验收|发版|盲审|盲评|性能测试|压测|基准测试|状态机验证/i
+
+  const MERMAID_SAFE_ID_RE = /^[A-Za-z_][A-Za-z0-9_]*$/
+
+  /**
+   * Deterministic finite-state-machine verifier & Mermaid `stateDiagram-v2` compiler (poteto's `/statechart`).
+   * Checks reachability from `initial`, deadlock / livelock traps unable to reach `terminal` states,
+   * nondeterministic duplicate transitions, invariant violations, and emits shortest counterexample traces.
+   * @param {{
+   *   name?: string,
+   *   initial: string,
+   *   terminal?: string[],
+   *   transitions: Array<{ from: string, event: string, to: string, guard?: string }>,
+   *   forbiddenStates?: string[]
+   * }} model
+   */
+  function auditStatechart(model) {
+    if (!model || typeof model !== 'object' || Array.isArray(model)) {
+      throw new Error('Provide a statechart model object')
+    }
+    const initial = typeof model.initial === 'string' ? model.initial.trim() : ''
+    if (!initial || initial.length > 80) throw new Error('Provide initial state name (1-80 chars)')
+    if (!Array.isArray(model.transitions) || model.transitions.length === 0 || model.transitions.length > 256) {
+      throw new Error('Provide 1-256 state transitions')
+    }
+    const terminalSet = new Set(
+      Array.isArray(model.terminal)
+        ? model.terminal.map((s) => String(s || '').trim()).filter(Boolean)
+        : [],
+    )
+    const forbiddenSet = new Set(
+      Array.isArray(model.forbiddenStates)
+        ? model.forbiddenStates.map((s) => String(s || '').trim()).filter(Boolean)
+        : [],
+    )
+
+    /** @type {Set<string>} */
+    const allStates = new Set([initial, ...terminalSet])
+    /** @type {Map<string, Array<{ event: string, to: string, guard: string }>>} */
+    const outgoing = new Map()
+    /** @type {Map<string, string[]>} */
+    const reverseAdj = new Map()
+    /** @type {Map<string, Set<string>>} */
+    const determinismCheck = new Map()
+    /** @type {string[]} */
+    const nondeterministic = []
+
+    for (let i = 0; i < model.transitions.length; i++) {
+      const t = model.transitions[i]
+      if (!t || typeof t !== 'object') throw new Error('Invalid transition at index ' + i)
+      const from = String(t.from || '').trim()
+      const to = String(t.to || '').trim()
+      const event = String(t.event || '').trim()
+      const guard = typeof t.guard === 'string' ? t.guard.trim() : ''
+      if (!from || !to || !event) {
+        throw new Error('Transition ' + i + ' requires non-empty from, event, and to')
+      }
+      allStates.add(from)
+      allStates.add(to)
+      let outList = outgoing.get(from)
+      if (!outList) {
+        outList = []
+        outgoing.set(from, outList)
+      }
+      outList.push({ event, to, guard })
+
+      let revList = reverseAdj.get(to)
+      if (!revList) {
+        revList = []
+        reverseAdj.set(to, revList)
+      }
+      revList.push(from)
+
+      const detKey = from + '\0' + event + '\0' + guard
+      let targets = determinismCheck.get(detKey)
+      if (!targets) {
+        targets = new Set()
+        determinismCheck.set(detKey, targets)
+      }
+      targets.add(to)
+      if (targets.size === 2) {
+        nondeterministic.push(from + ' --[' + event + (guard ? ' (' + guard + ')' : '') + ']--> ' + [...targets].join(' | '))
+      }
+    }
+
+    // 1. Forward BFS from initial to record shortest paths & reachability
+    /** @type {Map<string, string[]>} */
+    const shortestTrace = new Map([[initial, [initial]]])
+    const queue = [initial]
+    for (let q = 0; q < queue.length; q++) {
+      const cur = queue[q]
+      const trace = shortestTrace.get(cur) || [cur]
+      const edges = outgoing.get(cur) || []
+      for (let e = 0; e < edges.length; e++) {
+        const ed = edges[e]
+        if (!shortestTrace.has(ed.to)) {
+          shortestTrace.set(ed.to, [...trace, '--(' + ed.event + ')--> ' + ed.to])
+          queue.push(ed.to)
+        }
+      }
+    }
+
+    /** @type {string[]} */
+    const unreachableStates = []
+    for (const st of allStates) {
+      if (!shortestTrace.has(st)) unreachableStates.push(st)
+    }
+
+    // 2. Deadlock & livelock check (reverse BFS from terminal states when declared; otherwise sink non-terminal states)
+    /** @type {Set<string>} */
+    const canTerminate = new Set()
+    if (terminalSet.size > 0) {
+      const revQueue = [...terminalSet]
+      for (const t of revQueue) canTerminate.add(t)
+      for (let q = 0; q < revQueue.length; q++) {
+        const cur = revQueue[q]
+        const preds = reverseAdj.get(cur) || []
+        for (let p = 0; p < preds.length; p++) {
+          const pred = preds[p]
+          if (!canTerminate.has(pred)) {
+            canTerminate.add(pred)
+            revQueue.push(pred)
+          }
+        }
+      }
+    }
+
+    /** @type {Array<{ state: string, kind: 'deadlock' | 'livelock-trap' | 'forbidden-reached', shortestPath: string }>} */
+    const violations = []
+    for (const [st, trace] of shortestTrace.entries()) {
+      const pathStr = trace.join(' ')
+      if (forbiddenSet.has(st)) {
+        violations.push({ state: st, kind: 'forbidden-reached', shortestPath: pathStr })
+      }
+      if (terminalSet.has(st)) continue
+      const outEdges = outgoing.get(st) || []
+      if (outEdges.length === 0) {
+        violations.push({ state: st, kind: 'deadlock', shortestPath: pathStr })
+      } else if (terminalSet.size > 0 && !canTerminate.has(st)) {
+        violations.push({ state: st, kind: 'livelock-trap', shortestPath: pathStr })
+      }
+    }
+
+    // 3. Compile Mermaid stateDiagram-v2
+    /** @type {Map<string, string>} */
+    const idMap = new Map()
+    let aliasIdx = 0
+    const mermaidLines = ['stateDiagram-v2']
+    for (const st of allStates) {
+      if (MERMAID_SAFE_ID_RE.test(st)) {
+        idMap.set(st, st)
+      } else {
+        const alias = 'S' + ++aliasIdx
+        idMap.set(st, alias)
+        mermaidLines.push('  state "' + st.replace(/"/g, "'") + '" as ' + alias)
+      }
+    }
+    mermaidLines.push('  [*] --> ' + idMap.get(initial))
+    for (let i = 0; i < model.transitions.length; i++) {
+      const t = model.transitions[i]
+      const fId = idMap.get(String(t.from).trim())
+      const tId = idMap.get(String(t.to).trim())
+      const label = (String(t.event).trim() + (t.guard ? ' [' + String(t.guard).trim() + ']' : '')).replace(/:/g, ';')
+      mermaidLines.push('  ' + fId + ' --> ' + tId + ' : ' + label)
+    }
+    for (const term of terminalSet) {
+      if (idMap.has(term)) mermaidLines.push('  ' + idMap.get(term) + ' --> [*]')
+    }
+
+    const ok =
+      unreachableStates.length === 0 &&
+      nondeterministic.length === 0 &&
+      violations.length === 0
+    return {
+      origin: 'poteto/pstack (/statechart & /create-formal-verification-skill)',
+      name: model.name || 'state-machine',
+      ok,
+      verdict: ok ? 'sound' : 'counterexample-found',
+      stateCount: allStates.size,
+      transitionCount: model.transitions.length,
+      unreachableStates,
+      nondeterministic,
+      violations,
+      mermaid: mermaidLines.join('\n'),
+    }
+  }
 
 
   let verifyCalls = 0
@@ -513,9 +699,24 @@
     return out
   }
 
+  /** @param {unknown} raw @returns {any} */
+  function parseJsonObj(raw) {
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw
+    if (typeof raw !== 'string' || !raw.trim()) throw new Error('Expected a non-empty JSON object string')
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Expected a JSON object')
+    }
+    return parsed
+  }
+
   exports.check_judge_family = async (
     /** @type {{ authorModel: string, judgeModel: string }} */ args,
   ) => compareFamilies(args?.authorModel || '', args?.judgeModel || '')
+
+  exports.audit_statechart = async (
+    /** @type {{ modelJson: string | Record<string, any> }} */ args,
+  ) => auditStatechart(parseJsonObj(args?.modelJson))
 
   exports.verifyEvidence = async (/** @type {{ rows: unknown[], claim?: string }} */ args) => {
     const cfg = await syncSettings()
@@ -529,6 +730,9 @@
   exports.compareFamilies = async (
     /** @type {{ authorModel: string, judgeModel: string }} */ args,
   ) => compareFamilies(args?.authorModel || '', args?.judgeModel || '')
+
+  exports.auditStatechart = (/** @type {Record<string, any>} */ args) =>
+    auditStatechart(parseJsonObj(args?.modelJson ?? args))
 
   exports.lineage = () => ({
     module: 'botstack-empirical-verify',

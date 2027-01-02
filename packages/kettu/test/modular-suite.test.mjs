@@ -106,7 +106,8 @@ test('pstack-router works standalone: attaches lean/standard contracts, honors r
 
   // Lineage provide
   const lineage = await h.callAs({ publisher: null, name: 'peer', plugin: 'local:peer' }, 'lineage')
-  assert.match(lineage.author, /poteto.*土豆姐/)
+  assert.match(lineage.author, /Lauren Tan.*@poteto.*土豆姐/)
+  assert.doesNotMatch(lineage.author, /Lily Scott/i)
 
   // Trivial short chat is skipped in lean mode
   const trivial = await h.hook('session.beforeSend', {
@@ -171,7 +172,134 @@ test('pstack-router works standalone: attaches lean/standard contracts, honors r
     goal: 'Investigate primary sources on cache eviction regression',
   })
   assert.equal(sharpened.playbook, 'research')
+  assert.ok(sharpened.expertTerms.length >= 8)
+  assert.equal(sharpened.analogies.length, 2)
   assert.match(sharpened.prompt, /falsify your conclusion/)
+})
+
+test('v1.1.0 gap closures: Dec-28 3 meta-skills, 20 playbooks, 5-mode reframe, coordinate_work, code_comment_audit, guardSuppressions, and audit_statechart', async () => {
+  const router = loadPlugin(join(pluginsRoot, 'pstack-router'))
+  const exec = loadPlugin(join(pluginsRoot, 'execution-guard'), {
+    settings: { guardSuppressions: true, strictMode: true },
+  })
+  const prose = loadPlugin(join(pluginsRoot, 'prose-diet'))
+  const verify = loadPlugin(join(pluginsRoot, 'empirical-verify'))
+
+  // 1. New playbooks & automatic READ-ONLY locking on /in-your-own-words and /how
+  const intentTurn = await router.hook('session.beforeSend', {
+    sessionId: 'int-1',
+    session: { id: 'int-1', origin: 'bot_main' },
+    text: '/in-your-own-words restate my goals for the billing webhook refactor',
+  })
+  assert.equal(intentTurn.attach[0].title, 'pstack · intent-alignment')
+  assert.match(intentTurn.attach[0].text, /READ-ONLY/)
+
+  assert.equal((await router.tool('pstack_route', { goal: 'shift left this recurring null error' })).playbook, 'shift-left')
+  assert.equal((await router.tool('pstack_route', { goal: 'Run a hillclimb loop on parser throughput' })).playbook, 'hillclimb')
+  assert.equal((await router.tool('pstack_route', { goal: 'Embrace the slop: build 5 rough prototypes' })).playbook, 'max-entropy-prototype')
+  assert.equal((await router.tool('pstack_route', { goal: '/how does the retry queue work and blast-radius' })).playbook, 'code-archaeology')
+  assert.equal((await router.tool('pstack_route', { goal: 'Model retry races with /statechart and TLA+' })).playbook, 'formal-statechart')
+
+  // 2. 5-mode reframe_and_sharpen (delusional-100x & max-entropy)
+  const d100 = await router.tool('reframe_and_sharpen', {
+    goal: 'Speed up bundle serialization',
+    mode: 'delusional-100x',
+  })
+  assert.equal(d100.mode, 'delusional-100x')
+  assert.match(d100.prompt, /100x Stretch Target.*existing tests as read-only/)
+
+  const maxEnt = await router.tool('reframe_and_sharpen', {
+    goal: 'Design an onboarding command palette UI',
+    mode: 'max-entropy',
+  })
+  assert.equal(maxEnt.mode, 'max-entropy')
+  assert.match(maxEnt.prompt, /10 most common cliché approaches/)
+  assert.ok(maxEnt.expertTerms.some((e) => e.term === 'optimistic UI' || e.term === 'perceived latency'))
+
+  // 3. Dec 28, 2026 /project-goals & /design-principles validator
+  const readyGoals = await router.tool('evaluate_project_goals', {
+    specJson: JSON.stringify({
+      projectGoal: 'Keep Kettu Bot suite headless and >100x faster',
+      designPrinciples: ['correctness > latency', 'zero-UI > convenience'],
+      subsystems: [
+        { name: 'router', metric: 'p95 latency', target: '<= 0.3 ms', probe: 'npm run bench' },
+        { name: 'guards', metric: 'secret leaks', target: '0 leaks', probe: 'npm test' },
+      ],
+      proposal: 'Add statechart model checker',
+    }),
+  })
+  assert.equal(readyGoals.ok, true)
+  assert.equal(readyGoals.verdict, 'autonomous-ready')
+  assert.ok(readyGoals.contractBytes <= 384)
+
+  // 4. Sandbox coordinate_work (/swarm)
+  const plan = await router.tool('coordinate_work', {
+    planJson: JSON.stringify({
+      goal: 'Ship modular Bot optimization',
+      judge: 'gemini-2.5-pro',
+      shards: [
+        { id: 'core', task: 'Edit router', scope: 'src/router', model: 'claude-sonnet' },
+        { id: 'sub', task: 'Edit nested router', scope: 'src/router/sub', model: 'claude-sonnet' },
+        { id: 'docs', task: 'Update docs', scope: 'docs', model: 'claude-sonnet' },
+      ],
+    }),
+  })
+  assert.deepEqual(plan.waves, [['core', 'docs'], ['sub']])
+  assert.equal(plan.writeConflictsSeparated.length, 1)
+  assert.equal(plan.judgeWarnings.length, 0)
+
+  // 5. Execution-guard opt-in Shift-Left suppression guard
+  const supDenied = await exec.hook('session.beforeTool', {
+    sessionId: 'sup-1',
+    session: { id: 'sup-1', origin: 'bot_work' },
+    request: {
+      tool: 'bash',
+      kind: 'execute',
+      command: 'echo "// @ts-ignore" >> src/index.ts',
+      paths: [],
+    },
+  })
+  assert.ok(supDenied?.deny)
+  assert.match(supDenied.deny, /Shift Left.*@ts-ignore/)
+
+  // 6. Prose-diet code_comment_audit (/no-comments + /unslop)
+  const commentReport = await prose.tool('code_comment_audit', {
+    name: 'src/worker.ts',
+    text: [
+      '/** @param {string} id - preserved JSDoc */',
+      '// Safety: hardware register requires 4-byte alignment invariant',
+      '// Temporary workaround hack until backend fixes race',
+      '// @ts-ignore',
+      '// const oldVal = computeLegacy();',
+      '// It is important to note this leverages seamless integration.',
+    ].join('\n'),
+  })
+  assert.equal(commentReport.clean, false)
+  assert.equal(commentReport.counts.preservedDoc, 2)
+  assert.equal(commentReport.counts.workaround, 1)
+  assert.equal(commentReport.counts.suppression, 1)
+  assert.equal(commentReport.counts.deadCode, 1)
+  assert.equal(commentReport.counts.aiSlop, 1)
+
+  // 7. Empirical-verify audit_statechart (/statechart)
+  const chart = await verify.tool('audit_statechart', {
+    modelJson: JSON.stringify({
+      name: 'payment-retry',
+      initial: 'Idle',
+      terminal: ['Settled'],
+      transitions: [
+        { from: 'Idle', event: 'submit', to: 'Retrying' },
+        { from: 'Retrying', event: 'timeout', to: 'StuckLoop' },
+        { from: 'StuckLoop', event: 'retry', to: 'Retrying' },
+        { from: 'Orphan', event: 'finish', to: 'Settled' },
+      ],
+    }),
+  })
+  assert.equal(chart.ok, false)
+  assert.equal(chart.verdict, 'counterexample-found')
+  assert.deepEqual(chart.unreachableStates, ['Settled', 'Orphan'])
+  assert.ok(chart.violations.some((v) => v.kind === 'livelock-trap' && v.state === 'Retrying'))
+  assert.match(chart.mermaid, /^stateDiagram-v2\n/)
 })
 
 test('context-guard works standalone: tracks prepare/handoff/cliff pressure, attaches ketchup briefs, and guards PNG/image/dispatch bloat', async () => {
@@ -563,12 +691,16 @@ test('all 6 plugins satisfy Kettu marketplace_check rules: <=60-col descriptions
     assert.ok(readmeEn.trim().length > 400 && readmeEn.trim().length <= 4000)
     assert.ok(readmeZh.trim().length > 300 && readmeZh.trim().length <= 4000)
     assert.match(readmeEn, /poteto/i)
+    assert.match(readmeEn, /Lauren Tan/)
     assert.match(readmeEn, /pstack/i)
-    assert.match(readmeEn, /@potetotes/)
+    assert.match(readmeEn, /@poteto\b/)
+    assert.doesNotMatch(readmeEn, /Lily Scott/i)
     assert.match(readmeZh, /土豆姐/)
+    assert.match(readmeZh, /Lauren Tan/)
     assert.match(readmeZh, /poteto/i)
     assert.match(readmeZh, /pstack/i)
-    assert.match(readmeZh, /@potetotes/)
+    assert.match(readmeZh, /@poteto\b/)
+    assert.doesNotMatch(readmeZh, /Lily Scott/i)
 
     for (const pat of kettuSecretPatterns) {
       assert.doesNotMatch(readmeEn, pat, `${mod.id}/README.md matched secret scanner`)

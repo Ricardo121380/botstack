@@ -1,26 +1,26 @@
-# BotStack · 实证验收与 p95 性能门禁 (`botstack-empirical-verify` v1.0.0)
+# BotStack · 实证验收与 p95 性能门禁 (`botstack-empirical-verify` v1.1.0)
 
 > 基于土豆姐 poteto/pstack 与 X 提示词的实证与 p95 门禁
 
 ## 方法论溯源与致敬（Origins & Lineage）
 
-源自**土豆姐（`poteto` / Lily Scott / X `@potetotes`）**的 `pstack` **`Prove It Works`**、**`Explain the Number`**、**`benchmark-checklist`**、[`poteto/verification-skill-example`](https://github.com/poteto/verification-skill-example) 及她在 X 上的反幻觉实证验收提示词。
+源自**土豆姐（Lauren Tan / `@poteto`，前 `@potetotes`）**的 `pstack` **`Prove It Works`**、**`Explain the Number`**、**`benchmark-checklist`**、**`/statechart`**、[`poteto/verification-skill-example`](https://github.com/poteto/verification-skill-example) 以及她 2026-12 在 X 上提出的 **`/empirical-research`** 决定级元技能。
 
-- **原始灵感与方法论作者**：**土豆姐（`poteto` / Lily Scott / X `@potetotes`）** —— [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 条工程原则与技能库，以及她在 X 上公开分享的自治 Bot 提示词与上下文治理体系。
+- **原始灵感与方法论作者**：**土豆姐（Lauren Tan / [`@poteto`](https://x.com/poteto)，前 `@potetotes`）** —— [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 条工程原则与技能体系，以及她在 X 上公开分享的自治 Bot 提示词、上下文治理与 2026-12 三大决定级元技能实践。
 - **架构形态**：纯无界面（Headless，0 个 `views` / `slots`）、零外部定制 MCP（0 个 `mcp.json` / `process.run`），直接运行于 Kettu 常驻沙箱内存，即装即用优化任意用户自己的任何 Bot、工作流任务与定时例程。
 
 ## 核心优化能力
 
 - `verify_empirically` 严格区分编译、单测、冒烟、集成与生产证据，校验测试摘要未遭篡改，并强制要求 `smoke` 及以上级别提供显式失败负对照（`fail -> fix -> pass`）。
 - `check_benchmark` 执行固定样本量（单臂 `>=20`）最近秩 `p95` 配对基准门禁，将 `null` 记为失败而非 `0 ms`，硬性拒绝在样本未跑满时依据局部 `p95` 提前下结论。
-- `check_judge_family` 校验作者模型与盲审裁判模型是否属于不同模型家族，消除同源模型自评偏差。
+- 新增 `audit_statechart`（落地 `/statechart` 状态机可达性、死锁/活锁最短反例路径检查与 Mermaid `stateDiagram-v2` 编译），并配合 `check_judge_family` 保障异族盲审独立性。
 
 ## 权限、钩子与能力清单
 
 - **申请权限**：`tools`, `prompt.attach`, `sessions.summary`
 - **监听生命周期钩子**：`session.beforeSend`
-- **沙箱原生工具**：`verify_empirically`, `check_benchmark`, `check_judge_family`
-- **随包便携技能 (`SKILL.md`)**：`empirical-verify`
+- **沙箱原生工具**：`verify_empirically`, `check_benchmark`, `check_judge_family`, `audit_statechart`
+- **随包便携技能 (`SKILL.md`)**：`empirical-verify`, `empirical-research`
 
 ## 可配置设置项（Kettu 原生插件卡片）
 

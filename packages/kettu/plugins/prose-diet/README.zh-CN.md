@@ -1,26 +1,26 @@
-# BotStack · 提示词与记忆瘦身 (No-Prose) (`botstack-prose-diet` v1.0.0)
+# BotStack · 提示词与记忆瘦身 (No-Prose) (`botstack-prose-diet` v1.1.0)
 
 > 基于土豆姐 poteto/pstack 与 X 提示词的记忆瘦身审计
 
 ## 方法论溯源与致敬（Origins & Lineage）
 
-承袭自**土豆姐（`poteto` / Lily Scott / X `@potetotes`）**的 `pstack` **`no-prose`** 提示词消融技能、[`poteto/brainmaxxing`](https://github.com/poteto/brainmaxxing)（`reflect` 捕获与 `meditate` 修剪分离）及她在 X 上的 Bot 记忆治理提示词。
+承袭自**土豆姐（Lauren Tan / `@poteto`，前 `@potetotes`）**的 `pstack` **`no-prose`**、**`/no-comments`**（`Comment Sicko`）与 **`/unslop`** 技能、[`poteto/brainmaxxing`](https://github.com/poteto/brainmaxxing)（`reflect` 捕获与 `meditate` 修剪分离）以及她 2026-12 在 X 上的四步非结构化文本清债提示词。
 
-- **原始灵感与方法论作者**：**土豆姐（`poteto` / Lily Scott / X `@potetotes`）** —— [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 条工程原则与技能库，以及她在 X 上公开分享的自治 Bot 提示词与上下文治理体系。
+- **原始灵感与方法论作者**：**土豆姐（Lauren Tan / [`@poteto`](https://x.com/poteto)，前 `@potetotes`）** —— [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 24 条工程原则与技能体系，以及她在 X 上公开分享的自治 Bot 提示词、上下文治理与 2026-12 三大决定级元技能实践。
 - **架构形态**：纯无界面（Headless，0 个 `views` / `slots`）、零外部定制 MCP（0 个 `mcp.json` / `process.run`），直接运行于 Kettu 常驻沙箱内存，即装即用优化任意用户自己的任何 Bot、工作流任务与定时例程。
 
 ## 核心优化能力
 
-- 内置零外部 MCP 的沙箱工具 `prose_diet_audit`，对 `SOUL.md`、`MEMORY.md`、`ROLE.md`、`AGENTS.md` 执行 32 KiB UTF-8 字节预算与健康度评分审计。
-- 快速识别重复规则、`MUST` vs `NEVER` 极性冲突、过期 `until YYYY-MM-DD` 临时条款、本机私有死路径，以及应迁入确定性护栏的机械规则。
+- 内置零外部 MCP 的沙箱工具 `prose_diet_audit`，对 `SOUL.md`、`MEMORY.md`、`ROLE.md`、`AGENTS.md` 执行 32 KiB UTF-8 预算、重复/冲突指令、过期条款与可机械化规则审计。
+- 新增 `code_comment_audit`（落地 `/no-comments` 与 `/unslop`），精准扫描传染性 workaround 借口注释、`@ts-ignore`/`eslint-disable` 抑制符、注释掉的死代码与 AI 套话，同时完整保留 JSDoc 与协议不变量说明。
 - 坚持 `autoDelete: false` 绝不自动误删高价值判断记忆，并在生命周期钩子中阻断向设定文件写入明文凭证或未经确认的 shell 覆写清空（`>` / `rm`）。
 
 ## 权限、钩子与能力清单
 
 - **申请权限**：`tools`, `requests.check`, `sessions.summary`
 - **监听生命周期钩子**：`session.beforeTool`, `session.permissionRequested`
-- **沙箱原生工具**：`prose_diet_audit`
-- **随包便携技能 (`SKILL.md`)**：`no-prose-diet`
+- **沙箱原生工具**：`prose_diet_audit`, `code_comment_audit`
+- **随包便携技能 (`SKILL.md`)**：`no-prose-diet`, `no-comments-unslop`
 
 ## 可配置设置项（Kettu 原生插件卡片）
 
