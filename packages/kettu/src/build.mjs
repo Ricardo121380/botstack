@@ -634,12 +634,13 @@ export function renderModule(mod) {
   const executableOnly = script
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '')
-  if (
-    /\b(?:Buffer|TextEncoder|TextDecoder|process|require|import\s*\(|eval\s*\(|Function\s*\()\b/.test(
-      executableOnly,
-    )
-  ) {
+  if (/\b(?:Buffer|TextEncoder|TextDecoder|process|require)\b|\bimport\s*\(/.test(executableOnly)) {
     throw new Error(`${mod.id}: Forbidden non-sandbox identifier in sh.kettu/main.js`)
+  }
+  if (/\b(?:eval|Function)\s*\(/.test(script)) {
+    throw new Error(
+      `${mod.id}: Dynamic code evaluation (eval / Function constructor) is forbidden in Tier 2 plugin scripts`,
+    )
   }
   if (/\(\?<[=!]/.test(executableOnly)) {
     throw new Error(`${mod.id}: Regex lookbehind is forbidden for cross-engine QuickJS safety`)

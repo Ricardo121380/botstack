@@ -428,7 +428,7 @@
   }
 
   const VERIFY_TURN_TRIGGER_RE =
-    /\b(?:benchmark|p95|release|sign[ -]?off|verify|acceptance|blind review|eval(?:uation)?)\b|验收|发版|盲审|盲评|性能测试|压测|基准测试/i
+    /\b(?:benchmark|p95|release|sign[ -]?off|verify|acceptance|blind review|evaluation|eval)\b|验收|发版|盲审|盲评|性能测试|压测|基准测试/i
 
 
   let verifyCalls = 0

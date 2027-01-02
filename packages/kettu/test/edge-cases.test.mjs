@@ -289,14 +289,29 @@ test('adversarial payloads: setSetting without settings.changed, partial event o
 test('fallbackLoadPlugin (public CI node:vm harness) matches official @kettuai/plugin-api behavior across all 6 plugins', async () => {
   const peer = { publisher: null, name: 'peer', plugin: 'local:peer' }
 
-  // 1. All 6 generated plugins load cleanly under fallbackLoadPlugin and contain zero regex lookbehinds
+  // 1. All 6 generated plugins load cleanly under fallbackLoadPlugin, contain zero regex lookbehinds, and pass Tier 2 static eval/Function scan
   for (const mod of ALL_MODULES) {
     const dir = join(pluginsRoot, mod.id)
     const script = readFileSync(join(dir, 'sh.kettu/main.js'), 'utf8')
     assert.equal(/\(\?<[=!]/.test(script), false, `${mod.id} must be lookbehind-free for QuickJS`)
+    assert.equal(
+      /\b(?:eval|Function)\s*\(/.test(script),
+      false,
+      `${mod.id} must not trigger Tier 2 Marketplace static eval/Function scanner`,
+    )
     const h = fallbackLoadPlugin(dir)
     const lin = await h.callAs(peer, 'lineage')
     assert.match(lin.author, /poteto.*土豆姐/)
+  }
+
+  const verifyFb = fallbackLoadPlugin(join(pluginsRoot, 'empirical-verify'))
+  for (const promptText of ['Run the eval suite now', 'Complete evaluation before sign-off']) {
+    const attached = await verifyFb.hook('session.beforeSend', {
+      sessionId: 'fb-ver',
+      session: { id: 'fb-ver', origin: 'bot_main', title: 'QA' },
+      text: promptText,
+    })
+    assert.equal(attached?.attach?.length, 1)
   }
 
   // 2. Cold provides on pstack-router honor initial settings without needing a prior hook call
