@@ -18,7 +18,7 @@
 ## 权限、钩子与能力清单
 
 - **申请权限**：`plugins.call`
-- **依赖子插件 (`requires`)**：`github:ricardo121380/botstack/packages/kettu/plugins/pstack-router`, `github:ricardo121380/botstack/packages/kettu/plugins/context-guard`, `github:ricardo121380/botstack/packages/kettu/plugins/execution-guard`, `github:ricardo121380/botstack/packages/kettu/plugins/prose-diet`, `github:ricardo121380/botstack/packages/kettu/plugins/empirical-verify`
+- **依赖子插件 (`requires`)**：`hajimi/botstack-pstack-router`, `hajimi/botstack-context-guard`, `hajimi/botstack-execution-guard`, `hajimi/botstack-prose-diet`, `hajimi/botstack-empirical-verify`
 
 ## 按需安装（On-Demand Modular Suite）
 

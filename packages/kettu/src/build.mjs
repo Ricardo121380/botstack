@@ -551,6 +551,7 @@ export function renderReadme(mod, lang) {
  * @param {(typeof ALL_MODULES)[number]} mod
  */
 export function renderModule(mod) {
+  const modVersion = 'version' in mod && typeof mod.version === 'string' ? mod.version : VERSION
   const kettuExt = {
     format: 1,
     kettu: '>=0.1.99',
@@ -578,7 +579,7 @@ export function renderModule(mod) {
     $schema: 'https://agent-plugins.org/schemas/1.1.0/plugin.schema.json',
     name: mod.pluginName,
     displayName: mod.displayName,
-    version: VERSION,
+    version: modVersion,
     description: mod.description,
     repository: REPO_URL,
     license: 'MIT',
@@ -603,7 +604,7 @@ export function renderModule(mod) {
   const script = [
     '// @ts-check',
     '/// <reference types="@kettuai/plugin-api" />',
-    `// ${mod.displayName} (${mod.pluginName} v${VERSION})`,
+    `// ${mod.displayName} (${mod.pluginName} v${modVersion})`,
     "// Lineage: poteto (Lily Scott / @potetotes · 土豆姐)'s pstack & X Bot prompt architecture.",
     '// Headless Kettu Bot optimization module — zero custom UI, zero external MCP, pure sandbox ES2022.',
     '',

@@ -7,6 +7,7 @@ import { ALL_STAGE_INPUTS, PSTACK_PLAYBOOK_LIST } from './engine.mjs'
 export const VERSION = '1.0.0'
 export const REPO_URL = 'https://github.com/Ricardo121380/botstack'
 export const GITHUB_PREFIX = 'github:ricardo121380/botstack/packages/kettu/plugins/'
+export const MARKETPLACE_PUBLISHER = 'hajimi'
 
 const COMMON_SCOPE_SETTINGS = [
   {
@@ -1651,6 +1652,7 @@ export const SUITE_MODULE = {
   id: 'suite',
   pluginName: 'botstack',
   displayName: 'BotStack Suite (poteto / pstack Edition)',
+  version: '1.0.1',
   preset: ['all'],
   sections: ['lineage'],
   description: 'All 5 headless Bot modules (poteto pstack & X)',
@@ -1686,11 +1688,12 @@ export const SUITE_MODULE = {
   },
   keywords: ['botstack', 'poteto', 'pstack', 'bot-optimization', 'suite'],
   permissions: ['plugins.call'],
-  requires: MODULES.map((m) => GITHUB_PREFIX + m.id),
+  requires: MODULES.map((m) => `${MARKETPLACE_PUBLISHER}/${m.pluginName}`),
   provides: [
     {
       name: 'suiteStatus',
-      description: 'Probe installed BotStack modules (local or GitHub) and return active inventory.',
+      description:
+        'Probe installed BotStack modules (Marketplace, local, or GitHub) and return active inventory.',
     },
     {
       name: 'lineage',
@@ -1700,20 +1703,20 @@ export const SUITE_MODULE = {
   skills: {},
   runtimeBody: `
   const MODULE_SPECS = [
-    ['pstack-router', 'local:botstack-pstack-router', '${GITHUB_PREFIX}pstack-router'],
-    ['context-guard', 'local:botstack-context-guard', '${GITHUB_PREFIX}context-guard'],
-    ['execution-guard', 'local:botstack-execution-guard', '${GITHUB_PREFIX}execution-guard'],
-    ['prose-diet', 'local:botstack-prose-diet', '${GITHUB_PREFIX}prose-diet'],
-    ['empirical-verify', 'local:botstack-empirical-verify', '${GITHUB_PREFIX}empirical-verify'],
+    ['pstack-router', '${MARKETPLACE_PUBLISHER}/botstack-pstack-router', 'local:botstack-pstack-router', '${GITHUB_PREFIX}pstack-router'],
+    ['context-guard', '${MARKETPLACE_PUBLISHER}/botstack-context-guard', 'local:botstack-context-guard', '${GITHUB_PREFIX}context-guard'],
+    ['execution-guard', '${MARKETPLACE_PUBLISHER}/botstack-execution-guard', 'local:botstack-execution-guard', '${GITHUB_PREFIX}execution-guard'],
+    ['prose-diet', '${MARKETPLACE_PUBLISHER}/botstack-prose-diet', 'local:botstack-prose-diet', '${GITHUB_PREFIX}prose-diet'],
+    ['empirical-verify', '${MARKETPLACE_PUBLISHER}/botstack-empirical-verify', 'local:botstack-empirical-verify', '${GITHUB_PREFIX}empirical-verify'],
   ]
 
   exports.suiteStatus = async () => {
     /** @type {{ id: string, active: boolean, target: string | null }[]} */
     const modules = []
     for (let i = 0; i < MODULE_SPECS.length; i++) {
-      const [id, localId, ghId] = MODULE_SPECS[i]
+      const [id, ...candidates] = MODULE_SPECS[i]
       let target = null
-      for (const candidate of [localId, ghId]) {
+      for (const candidate of candidates) {
         try {
           const info = await kettu.call('plugins.call', candidate, 'lineage', null)
           if (info) {

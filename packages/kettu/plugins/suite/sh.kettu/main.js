@@ -1,6 +1,6 @@
 // @ts-check
 /// <reference types="@kettuai/plugin-api" />
-// BotStack Suite (poteto / pstack Edition) (botstack v1.0.0)
+// BotStack Suite (poteto / pstack Edition) (botstack v1.0.1)
 // Lineage: poteto (Lily Scott / @potetotes · 土豆姐)'s pstack & X Bot prompt architecture.
 // Headless Kettu Bot optimization module — zero custom UI, zero external MCP, pure sandbox ES2022.
 
@@ -26,20 +26,20 @@
 
 
   const MODULE_SPECS = [
-    ['pstack-router', 'local:botstack-pstack-router', 'github:ricardo121380/botstack/packages/kettu/plugins/pstack-router'],
-    ['context-guard', 'local:botstack-context-guard', 'github:ricardo121380/botstack/packages/kettu/plugins/context-guard'],
-    ['execution-guard', 'local:botstack-execution-guard', 'github:ricardo121380/botstack/packages/kettu/plugins/execution-guard'],
-    ['prose-diet', 'local:botstack-prose-diet', 'github:ricardo121380/botstack/packages/kettu/plugins/prose-diet'],
-    ['empirical-verify', 'local:botstack-empirical-verify', 'github:ricardo121380/botstack/packages/kettu/plugins/empirical-verify'],
+    ['pstack-router', 'hajimi/botstack-pstack-router', 'local:botstack-pstack-router', 'github:ricardo121380/botstack/packages/kettu/plugins/pstack-router'],
+    ['context-guard', 'hajimi/botstack-context-guard', 'local:botstack-context-guard', 'github:ricardo121380/botstack/packages/kettu/plugins/context-guard'],
+    ['execution-guard', 'hajimi/botstack-execution-guard', 'local:botstack-execution-guard', 'github:ricardo121380/botstack/packages/kettu/plugins/execution-guard'],
+    ['prose-diet', 'hajimi/botstack-prose-diet', 'local:botstack-prose-diet', 'github:ricardo121380/botstack/packages/kettu/plugins/prose-diet'],
+    ['empirical-verify', 'hajimi/botstack-empirical-verify', 'local:botstack-empirical-verify', 'github:ricardo121380/botstack/packages/kettu/plugins/empirical-verify'],
   ]
 
   exports.suiteStatus = async () => {
     /** @type {{ id: string, active: boolean, target: string | null }[]} */
     const modules = []
     for (let i = 0; i < MODULE_SPECS.length; i++) {
-      const [id, localId, ghId] = MODULE_SPECS[i]
+      const [id, ...candidates] = MODULE_SPECS[i]
       let target = null
-      for (const candidate of [localId, ghId]) {
+      for (const candidate of candidates) {
         try {
           const info = await kettu.call('plugins.call', candidate, 'lineage', null)
           if (info) {

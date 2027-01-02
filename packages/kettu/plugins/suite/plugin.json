@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
   "name": "botstack",
   "displayName": "BotStack Suite (poteto / pstack Edition)",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "All 5 headless Bot modules (poteto pstack & X)",
   "repository": "https://github.com/Ricardo121380/botstack",
   "license": "MIT",
@@ -50,16 +50,16 @@
         "plugins.call"
       ],
       "requires": [
-        "github:ricardo121380/botstack/packages/kettu/plugins/pstack-router",
-        "github:ricardo121380/botstack/packages/kettu/plugins/context-guard",
-        "github:ricardo121380/botstack/packages/kettu/plugins/execution-guard",
-        "github:ricardo121380/botstack/packages/kettu/plugins/prose-diet",
-        "github:ricardo121380/botstack/packages/kettu/plugins/empirical-verify"
+        "hajimi/botstack-pstack-router",
+        "hajimi/botstack-context-guard",
+        "hajimi/botstack-execution-guard",
+        "hajimi/botstack-prose-diet",
+        "hajimi/botstack-empirical-verify"
       ],
       "provides": [
         {
           "name": "suiteStatus",
-          "description": "Probe installed BotStack modules (local or GitHub) and return active inventory."
+          "description": "Probe installed BotStack modules (Marketplace, local, or GitHub) and return active inventory."
         },
         {
           "name": "lineage",

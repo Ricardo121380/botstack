@@ -457,9 +457,12 @@ test('prose-diet and empirical-verify work standalone and compose with suite via
   assert.equal(diffFam.independent, true)
   assert.equal(diffFam.relation, 'different families')
 
-  // Suite meta-plugin probes active on-demand subset (e.g. only 2 of 5 installed!) via plugins.call
+  // Suite meta-plugin probes active on-demand subset across Marketplace, local, and GitHub identifiers via plugins.call
   const suite = loadPlugin(join(pluginsRoot, 'suite'), {
     plugins: {
+      'hajimi/botstack-context-guard': {
+        lineage: () => ({ module: 'botstack-context-guard' }),
+      },
       'local:botstack-prose-diet': {
         lineage: () => prose.exports.lineage(),
       },
@@ -473,11 +476,11 @@ test('prose-diet and empirical-verify work standalone and compose with suite via
     { publisher: null, name: 'caller', plugin: 'local:caller' },
     'suiteStatus',
   )
-  assert.equal(status.activeCount, 2)
+  assert.equal(status.activeCount, 3)
   assert.equal(status.totalModules, 5)
   assert.deepEqual(
     status.modules.filter((m) => m.active).map((m) => m.id),
-    ['prose-diet', 'empirical-verify'],
+    ['context-guard', 'prose-diet', 'empirical-verify'],
   )
 })
 

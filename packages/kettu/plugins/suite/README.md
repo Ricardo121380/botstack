@@ -18,7 +18,7 @@ All-in-one headless meta-plugin uniting all 5 BotStack for Kettu optimization mo
 ## Least-Privilege Surface
 
 - **Permissions**: `plugins.call`
-- **Required Modules (`requires`)**: `github:ricardo121380/botstack/packages/kettu/plugins/pstack-router`, `github:ricardo121380/botstack/packages/kettu/plugins/context-guard`, `github:ricardo121380/botstack/packages/kettu/plugins/execution-guard`, `github:ricardo121380/botstack/packages/kettu/plugins/prose-diet`, `github:ricardo121380/botstack/packages/kettu/plugins/empirical-verify`
+- **Required Modules (`requires`)**: `hajimi/botstack-pstack-router`, `hajimi/botstack-context-guard`, `hajimi/botstack-execution-guard`, `hajimi/botstack-prose-diet`, `hajimi/botstack-empirical-verify`
 
 ## On-Demand Modular Installation
 
