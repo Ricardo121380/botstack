@@ -8,16 +8,16 @@
     "packages/orca"
   ],
   "scripts": {
-    "check": "npm run check -w @botstack/core && npm run check -w @botstack/orca && if [ -d packages/kettu/node_modules/@kettuai/plugin-api ]; then npm --prefix packages/kettu run check; else echo 'Skipping @botstack/kettu plugin-api typecheck (@kettuai/plugin-api not installed locally)'; fi",
+    "check": "npm run check -w @botstack/core && npm run check -w @botstack/orca && npm --prefix packages/kettu run build:check && if [ -d packages/kettu/node_modules/@kettuai/plugin-api ]; then npm --prefix packages/kettu run check; else echo 'Skipping @botstack/kettu plugin-api typecheck (@kettuai/plugin-api not installed locally)'; fi",
     "host": "npm run host -w @botstack/orca",
     "test": "npm run test:core && npm run test:orca && npm run test:kettu && node --test test/hygiene.test.mjs",
     "test:core": "npm test -w @botstack/core",
     "test:orca": "npm test -w @botstack/orca",
-    "test:kettu": "if [ -d packages/kettu/node_modules/@kettuai/plugin-api ]; then npm --prefix packages/kettu test; else npm --prefix packages/kettu run test:runtime && npm --prefix packages/kettu run test:workflows; fi && npm --prefix packages/kettu run test:python",
+    "test:kettu": "npm --prefix packages/kettu test",
     "mcp": "npm run mcp -w @botstack/orca",
     "mutate": "node scripts/mutate.mjs",
     "pack:orca": "node packages/orca/scripts/pack.mjs",
-    "pack:kettu": "node packages/kettu/host/pack.mjs"
+    "pack:kettu": "node packages/kettu/src/pack.mjs"
   },
   "devDependencies": {
     "@types/node": "24.10.1",

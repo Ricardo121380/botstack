@@ -6,7 +6,7 @@ Start with one [desk and a matching kit](DELIVERY.md#choose-a-desk). If a desk o
 
 ## Choose a data boundary
 
-Open **Manage**, choose one local bot, pick an MCP profile and press **Preview MCP**. Check the target, tool names and access before confirming. Skill sync has a separate preview. Changing a selection does not edit the bot. A new panel selection starts with `evidence`. In Orca (`@botstack/orca` v0.8.2), the plugin-level server offers all **14** tools in the `full` profile to agents allowed to inherit it. In Kettu (`@botstack/kettu` v0.2.0), bots bind strictly to the **6 role profiles** (`coreProfiles`: `evidence`, `verification`, `research`, `writing`, `coordination`, `publishing`) via per-profile `<profile>.mjs` launchers, with no `planning` or `full` fallback and no inline policy overrides.
+Open **Manage**, choose one local bot, pick an MCP profile and press **Preview MCP**. Check the target, tool names and access before confirming. Skill sync has a separate preview. Changing a selection does not edit the bot. A new panel selection starts with `evidence`. In Orca (`@botstack/orca` v0.8.2), the plugin-level server offers all **14** tools in the `full` profile to agents allowed to inherit it (built on `@botstack/core`'s `coreProfiles` and `toolProfiles`). In Kettu (`@botstack/kettu` v1.0.0), bespoke external MCP profiles are eliminated in favor of 5 on-demand headless sandbox modules (`pstack-router`, `context-guard`, `execution-guard`, `prose-diet`, `empirical-verify`) that work universally with any user's Kettu Bots.
 
 |Profile|Tools|Exported tools|Local data available through these tools|
 |---|---:|---|---|

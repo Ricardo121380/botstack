@@ -1,17 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)))
 
-test('tracked repository files contain zero personal paths, Tailscale IPs, secrets or private studio names', () => {
-  const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: repoRoot, encoding: 'utf8' })
+test('tracked and untracked repository files contain zero personal paths, Tailscale IPs, secrets or private studio names', () => {
+  const tracked = execFileSync(
+    'git',
+    ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
+    { cwd: repoRoot, encoding: 'utf8' },
+  )
     .split('\0')
     .filter(Boolean)
     .filter((f) => !f.endsWith('.png') && !f.endsWith('.jpg') && !f.endsWith('.ico'))
+    .filter((f) => existsSync(join(repoRoot, f)))
 
   // Patterns built without embedding literal private strings in source
   const forbidden = [

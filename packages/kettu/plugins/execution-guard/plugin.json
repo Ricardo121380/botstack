@@ -1,0 +1,240 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "botstack-execution-guard",
+  "displayName": "BotStack · Execution & Policy Guard",
+  "version": "1.0.0",
+  "description": "Loop, secret & policy guard (poteto pstack & X)",
+  "repository": "https://github.com/Ricardo121380/botstack",
+  "license": "MIT",
+  "keywords": [
+    "botstack",
+    "poteto",
+    "pstack",
+    "guardrails",
+    "loop-breaker",
+    "safety"
+  ],
+  "category": "bots",
+  "locales": {
+    "en": {
+      "title": "BotStack · Execution & Policy Guard",
+      "description": "Loop, secret & policy guard (poteto pstack & X)"
+    },
+    "zh-CN": {
+      "title": "BotStack · 执行与策略护栏",
+      "description": "基于土豆姐 poteto/pstack 与 X 提示词的执行安全护栏"
+    }
+  },
+  "extensions": {
+    "sh.kettu": {
+      "format": 1,
+      "kettu": ">=0.1.99",
+      "category": "bots",
+      "tags": [
+        "botstack",
+        "poteto",
+        "pstack",
+        "guardrails",
+        "loop-breaker",
+        "safety"
+      ],
+      "title": {
+        "en": "BotStack · Execution & Policy Guard",
+        "zh-CN": "BotStack · 执行与策略护栏"
+      },
+      "description": {
+        "en": "Loop, secret & policy guard (poteto pstack & X)",
+        "zh-CN": "基于土豆姐 poteto/pstack 与 X 提示词的执行安全护栏"
+      },
+      "script": "./sh.kettu/main.js",
+      "api": 1,
+      "permissions": [
+        "requests.check",
+        "sessions.summary"
+      ],
+      "events": [
+        "session.created",
+        "session.renamed",
+        "session.archived",
+        "session.beforeTool",
+        "session.permissionRequested"
+      ],
+      "settings": [
+        {
+          "key": "enabled",
+          "type": "boolean",
+          "default": true,
+          "title": {
+            "en": "Enable optimization",
+            "zh-CN": "启用 Bot 优化"
+          },
+          "description": {
+            "en": "Run this BotStack module on matching Kettu sessions.",
+            "zh-CN": "在匹配的 Kettu 会话中启用本优化模块。"
+          }
+        },
+        {
+          "key": "sessionScope",
+          "type": "select",
+          "default": "bots_and_automation",
+          "title": {
+            "en": "Target session scope",
+            "zh-CN": "生效会话范围"
+          },
+          "description": {
+            "en": "Optimize Bots and automated Tasks/Routines by default, or extend to interactive sessions.",
+            "zh-CN": "默认作用于所有 Bot 与自动化任务/定时例程，也可扩展至全部交互会话。"
+          },
+          "options": [
+            {
+              "value": "bots_only",
+              "title": {
+                "en": "Bots only",
+                "zh-CN": "仅 Bot 会话"
+              }
+            },
+            {
+              "value": "bots_and_automation",
+              "title": {
+                "en": "Bots, Tasks & Routines",
+                "zh-CN": "Bot、工作流任务与定时例程"
+              }
+            },
+            {
+              "value": "all_sessions",
+              "title": {
+                "en": "All sessions",
+                "zh-CN": "全部会话"
+              }
+            }
+          ]
+        },
+        {
+          "key": "loopLimit",
+          "type": "number",
+          "default": 4,
+          "min": 2,
+          "max": 20,
+          "step": 1,
+          "unit": {
+            "en": "calls",
+            "zh-CN": "次"
+          },
+          "title": {
+            "en": "Identical tool-call loop threshold (30s window)",
+            "zh-CN": "重复工具调用熔断阈值（30 秒窗口）"
+          },
+          "description": {
+            "en": "Interrupt runaway Bots repeating the exact same tool call within 30 seconds.",
+            "zh-CN": "当 Bot 在 30 秒内连续重复完全相同的工具调用达到此阈值时自动熔断。"
+          }
+        },
+        {
+          "key": "blockDestructive",
+          "type": "boolean",
+          "default": true,
+          "title": {
+            "en": "Guard destructive Git & filesystem commands",
+            "zh-CN": "拦截高危 Git 与文件系统破坏命令"
+          },
+          "description": {
+            "en": "Catch rm -rf /, git reset --hard, git clean -f, and git push --force.",
+            "zh-CN": "自动拦截 rm -rf /、git reset --hard、git clean -f、git push --force 等不可逆操作。"
+          }
+        },
+        {
+          "key": "blockSecrets",
+          "type": "boolean",
+          "default": true,
+          "title": {
+            "en": "Block inline API keys & private keys in commands",
+            "zh-CN": "阻断命令中的内联密钥与私钥泄露"
+          },
+          "description": {
+            "en": "Deny commands exposing raw API tokens (sk-, ghp_, AKIA...) or PEM private keys.",
+            "zh-CN": "硬阻断包含明文 API Token (sk-, ghp_, AKIA...) 或私钥头的工具命令。"
+          }
+        },
+        {
+          "key": "protectTests",
+          "type": "boolean",
+          "default": false,
+          "title": {
+            "en": "Protect test files across all target sessions",
+            "zh-CN": "在全部目标会话中保护测试文件不被篡改"
+          },
+          "description": {
+            "en": "Verify-only ([verify] / 仅验证) sessions always protect tests; turn on to protect tests everywhere.",
+            "zh-CN": "带 [verify]/仅验证 标题的会话始终禁止改测试；开启此项后在所有目标会话中保护测试文件。"
+          }
+        },
+        {
+          "key": "bannedModels",
+          "type": "string",
+          "default": "",
+          "title": {
+            "en": "Banned models (comma-separated)",
+            "zh-CN": "禁用模型列表（逗号分隔）"
+          },
+          "description": {
+            "en": "Optional retired or disallowed model identifiers.",
+            "zh-CN": "可选填禁止 Bot 调用或派单的已淘汰模型名（逗号分隔）。"
+          }
+        },
+        {
+          "key": "bannedEfforts",
+          "type": "string",
+          "default": "max, ultra",
+          "title": {
+            "en": "Banned reasoning efforts (comma-separated)",
+            "zh-CN": "禁用推理强度（逗号分隔）"
+          },
+          "description": {
+            "en": "Disallowed high-burn effort tiers for routine Bot runs.",
+            "zh-CN": "禁止常规自治 Bot 使用的超高消耗推理档位。"
+          }
+        },
+        {
+          "key": "bannedRules",
+          "type": "string",
+          "default": "",
+          "title": {
+            "en": "Banned phrases / directives (comma-separated)",
+            "zh-CN": "禁用指令短语（逗号分隔）"
+          },
+          "description": {
+            "en": "Optional forbidden command flags or phrases.",
+            "zh-CN": "可选填禁止在命令中出现的特定参数或短语。"
+          }
+        },
+        {
+          "key": "strictMode",
+          "type": "boolean",
+          "default": false,
+          "title": {
+            "en": "Strict deny mode",
+            "zh-CN": "严格拦截模式"
+          },
+          "description": {
+            "en": "Deny policy/loop/test warnings immediately instead of asking the user.",
+            "zh-CN": "开启后对死循环、测试修改与策略冲突直接拒绝执行（密钥外泄始终直接拒绝）。"
+          }
+        }
+      ],
+      "provides": [
+        {
+          "name": "lintPolicy",
+          "description": "Lint text or command against the pre-compiled policy DFA."
+        },
+        {
+          "name": "guardStats",
+          "description": "Return loop, destructive, secret, test-tamper, and policy hit counters."
+        },
+        {
+          "name": "lineage",
+          "description": "Return poteto pstack & X prompt lineage metadata for this module."
+        }
+      ]
+    }
+  }
+}

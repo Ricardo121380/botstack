@@ -1,0 +1,256 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "botstack-empirical-verify",
+  "displayName": "BotStack · Empirical Verify & p95 Gate",
+  "version": "1.0.0",
+  "description": "Empirical proof & p95 gate (poteto pstack & X)",
+  "repository": "https://github.com/Ricardo121380/botstack",
+  "license": "MIT",
+  "keywords": [
+    "botstack",
+    "poteto",
+    "pstack",
+    "verification",
+    "benchmark",
+    "p95"
+  ],
+  "category": "bots",
+  "locales": {
+    "en": {
+      "title": "BotStack · Empirical Verify & p95 Gate",
+      "description": "Empirical proof & p95 gate (poteto pstack & X)"
+    },
+    "zh-CN": {
+      "title": "BotStack · 实证验收与 p95 性能门禁",
+      "description": "基于土豆姐 poteto/pstack 与 X 提示词的实证与 p95 门禁"
+    }
+  },
+  "extensions": {
+    "sh.kettu": {
+      "format": 1,
+      "kettu": ">=0.1.99",
+      "category": "bots",
+      "tags": [
+        "botstack",
+        "poteto",
+        "pstack",
+        "verification",
+        "benchmark",
+        "p95"
+      ],
+      "title": {
+        "en": "BotStack · Empirical Verify & p95 Gate",
+        "zh-CN": "BotStack · 实证验收与 p95 性能门禁"
+      },
+      "description": {
+        "en": "Empirical proof & p95 gate (poteto pstack & X)",
+        "zh-CN": "基于土豆姐 poteto/pstack 与 X 提示词的实证与 p95 门禁"
+      },
+      "script": "./sh.kettu/main.js",
+      "api": 1,
+      "permissions": [
+        "tools",
+        "prompt.attach",
+        "sessions.summary"
+      ],
+      "events": [
+        "session.beforeSend"
+      ],
+      "settings": [
+        {
+          "key": "enabled",
+          "type": "boolean",
+          "default": true,
+          "title": {
+            "en": "Enable optimization",
+            "zh-CN": "启用 Bot 优化"
+          },
+          "description": {
+            "en": "Run this BotStack module on matching Kettu sessions.",
+            "zh-CN": "在匹配的 Kettu 会话中启用本优化模块。"
+          }
+        },
+        {
+          "key": "sessionScope",
+          "type": "select",
+          "default": "bots_and_automation",
+          "title": {
+            "en": "Target session scope",
+            "zh-CN": "生效会话范围"
+          },
+          "description": {
+            "en": "Optimize Bots and automated Tasks/Routines by default, or extend to interactive sessions.",
+            "zh-CN": "默认作用于所有 Bot 与自动化任务/定时例程，也可扩展至全部交互会话。"
+          },
+          "options": [
+            {
+              "value": "bots_only",
+              "title": {
+                "en": "Bots only",
+                "zh-CN": "仅 Bot 会话"
+              }
+            },
+            {
+              "value": "bots_and_automation",
+              "title": {
+                "en": "Bots, Tasks & Routines",
+                "zh-CN": "Bot、工作流任务与定时例程"
+              }
+            },
+            {
+              "value": "all_sessions",
+              "title": {
+                "en": "All sessions",
+                "zh-CN": "全部会话"
+              }
+            }
+          ]
+        },
+        {
+          "key": "attachVerifyChecklist",
+          "type": "boolean",
+          "default": true,
+          "title": {
+            "en": "Attach verification checklist on QA / benchmark / release sessions",
+            "zh-CN": "在验收/压测/发版会话自动挂载实证检查单"
+          },
+          "description": {
+            "en": "Remind Bots on verification turns to include a named failing control and fixed-horizon p95.",
+            "zh-CN": "在匹配到验收、基准测试或发版主题时，自动挂载紧凑的负对照与固定样本 p95 检查清单。"
+          }
+        },
+        {
+          "key": "requireNegativeControl",
+          "type": "boolean",
+          "default": true,
+          "title": {
+            "en": "Require failing negative control for smoke/integration/production claims",
+            "zh-CN": "要求 smoke 及以上验收必须包含显式失败负对照"
+          },
+          "description": {
+            "en": "Reject verification maps above unit stage that lack a named failing control.",
+            "zh-CN": "未提供 fail -> fix -> pass 失败负对照时，拒绝通过 smoke/integration/production 级别验收。"
+          }
+        }
+      ],
+      "tools": [
+        {
+          "name": "verify_empirically",
+          "description": "Validate an empirical verification map (stages, observed probes, unchanged test digests, and failing negative control) per poteto's Prove It Works.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "mapJson": {
+                "type": "string",
+                "description": "JSON array of evidence objects: [{\"feature\":\"...\",\"stage\":\"unit|smoke|integration|production\",\"check\":\"npm test\",\"result\":\"pass\",\"observed\":true,\"negativeControl\":\"mutant failed with ERR_ASSERTION\"}]."
+              },
+              "claim": {
+                "type": "string",
+                "enum": [
+                  "compile",
+                  "build",
+                  "unit",
+                  "smoke",
+                  "runtime",
+                  "integration",
+                  "deployment",
+                  "production",
+                  "acceptance"
+                ],
+                "description": "Target verification stage being claimed."
+              }
+            },
+            "required": [
+              "mapJson"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "check_benchmark",
+          "description": "Evaluate a fixed-horizon paired nearest-rank p95 benchmark (poteto's benchmark-checklist). Treats null as failure, blocks partial p95 decisions, and reports speedupFactor.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "baselineJson": {
+                "type": "string",
+                "description": "JSON array of baseline latencies in ms (use null for failed attempts)."
+              },
+              "candidateJson": {
+                "type": "string",
+                "description": "JSON array of candidate latencies in ms (use null for failed attempts)."
+              },
+              "attempts": {
+                "type": "integer",
+                "minimum": 20,
+                "maximum": 10000,
+                "description": "Frozen number of attempts per arm (20-10000)."
+              },
+              "reductionPct": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 99.99,
+                "description": "Required p95 latency reduction percentage (99 = 100x speedup)."
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "cold",
+                  "warm"
+                ],
+                "description": "Measurement mode (cold or warm)."
+              }
+            },
+            "required": [
+              "baselineJson",
+              "candidateJson",
+              "attempts",
+              "reductionPct"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "check_judge_family",
+          "description": "Check whether an author model and a blind reviewer/judge model belong to independent provider families.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "authorModel": {
+                "type": "string",
+                "description": "Model identifier that produced the artifact."
+              },
+              "judgeModel": {
+                "type": "string",
+                "description": "Model identifier grading or reviewing the artifact."
+              }
+            },
+            "required": [
+              "authorModel",
+              "judgeModel"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ],
+      "provides": [
+        {
+          "name": "verifyEvidence",
+          "description": "Verify an evidence row array against stage and negative-control requirements."
+        },
+        {
+          "name": "checkBenchmark",
+          "description": "Run fixed-horizon paired nearest-rank p95 gate."
+        },
+        {
+          "name": "compareFamilies",
+          "description": "Compare author and judge model families for blind review independence."
+        },
+        {
+          "name": "lineage",
+          "description": "Return poteto pstack & X prompt lineage metadata for this module."
+        }
+      ]
+    }
+  }
+}

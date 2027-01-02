@@ -1,6 +1,6 @@
 # Workflow guide · 0.8.2
 
-Open **Plan** in the Orca BotStack sidebar (`@botstack/orca` v0.8.2) or **Flow / Plan** in the Kettu BotStack Desk (`@botstack/kettu` v0.2.0). The workflow tools and [delivery checks](DELIVERY.md) work locally. They do not start agents, change providers or publish results.
+Open **Plan** in the Orca BotStack sidebar (`@botstack/orca` v0.8.2), or install the headless **`botstack-pstack-router`** module in Kettu (`@botstack/kettu` v1.0.0 — see [`packages/kettu/README.md`](../packages/kettu/README.md)). The workflow tools and [delivery checks](DELIVERY.md) work locally. They do not start agents, change providers or publish results.
 
 See [Adoption and quality](ADOPTION.md) for measured usage, role kits, percentile checks and offline replay, and [Project memory](MEMORY.md) for Hindsight-backed `project_context` retrieval.
 
@@ -9,20 +9,13 @@ See [Adoption and quality](ADOPTION.md) for measured usage, role kits, percentil
 1. In **Manage** (Orca), enable **Task contract** and **Launch trace** if desired. Review each preview and confirm within 60 seconds. Both ship off. **Handoff guard** (`1,600 B` UTF-8), **Media guard**, **Policy guard**, and the verification test guard ship on. Leave global test protection off for normal development.
 2. Inspect one local bot in **Adoption → Setup**. In **Manage**, choose the bot and the smallest [MCP profile](ROLLOUT.md) that fits the task. Use **Preview MCP** if host inheritance is off and there is no existing server of that name. Preview shows the exact local command and data access. Confirming runs `orca bot tools add` for this bot.
 3. For coding work, preview **poteto-bot-core** and **empirical-verify** individually. For research use **reframe-sharpen**. For coordination use **ketchup-brief**. Add **prose-diet** and **samwise-gardener** only for maintenance.
-4. Read back `orca bot tools --bot NAME --json`. Verify discovery from a **new** agent session. Compare the list with the selected profile. The default `evidence` profile exposes `verify_empirically` and `policy_check` (2 tools); the full Orca profile exposes 14 tools (including `project_context`), while Kettu uses the 6 strict role profiles (`coreProfiles`). An existing stdio process can retain an older list after worker reload. A successful CLI readback proves registration. A client tool call is a separate check.
+4. Read back `orca bot tools --bot NAME --json`. Verify discovery from a **new** agent session. Compare the list with the selected profile. The default `evidence` profile exposes `verify_empirically` and `policy_check` (2 tools); the full Orca profile exposes 14 tools (including `project_context`). (In Kettu v1.0.0, external bespoke MCP servers are replaced by 5 on-demand headless sandbox modules; see [Kettu README](../packages/kettu/README.md).) An existing stdio process can retain an older list after worker reload. A successful CLI readback proves registration. A client tool call is a separate check.
 
 **Rollback.** Preview **Detach MCP** before removing or moving the installed Orca plugin. Restore only the skills and switches you changed. A direct attachment uses the current local path to `packages/orca/src/mcp.ts` (or packed standalone `src/mcp.ts`) and requires Node 24+ on the agent PATH. Reattach after a versioned install changes that path. Detach refuses another server's command. The `full`, `coordination` and `publishing` profiles expose local inbox/fleet metadata independently of the host inheritance switch; use them only on trusted bots. `verification` and `evidence` never expose `project_context`.
 
-## Kettu native format-2 workflows (`@botstack/kettu` 0.2.0)
+## Kettu modular headless optimization (`@botstack/kettu` 1.0.0)
 
-BotStack for Kettu ships four native format-2 YAML workflows under `packages/kettu/sh.kettu/workflows/`. All four set `limits.send_back: 3`, begin at `scope`, enforce `policy.json`, `start_session`, `<=1,600 B` `handoff_to_bot` payloads, and disallow external publishing:
-
-|Workflow|Display name|Steps|Scope and guardrails|
-|---|---|---:|---|
-|`bs-novel.yaml`|`BotStack · 小说动画`|26|Full 2D episode pipeline from pitch (`G0a`), script + isolated canon check (`G0b`), audio flow & animatic (`G0c`), look (`G1`), motion & vector set (`G2a`/`G2b`), clip samples (`G3`), master (`G4`), W9 script + W8b blind watch + W8a blind audit + archive (`G5`), and optional local promo drafts. Only `@producer` writes `GATE.md`/`DECISIONS.md`/`STATE.json`.|
-|`bs-pixel.yaml`|`BotStack · 歌词像素 MV`|13|Lyric pixel MV pipeline: audio flow/listen (without replacing the locked track), lyric timecode, look choice, pixel cut + measured checks, blind audio (`listen-blind`) and blind video (`challenge`) audits, owner acceptance, archive, and optional local pixel covers.|
-|`bs-lab.yaml`|`BotStack · Cycles LAB`|6|Isolated 3D shot experiment (`scope` → local low-sample `preview` → explicit remote authorization `decision` → remote Cycles `refine` with checksum & resource release → read-only `@qa` `check` → `accept`). Barred from production boards, gates, schedules and local multi-frame Cycles.|
-|`bs-manual.yaml`|`BotStack · 随剪`|5|Single-operation ad-hoc edit (`scope` → read-only `plan` with no handoffs → explicit one-time `confirm` → isolated single-bot `execute` preserving source files → manual `accept`, with rework looping back to `plan`).|
+In Kettu (`packages/kettu`), studio-specific workflows and custom UI pages are replaced by **5 bot-agnostic, on-demand installable headless Bot optimization plugins** (`pstack-router`, `context-guard`, `execution-guard`, `prose-diet`, `empirical-verify`) rooted directly in **poteto (`@potetotes` · 土豆姐)**'s `pstack` 24 principles and X Bot prompts. `pstack-router` runs the same 14 bilingual playbooks below in-memory inside Kettu's JS sandbox on `session.beforeSend` (`<=240 B` lean or `<=384 B` standard) and exposes `pstack_route` / `reframe_and_sharpen` with zero external MCP setup.
 
 ## Route and sharpen
 

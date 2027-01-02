@@ -1,15 +1,18 @@
 {
   "name": "@botstack/kettu",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
+  "description": "Modular, UI-free, zero-MCP Kettu Bot optimization plugin suite rooted in poteto's pstack and X prompts.",
   "scripts": {
-    "check": "tsc -p jsconfig.json",
-    "test": "node --test",
-    "test:runtime": "node --test runtime/runtime.test.mjs",
-    "test:workflows": "node --test test/workflows.test.mjs",
-    "test:python": "python3 -B -m unittest discover -s test -p 'test_*.py'",
-    "pack": "node host/pack.mjs"
+    "build": "node src/build.mjs",
+    "build:check": "node src/build.mjs --check",
+    "check": "node src/build.mjs --check && tsc -p jsconfig.json",
+    "test": "node --test test/*.test.mjs",
+    "test:plugins": "node --test test/modular-suite.test.mjs test/edge-cases.test.mjs",
+    "test:bench": "node --test test/benchmark.test.mjs",
+    "bench": "node src/benchmark.mjs",
+    "pack": "node src/pack.mjs"
   },
   "devDependencies": {
     "@kettuai/plugin-api": "^1.1.0",

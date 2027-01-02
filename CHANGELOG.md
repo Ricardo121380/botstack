@@ -1,5 +1,12 @@
 # Changelog
 
+## Kettu 1.0.0 · 2027-01-02
+
+- **Modular on-demand Kettu plugin suite (`packages/kettu/plugins/*`):** Refactored `@botstack/kettu` from a monolithic studio plugin into **5 standalone, on-demand installable headless Bot optimization plugins** (`pstack-router`, `context-guard`, `execution-guard`, `prose-diet`, `empirical-verify`) plus an optional `suite` meta-plugin using Kettu native `requires`, and added `src/pack.mjs --modules=...` / `--preset=minimal|recommended|all`.
+- **Removed custom UI & bespoke external MCP:** Removed the 6-page WebView Desk UI (`sh.kettu/ui/`), `host/panel.mjs`, studio-hardcoded 24-worker workflows, and bespoke 6-role external stdio MCP/Python bridges so any Kettu user can install individual modules directly onto their own Bots with zero `ROLES.json`/`STATE.json` adaptation and zero `process.run`/`bots.manage`/`automation` permissions.
+- **Restored explicit `poteto` (`pstack` & X prompts) lineage:** Documented and embedded explicit attribution across all manifests (`en`/`zh-CN` locales), runtime `lineage` providers, prompt tags, and portable `SKILL.md` files to **poteto (Lily Scott / `@potetotes` · 土豆姐)**'s `pstack` 24 engineering principles, selective playbooks (`no-prose`, `reframe-and-sharpen`, `benchmark-checklist`), `brainmaxxing`, and X Bot prompt patterns (`ketchup` single-front-desk brief & `<=1,600 B` delta handoffs).
+- **`>=100x` (`~400x+` measured `p95`) performance optimization:** Replaced cold per-call Python/Node subprocess execution with resident pure-ES2022 Kettu VM sandbox execution, single-pass pre-compiled policy DFAs (`compilePolicy`), zero-allocation UTF-8 byte counting, O(1) bounded-sample loop signatures (`toolSignature`), char-code pre-filtered `proseDietAudit` with MRU fast-path registers, and Map brief caching — verified by `@botstack/core`'s paired AB/BA `p95` `benchmark()` gate (`reductionPct: 99`).
+
 ## 0.8.2 · 2026-12-30
 
 - Extended `inspectInlineDispatch` in `agent.tool.before` to inspect `orca orchestration task-create|task-update|dispatch` commands as well as `--spec`, `--spec-file`, and `--body-file` payload sizes (regular non-symlink files) against the `1,600 B` handoff budget without modifying commands.

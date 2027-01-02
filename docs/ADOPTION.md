@@ -44,7 +44,7 @@ Three chat and three setup queries may run concurrently. Concurrent readers shar
 - **Receiver extra file reads (`receiverReads`):** successful non-root `read_file` / `read` / `view_file` counts across up to 500 sessions (`sessions`, `totalReads`, `medianPerSession`, `partial`, `coverage`).
 - **Honest precheck savings (`precheckSavings`):** `skipRate` and `estimatedSavedTokens` calculated strictly from automation groups that report both skips and measured `known` run tokens (`null` when `measuredGroups === 0`). Open **Read runs** for automation receipts. [Interpret the coverage](DELIVERY.md#read-the-inbox-and-flow).
 
-In **BotStack for Kettu (`packages/kettu`)**, the Desk **Plan** page displays 7-day project model token/USD totals (from Kettu `usage.buckets.list`) and per-profile MCP discovery, call, error and receipt counters logged locally without prompt text or tool arguments.
+In **BotStack for Kettu (`packages/kettu` v1.0.0)**, the headless `context-guard` and `execution-guard` modules track `peakContextTokens`, compaction cliffs, handoff/media bloat alerts, and tool-loop interrupts in-memory per session, surfacing concise one-line counters via Kettu's native `status.set` without custom UI pages or prompt logging.
 
 ## Decide which skills to enable
 

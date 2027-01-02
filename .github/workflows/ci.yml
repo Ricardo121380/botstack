@@ -49,27 +49,25 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
       - run: npm ci --ignore-scripts
-      - run: npm --prefix packages/kettu run test:runtime
-      - run: npm --prefix packages/kettu run test:workflows
-      - run: npm --prefix packages/kettu run test:python
-      - run: node --check packages/kettu/sh.kettu/ui/app.mjs
-      - name: Verify standalone Kettu bundle pack
+      - run: npm --prefix packages/kettu run build:check
+      - run: npm run test:kettu
+      - name: Verify full and on-demand modular Kettu plugin packs
         run: |
           TMP_PACK=$(mktemp -d)
           rmdir "$TMP_PACK"
-          npm run pack:kettu -- "$TMP_PACK" --plugin
+          npm run pack:kettu -- "$TMP_PACK"
           rm -rf "$TMP_PACK"
-      - name: Run Kettu plugin-api typecheck and sandbox tests when SDK is available
+          TMP_SUB=$(mktemp -d)
+          rmdir "$TMP_SUB"
+          npm run pack:kettu -- "$TMP_SUB" --modules=pstack-router,context-guard
+          rm -rf "$TMP_SUB"
+      - name: Run Kettu plugin-api strict typecheck when SDK is available
         run: |
           if [ -d packages/kettu/node_modules/@kettuai/plugin-api ]; then
             npm --prefix packages/kettu run check
-            npm --prefix packages/kettu test
           else
-            echo "@kettuai/plugin-api is not published on public npm; runtime, workflow, Python, and pack checks completed above."
+            echo "@kettuai/plugin-api is local to Kettu desktop SDK; VM sandbox tests, 100x benchmark gate, and modular pack verification completed above."
           fi
 
   hygiene:

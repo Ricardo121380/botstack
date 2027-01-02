@@ -1,6 +1,6 @@
 # BotStack
 
-A local-first multi-agent orchestration, policy guardrail, project memory, and delivery-verification toolkit for teams of bots — organized as a **3-package monorepo** (`v0.8.2` core/Orca, `0.2.0` Kettu).
+A local-first multi-agent orchestration, policy guardrail, project memory, and delivery-verification toolkit for teams of bots — organized as a **3-package monorepo** (`v0.8.2` core/Orca, `1.0.0` Kettu) and originally synthesized from **poteto (Lily Scott / `@potetotes` · 土豆姐)**'s [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) engineering principles and her X Bot architecture prompts.
 
 Bring owner decisions to a single front desk, hand off only the revision-bound delta (`<=1,600 B` UTF-8), keep project memory human-gated and blind-review isolated, and verify delivery evidence without background model calls.
 
@@ -9,27 +9,27 @@ Bring owner decisions to a single front desk, hand off only the revision-bound d
 | Package | Version | Role & highlights | Guide |
 | --- | --- | --- | --- |
 | [`@botstack/core`](packages/core/README.md) (`packages/core`) | `0.8.2` | Pure, zero-runtime-dependency TypeScript domain library (32 modules). Zero host/Orca/`node:sqlite`/`node:child_process` imports. Exports `createMcpServer` (12 core read-only tools), policy hashing/linting, episode projection & `decisionRepair` replay, Hindsight memory store/context, delivery/review checks, 14 bilingual playbooks, and evaluation gates. | [Core README](packages/core/README.md) |
-| [**BotStack for Kettu**](packages/kettu/README.md) (`packages/kettu`) | `0.2.0` | **Primary Kettu edition.** Native 6-page Desk UI (`inbox`, `team`, `board`, `memory`, `flow`, `plan`), 6 strict role-scoped MCP launchers (`coordination`, `writing`, `verification`, `publishing`, `evidence`, `research`), Hindsight memory management, 4 format-2 YAML workflows (`bs-novel` 26 steps, `bs-pixel` 13, `bs-lab` 6, `bs-manual` 5), Python host companions (`bridge.py`, `preflight.py`, `inspection.py`, `history.py`, `policy_sync.py`, `stage.py`), and zero-patch `runtime/build.mjs`. | [Kettu README](packages/kettu/README.md) |
-| [**BotStack for Orca**](packages/orca/README.md) (`packages/orca`) | `0.8.2` | **Legacy / independent Orca sidebar plugin.** Trusted-worker plugin with 5 lifecycle hooks (`handoffGuard`, `mediaGuard`, `policyGuard`, `saveGuard`, etc.), 14 read-only MCP tools across 8 profiles, local SQLite Adoption/Flow/Pressure telemetry, preview-gated Manage mutations, and a zero-workspace standalone packer (`packages/orca/scripts/pack.mjs`). | [Orca README](packages/orca/README.md) |
+| [**BotStack for Kettu**](packages/kettu/README.md) (`packages/kettu`) | `1.0.0` | **Modular, UI-free, zero-MCP Kettu Bot optimization suite.** 5 on-demand installable headless Kettu plugins (`pstack-router`, `context-guard`, `execution-guard`, `prose-diet`, `empirical-verify`) + `suite` meta-plugin. Zero custom UI, zero external bespoke MCP, universal out-of-the-box support for any user's Kettu Bots, explicit `poteto/pstack` & X prompt lineage, and **`>400x` (`>=100x` gated) `p95` performance speedup** inside Kettu's JS sandbox. | [Kettu README](packages/kettu/README.md) |
+| [**BotStack for Orca**](packages/orca/README.md) (`packages/orca`) | `0.8.2` | **Independent Orca sidebar plugin.** Trusted-worker plugin with 5 lifecycle hooks (`handoffGuard`, `mediaGuard`, `policyGuard`, `saveGuard`, etc.), 14 read-only MCP tools across 8 profiles, local SQLite Adoption/Flow/Pressure telemetry, preview-gated Manage mutations, and a zero-workspace standalone packer (`packages/orca/scripts/pack.mjs`). | [Orca README](packages/orca/README.md) |
 
 ```mermaid
 flowchart TB
   CORE["@botstack/core (packages/core · 0.8.2)\n32 pure TS modules · createMcpServer · policy · episode · memory · delivery · workflow"]
-  KETTU["BotStack for Kettu (packages/kettu · 0.2.0)\n6-page Desk UI · 6 role MCP launchers · 4 YAML workflows · Python host companions"]
+  KETTU["BotStack for Kettu (packages/kettu · 1.0.0)\n5 on-demand headless Bot optimization plugins + suite · zero UI · zero external MCP · >100x sandbox p95"]
   ORCA["BotStack for Orca (packages/orca · 0.8.2)\nOrca sidebar · 5 hooks · 14-tool MCP · SQLite telemetry · standalone pack.mjs"]
-  CORE --> KETTU
+  CORE -.->|poteto/pstack domain model & p95 benchmark gate| KETTU
   CORE --> ORCA
 ```
 
 ## Workspace commands
 
-Requires Node.js `>=24` (and Python `>=3.9` for Kettu host tests/scripts).
+Requires Node.js `>=24`.
 
 ```sh
-# Typecheck @botstack/core, @botstack/orca (and @botstack/kettu when @kettuai/plugin-api is present)
+# Typecheck @botstack/core, @botstack/orca, and @botstack/kettu build + @kettuai/plugin-api types
 npm run check
 
-# Run all portable tests (core, orca, kettu Node + Python, and repo privacy hygiene)
+# Run all portable tests (core, orca, kettu sandbox + >=100x p95 benchmark gate, and repo privacy hygiene)
 npm test
 
 # Run individual package suites
@@ -37,12 +37,13 @@ npm run test:core
 npm run test:orca
 npm run test:kettu
 
-# Run all 37 mutation controls across 9 suites
+# Run all 46 mutation controls across 11 suites
 npm run mutate
 
-# Pack standalone, zero-workspace deployment bundles
+# Pack standalone deployment bundles (Kettu supports on-demand --modules=... or --preset=minimal|recommended|all)
 npm run pack:orca -- /path/to/empty-orca-dir
-npm run pack:kettu -- /path/to/empty-kettu-dir --plugin
+npm run pack:kettu -- /path/to/empty-kettu-dir
+npm run pack:kettu -- /path/to/empty-kettu-subset --modules=pstack-router,context-guard
 
 # Orca host typecheck (with .orca/types) and stdio MCP entrypoint
 npm run host
@@ -55,26 +56,30 @@ npm run mcp
 | --- | --- |
 | [Architecture](docs/ARCHITECTURE.md) | 3-package monorepo boundaries, trust pyramid, `createMcpServer`, `handoffGuard` & `mediaGuard`, single front desk, and change control. |
 | [Project Memory](docs/MEMORY.md) | Hindsight `local` & `mtls` endpoints, per-project isolated banks, allowlisted syncing, bot proposal queue, 0ms tombstone revocation, bounded `project_context` (`<=3` snippets / `<=600` memory / `<=1,200` total tokens, `BLIND_ISOLATED`), and cross-language `decisionRepair` replay. |
-| [Workflows](docs/WORKFLOWS.md) | 14 bilingual playbooks, selective activation, pinned empirical probes, multi-shard coordination, and Kettu's 4 format-2 workflows. |
+| [Workflows](docs/WORKFLOWS.md) | 14 bilingual playbooks, selective activation, pinned empirical probes, multi-shard coordination, and Kettu's headless `botstack-pstack-router` sandbox routing. |
 | [Delivery](docs/DELIVERY.md) | Strict single front desk (`coordinator` default + `policy.frontDesks`), 1,600 B delta handoffs & `returnNote` receipts, `batchDecisions` deduplication, `routeDecisionReply`, copy/clearance reply checks (`<=32` forbidden phrases), and export screening. |
-| [Rollout & Profiles](docs/ROLLOUT.md) | 14 MCP tools across 8 Orca profiles and 6 strict Kettu role profiles, upgrade/rollback, and matched fresh-chat reviews. |
+| [Rollout & Profiles](docs/ROLLOUT.md) | 14 MCP tools across 8 Orca profiles, Kettu's 5 zero-MCP on-demand sandbox modules, upgrade/rollback, and matched fresh-chat reviews. |
 | [Adoption & Telemetry](docs/ADOPTION.md) | 4-stage funnel (`Installed`/`Discovered`/`Invoked`/`Acked`), Flow UTF-8 bytes & front-desk wake-ups, `pressure.ts` cliffs/boundaries/rewinds, role kits, p95 benchmarks, and blinded trial reproduction. |
 | [Token Budgets](docs/BUDGET.md) | Offline local checks, advisory `brief` header rules (`fallback` vs `plan.inline`), context counters, and 6-case holdout replay. |
-| [Verification](docs/VERIFICATION.md) | v0.8.2 & Kettu 0.2.0 test counts, 37 mutation controls, unified 4-job CI, and historical empirical measurements. |
+| [Verification](docs/VERIFICATION.md) | v0.8.2 & Kettu 1.0.0 test counts (143 portable tests), 46 mutation controls, unified 4-job CI, and historical empirical measurements. |
 | [Research](docs/RESEARCH.md) · [Changelog](CHANGELOG.md) | Design rationale and release history. |
 
 ---
 
-## BotStack for Kettu (`0.2.0`)
+## BotStack for Kettu (`1.0.0`)
 
-[**BotStack for Kettu**](packages/kettu/README.md) is the primary Kettu edition for macOS workspaces:
+[**BotStack for Kettu**](packages/kettu/README.md) is a modular, headless (UI-free), zero-external-MCP Bot optimization plugin group rooted directly in **poteto (Lily Scott / `@potetotes` · 土豆姐)**'s `pstack` principles and her X Bot prompts:
 
-- **Native 6-page Desk UI** (`packages/kettu/sh.kettu/ui/`): zero-dependency vanilla ESM with Kettu light/dark and zh/en tokens covering **Inbox** (KPIs, pending proposals, last 40 handoffs, threshold alerts), **Team** (7 roles, 24 workers, `<=1,600 B` delta composer), **Board** (`STATE.json`/`DECISIONS.md` or `LAB_*`, `project_context` search/resume), **Memory** (Hindsight sync preview/apply, proposal approval/rejection, paginated revocation, migration coverage), **Flow** (native workflow drafts, managed prechecks, manual retry), and **Plan** (21 local preview calculators, 7-day model usage chart, per-profile MCP counters).
-- **6 role-scoped MCP launchers** (`coordination`, `writing`, `verification`, `publishing`, `evidence`, `research`): derived strictly from launcher filename (`<profile>.mjs`) with `forbidInlinePolicy: true` and no `full`/`planning` fallback.
-- **4 format-2 YAML workflows** (`packages/kettu/sh.kettu/workflows/`): `bs-novel.yaml` (26 steps), `bs-pixel.yaml` (13 steps), `bs-lab.yaml` (6 steps), and `bs-manual.yaml` (5 steps).
-- **Python host companions** (`packages/kettu/host/`, `preflight.py`, `stage.py`): single `flock` gate (`bridge.py`), cross-language `decisionRepair` replay (`history.py`), read-only coverage/role verifier (`inspection.py`), scoped `MEMORY.md` sync (`policy_sync.py`), and site staging (`stage.py`).
+- **5 On-Demand Modular Plugins + Optional `suite` Meta-Plugin** (`packages/kettu/plugins/`):
+  1. **`pstack-router`** (`botstack-pstack-router`): Selective prompt routing across poteto's 24 `pstack` principles and 14 playbooks (`<=240 B` lean contract attachment on `session.beforeSend`, strict read-only/verify-only locking, plus native `pstack_route` & `reframe_and_sharpen` tools and 2 skills).
+  2. **`context-guard`** (`botstack-context-guard`): `Guard the Context Window` & X `ketchup` single-front-desk brief — tracks `peakContextTokens` (`250k` prepare / `350k` handoff) and compaction cliffs (`>150k` dropping `<60%`), enforces `<=1,600 B` delta handoff budgets, and flags lossless `.png` reads & image bursts (`>=5`/call or `>=6`/10m) before `>150k` TTFT cache cliffs occur.
+  3. **`execution-guard`** (`botstack-execution-guard`): `Encode Lessons in Structure` — 30-second sliding-window tool loop breaker, inline credential leak hard-blocker, destructive Git/filesystem guard, `[verify]` test-tampering guard, and single-pass pre-compiled policy DFA.
+  4. **`prose-diet`** (`botstack-prose-diet`): `pstack` `no-prose` & `poteto/brainmaxxing` (`reflect` vs `meditate`) — char-code accelerated `prose_diet_audit` for `SOUL.md`/`MEMORY.md`/`ROLE.md`/`AGENTS.md` (`32 KiB` budget, duplicates, `MUST` vs `NEVER` conflicts, expired scopes, private paths, mechanical rules convertible to hooks without auto-deleting judgment memories) plus memory-write protection.
+  5. **`empirical-verify`** (`botstack-empirical-verify`): `Prove It Works` & `benchmark-checklist` — verification-turn checklists plus microsecond sandbox tools `verify_empirically` (enforcing named failing negative controls), `check_benchmark` (fixed-horizon nearest-rank `p95`, rejecting partial `p95`), and `check_judge_family` (cross-family blind review checks).
+- **Zero UI & Zero Bespoke External MCP**: Works out of the box with any user's Kettu Bots via Kettu's resident JS sandbox hooks, declarative `settings`, portable `skills/*/SKILL.md`, and zero `high`-risk process/bot-mutation permissions.
+- **`>100x` Verified Performance (`~400x+` p95)**: Eliminates cold Python/Node subprocess bridging in favor of resident in-sandbox ES2022 execution, pre-compiled policy DFAs, char-code pre-filters, and MRU/Map caches — verified via `@botstack/core`'s paired `p95` `benchmark()` gate (`npm --prefix packages/kettu run bench`).
 
-Follow [packages/kettu/README.md](packages/kettu/README.md) for local packaging (`npm run pack:kettu`), staging, and verification.
+Follow [packages/kettu/README.md](packages/kettu/README.md) for single-module on-demand installation (`github:Ricardo121380/botstack/packages/kettu/plugins/<module>`), `--modules` / `--preset` packaging, and benchmark reproduction.
 
 ---
 
@@ -217,4 +222,4 @@ Run `node scripts/media-probe.mjs` with FFmpeg for the synthetic timing fixture.
 
 [Architecture](docs/ARCHITECTURE.md) · [Project Memory](docs/MEMORY.md) · [Verification](docs/VERIFICATION.md) · [Research](docs/RESEARCH.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
-Independent community project. Inspired by [pstack](https://github.com/cursor/plugins/tree/main/pstack) and [Grok Bot](https://x.ai/bot).
+Independent community project. Originally built from **poteto (Lily Scott / `@potetotes` · 土豆姐)**'s [pstack](https://github.com/cursor/plugins/tree/main/pstack) ([brainmaxxing](https://github.com/poteto/brainmaxxing), [noodle](https://github.com/poteto/noodle), [verification-skill-example](https://github.com/poteto/verification-skill-example)) and her Bot engineering prompts on X, alongside [Grok Bot](https://x.ai/bot) operational patterns.

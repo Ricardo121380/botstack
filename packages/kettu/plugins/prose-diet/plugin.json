@@ -1,0 +1,198 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "botstack-prose-diet",
+  "displayName": "BotStack · No-Prose & Memory Diet",
+  "version": "1.0.0",
+  "description": "Bot memory & no-prose audit (poteto pstack & X)",
+  "repository": "https://github.com/Ricardo121380/botstack",
+  "license": "MIT",
+  "keywords": [
+    "botstack",
+    "poteto",
+    "pstack",
+    "no-prose",
+    "brainmaxxing",
+    "memory-hygiene"
+  ],
+  "category": "bots",
+  "locales": {
+    "en": {
+      "title": "BotStack · No-Prose & Memory Diet",
+      "description": "Bot memory & no-prose audit (poteto pstack & X)"
+    },
+    "zh-CN": {
+      "title": "BotStack · 提示词与记忆瘦身 (No-Prose)",
+      "description": "基于土豆姐 poteto/pstack 与 X 提示词的记忆瘦身审计"
+    }
+  },
+  "extensions": {
+    "sh.kettu": {
+      "format": 1,
+      "kettu": ">=0.1.99",
+      "category": "bots",
+      "tags": [
+        "botstack",
+        "poteto",
+        "pstack",
+        "no-prose",
+        "brainmaxxing",
+        "memory-hygiene"
+      ],
+      "title": {
+        "en": "BotStack · No-Prose & Memory Diet",
+        "zh-CN": "BotStack · 提示词与记忆瘦身 (No-Prose)"
+      },
+      "description": {
+        "en": "Bot memory & no-prose audit (poteto pstack & X)",
+        "zh-CN": "基于土豆姐 poteto/pstack 与 X 提示词的记忆瘦身审计"
+      },
+      "script": "./sh.kettu/main.js",
+      "api": 1,
+      "permissions": [
+        "tools",
+        "requests.check",
+        "sessions.summary"
+      ],
+      "events": [
+        "session.beforeTool",
+        "session.permissionRequested"
+      ],
+      "settings": [
+        {
+          "key": "enabled",
+          "type": "boolean",
+          "default": true,
+          "title": {
+            "en": "Enable optimization",
+            "zh-CN": "启用 Bot 优化"
+          },
+          "description": {
+            "en": "Run this BotStack module on matching Kettu sessions.",
+            "zh-CN": "在匹配的 Kettu 会话中启用本优化模块。"
+          }
+        },
+        {
+          "key": "sessionScope",
+          "type": "select",
+          "default": "bots_and_automation",
+          "title": {
+            "en": "Target session scope",
+            "zh-CN": "生效会话范围"
+          },
+          "description": {
+            "en": "Optimize Bots and automated Tasks/Routines by default, or extend to interactive sessions.",
+            "zh-CN": "默认作用于所有 Bot 与自动化任务/定时例程，也可扩展至全部交互会话。"
+          },
+          "options": [
+            {
+              "value": "bots_only",
+              "title": {
+                "en": "Bots only",
+                "zh-CN": "仅 Bot 会话"
+              }
+            },
+            {
+              "value": "bots_and_automation",
+              "title": {
+                "en": "Bots, Tasks & Routines",
+                "zh-CN": "Bot、工作流任务与定时例程"
+              }
+            },
+            {
+              "value": "all_sessions",
+              "title": {
+                "en": "All sessions",
+                "zh-CN": "全部会话"
+              }
+            }
+          ]
+        },
+        {
+          "key": "proseBudgetBytes",
+          "type": "number",
+          "default": 32768,
+          "min": 4096,
+          "max": 262144,
+          "step": 1024,
+          "unit": {
+            "en": "bytes",
+            "zh-CN": "字节"
+          },
+          "title": {
+            "en": "Instruction & memory byte budget",
+            "zh-CN": "Bot 提示词与记忆字节预算"
+          },
+          "description": {
+            "en": "Default 32,768 B (32 KiB) threshold before flagging instruction bloat for ablation review.",
+            "zh-CN": "默认 32,768 字节 (32 KiB)；超出后提示将机械性规则迁移至确定性护栏。"
+          }
+        },
+        {
+          "key": "guardMemoryWrites",
+          "type": "boolean",
+          "default": true,
+          "title": {
+            "en": "Guard SOUL.md / MEMORY.md / AGENTS.md writes",
+            "zh-CN": "守护 SOUL.md / MEMORY.md / AGENTS.md 写入"
+          },
+          "description": {
+            "en": "Block raw secrets and warn on unreviewed shell truncation targeting Bot instruction files.",
+            "zh-CN": "阻断向 Bot 核心设定与记忆文件写入明文密钥，并拦截未经确认的覆写清空操作。"
+          }
+        },
+        {
+          "key": "strictMode",
+          "type": "boolean",
+          "default": false,
+          "title": {
+            "en": "Strict deny mode on direct shell overwrites",
+            "zh-CN": "严格拒绝命令行直接覆写设定文件"
+          },
+          "description": {
+            "en": "Deny shell redirections (`>` / `rm`) targeting SOUL.md, MEMORY.md, or AGENTS.md.",
+            "zh-CN": "开启后直接拒绝通过 shell 重定向 (`>` / `rm`) 覆写或删除 SOUL.md、MEMORY.md、AGENTS.md。"
+          }
+        }
+      ],
+      "tools": [
+        {
+          "name": "prose_diet_audit",
+          "description": "Audit Bot instruction or memory Markdown (SOUL.md, MEMORY.md, ROLE.md, AGENTS.md) for UTF-8 byte budget, duplicate/conflicting directives, expired rules, private paths, and mechanical rules convertible to hooks (poteto's no-prose & brainmaxxing).",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "description": "Full Markdown text of the instruction or memory file to audit."
+              },
+              "name": {
+                "type": "string",
+                "description": "File label for line findings (e.g. MEMORY.md, SOUL.md, AGENTS.md)."
+              },
+              "budgetBytes": {
+                "type": "integer",
+                "minimum": 1024,
+                "maximum": 262144,
+                "description": "Optional UTF-8 byte ceiling override (defaults to plugin setting, 32768)."
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ],
+      "provides": [
+        {
+          "name": "auditProse",
+          "description": "Run char-code accelerated No-Prose / Brainmaxxing audit on Markdown text."
+        },
+        {
+          "name": "lineage",
+          "description": "Return poteto pstack & X prompt lineage metadata for this module."
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "botstack",
+  "displayName": "BotStack Suite (poteto / pstack Edition)",
+  "version": "1.0.0",
+  "description": "All 5 headless Bot modules (poteto pstack & X)",
+  "repository": "https://github.com/Ricardo121380/botstack",
+  "license": "MIT",
+  "keywords": [
+    "botstack",
+    "poteto",
+    "pstack",
+    "bot-optimization",
+    "suite"
+  ],
+  "category": "bots",
+  "locales": {
+    "en": {
+      "title": "BotStack Suite (poteto / pstack Edition)",
+      "description": "All 5 headless Bot modules (poteto pstack & X)"
+    },
+    "zh-CN": {
+      "title": "BotStack 模块化套件（土豆姐 pstack / X 提示词版）",
+      "description": "基于土豆姐 poteto/pstack 与 X 提示词的五合一套件"
+    }
+  },
+  "extensions": {
+    "sh.kettu": {
+      "format": 1,
+      "kettu": ">=0.1.99",
+      "category": "bots",
+      "tags": [
+        "botstack",
+        "poteto",
+        "pstack",
+        "bot-optimization",
+        "suite"
+      ],
+      "title": {
+        "en": "BotStack Suite (poteto / pstack Edition)",
+        "zh-CN": "BotStack 模块化套件（土豆姐 pstack / X 提示词版）"
+      },
+      "description": {
+        "en": "All 5 headless Bot modules (poteto pstack & X)",
+        "zh-CN": "基于土豆姐 poteto/pstack 与 X 提示词的五合一套件"
+      },
+      "script": "./sh.kettu/main.js",
+      "api": 1,
+      "permissions": [
+        "plugins.call"
+      ],
+      "requires": [
+        "github:ricardo121380/botstack/packages/kettu/plugins/pstack-router",
+        "github:ricardo121380/botstack/packages/kettu/plugins/context-guard",
+        "github:ricardo121380/botstack/packages/kettu/plugins/execution-guard",
+        "github:ricardo121380/botstack/packages/kettu/plugins/prose-diet",
+        "github:ricardo121380/botstack/packages/kettu/plugins/empirical-verify"
+      ],
+      "provides": [
+        {
+          "name": "suiteStatus",
+          "description": "Probe installed BotStack modules (local or GitHub) and return active inventory."
+        },
+        {
+          "name": "lineage",
+          "description": "Return full poteto pstack & X prompt lineage map across all 5 modules."
+        }
+      ]
+    }
+  }
+}

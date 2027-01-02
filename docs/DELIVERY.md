@@ -4,7 +4,7 @@ Keep the owner's choices in one place. Since `v0.8.0`, BotStack defaults to a **
 
 ## Choose a desk
 
-Read local IDs with `orca bot list --json` (or map Kettu Bot IDs in `ROLES.json`). In your private workspace policy, add a `bots` object alongside any existing rules. Use the current `policyPath` setting or the [workspace policy locations](ARCHITECTURE.md#policy-continuation-and-replay). A change to the policy contents changes the policy fingerprint. Reconcile shared state through your normal authorized workflow before using it.
+Read local IDs with `orca bot list --json` in Orca. In your private workspace policy, add a `bots` object alongside any existing rules. Use the current `policyPath` setting or the [workspace policy locations](ARCHITECTURE.md#policy-continuation-and-replay). (In Kettu `v1.0.0`, modular plugins apply automatically across any user's Bots via `sessionScope` without requiring a bot ID map.) A change to the policy contents changes the policy fingerprint. Reconcile shared state through your normal authorized workflow before using it.
 
 ```json
 {

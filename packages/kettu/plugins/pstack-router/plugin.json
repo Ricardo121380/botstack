@@ -1,0 +1,247 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "botstack-pstack-router",
+  "displayName": "BotStack · pstack Router",
+  "version": "1.0.0",
+  "description": "Bot prompt router from poteto's pstack & X prompts",
+  "repository": "https://github.com/Ricardo121380/botstack",
+  "license": "MIT",
+  "keywords": [
+    "botstack",
+    "poteto",
+    "pstack",
+    "bot-optimization",
+    "prompt-routing"
+  ],
+  "category": "bots",
+  "locales": {
+    "en": {
+      "title": "BotStack · pstack Router",
+      "description": "Bot prompt router from poteto's pstack & X prompts"
+    },
+    "zh-CN": {
+      "title": "BotStack · pstack 提示词路由",
+      "description": "基于土豆姐 poteto/pstack 与 X 提示词的会话路由"
+    }
+  },
+  "extensions": {
+    "sh.kettu": {
+      "format": 1,
+      "kettu": ">=0.1.99",
+      "category": "bots",
+      "tags": [
+        "botstack",
+        "poteto",
+        "pstack",
+        "bot-optimization",
+        "prompt-routing"
+      ],
+      "title": {
+        "en": "BotStack · pstack Router",
+        "zh-CN": "BotStack · pstack 提示词路由"
+      },
+      "description": {
+        "en": "Bot prompt router from poteto's pstack & X prompts",
+        "zh-CN": "基于土豆姐 poteto/pstack 与 X 提示词的会话路由"
+      },
+      "script": "./sh.kettu/main.js",
+      "api": 1,
+      "permissions": [
+        "prompt.attach",
+        "sessions.summary",
+        "sessions.content",
+        "tools"
+      ],
+      "events": [
+        "session.beforeSend"
+      ],
+      "settings": [
+        {
+          "key": "enabled",
+          "type": "boolean",
+          "default": true,
+          "title": {
+            "en": "Enable optimization",
+            "zh-CN": "启用 Bot 优化"
+          },
+          "description": {
+            "en": "Run this BotStack module on matching Kettu sessions.",
+            "zh-CN": "在匹配的 Kettu 会话中启用本优化模块。"
+          }
+        },
+        {
+          "key": "sessionScope",
+          "type": "select",
+          "default": "bots_and_automation",
+          "title": {
+            "en": "Target session scope",
+            "zh-CN": "生效会话范围"
+          },
+          "description": {
+            "en": "Optimize Bots and automated Tasks/Routines by default, or extend to interactive sessions.",
+            "zh-CN": "默认作用于所有 Bot 与自动化任务/定时例程，也可扩展至全部交互会话。"
+          },
+          "options": [
+            {
+              "value": "bots_only",
+              "title": {
+                "en": "Bots only",
+                "zh-CN": "仅 Bot 会话"
+              }
+            },
+            {
+              "value": "bots_and_automation",
+              "title": {
+                "en": "Bots, Tasks & Routines",
+                "zh-CN": "Bot、工作流任务与定时例程"
+              }
+            },
+            {
+              "value": "all_sessions",
+              "title": {
+                "en": "All sessions",
+                "zh-CN": "全部会话"
+              }
+            }
+          ]
+        },
+        {
+          "key": "briefMode",
+          "type": "select",
+          "default": "lean",
+          "title": {
+            "en": "Contract verbosity",
+            "zh-CN": "提示词契约密度"
+          },
+          "description": {
+            "en": "Lean attaches <=240B and skips trivial chat; Standard attaches steps and proof (<=384B).",
+            "zh-CN": "精简模式仅挂载 <=240B 核心原则并跳过寒暄短句；标准模式附带步骤与验收准则 (<=384B)。"
+          },
+          "options": [
+            {
+              "value": "lean",
+              "title": {
+                "en": "Lean (<=240 B)",
+                "zh-CN": "精简 (<=240 B)"
+              }
+            },
+            {
+              "value": "standard",
+              "title": {
+                "en": "Standard (<=384 B)",
+                "zh-CN": "标准 (<=384 B)"
+              }
+            }
+          ]
+        },
+        {
+          "key": "preserveReadOnly",
+          "type": "boolean",
+          "default": true,
+          "title": {
+            "en": "Enforce read-only & verify-only boundaries",
+            "zh-CN": "严格锁定只读与仅验证边界"
+          },
+          "description": {
+            "en": "Suppress edit steps whenever a prompt requests read-only analysis or verification.",
+            "zh-CN": "当提示词包含只读分析或仅验证指令时，自动抑制一切文件修改步骤。"
+          }
+        }
+      ],
+      "tools": [
+        {
+          "name": "pstack_route",
+          "description": "Route a task goal across poteto's 14 pstack playbooks and select only the 3-4 matching engineering principles and acceptance proof.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "goal": {
+                "type": "string",
+                "description": "Task or prompt goal to classify (1-16384 characters)."
+              },
+              "playbook": {
+                "type": "string",
+                "enum": [
+                  "prose-diet",
+                  "media-review",
+                  "sound-sync",
+                  "shot-continuity",
+                  "story-edit",
+                  "release-review",
+                  "eval",
+                  "perf-issue",
+                  "research",
+                  "refactoring",
+                  "bug-fix",
+                  "swarm",
+                  "autonomous-run",
+                  "feature"
+                ],
+                "description": "Optional explicit playbook override."
+              }
+            },
+            "required": [
+              "goal"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "reframe_and_sharpen",
+          "description": "Rewrite an ambiguous request with task-specific domain terminology, acceptance evidence, and a falsifier question (poteto's reframe-and-sharpen).",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "goal": {
+                "type": "string",
+                "description": "Goal or research question to sharpen (1-16384 characters)."
+              },
+              "playbook": {
+                "type": "string",
+                "enum": [
+                  "prose-diet",
+                  "media-review",
+                  "sound-sync",
+                  "shot-continuity",
+                  "story-edit",
+                  "release-review",
+                  "eval",
+                  "perf-issue",
+                  "research",
+                  "refactoring",
+                  "bug-fix",
+                  "swarm",
+                  "autonomous-run",
+                  "feature"
+                ],
+                "description": "Optional explicit playbook override."
+              }
+            },
+            "required": [
+              "goal"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ],
+      "provides": [
+        {
+          "name": "route",
+          "description": "Classify a prompt goal into a pstack playbook, principles, steps, and proof."
+        },
+        {
+          "name": "sharpen",
+          "description": "Reframe and sharpen a goal with domain terms and falsifier criteria."
+        },
+        {
+          "name": "brief",
+          "description": "Compile a bounded <=240B/384B execution contract header."
+        },
+        {
+          "name": "lineage",
+          "description": "Return poteto pstack & X prompt lineage metadata for this module."
+        }
+      ]
+    }
+  }
+}

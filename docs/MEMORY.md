@@ -1,12 +1,12 @@
 # Project Memory & Hindsight Architecture
 
-BotStack `v0.8+` adds single-project long-term memory backed by an operator-controlled Hindsight service, alongside an append-only ledger replay mechanism shared by both TypeScript (`@botstack/core`) and Python (`@botstack/kettu`).
+BotStack `v0.8+` (`@botstack/core` and `@botstack/orca`) adds single-project long-term memory backed by an operator-controlled Hindsight service, alongside an append-only ledger replay mechanism (`history-replay.ts`). (For Kettu `v1.0.0` Bot memory & instruction budget auditing without external Hindsight/MCP servers, see `botstack-prose-diet` in [`packages/kettu/README.md`](../packages/kettu/README.md).)
 
 Source of truth:
 - `packages/core/src/hindsight.ts` — strict HTTP/mTLS transport client
 - `packages/core/src/memory-store.ts` — project registry, allowlisted sync, proposal queue, and tombstone revocation
 - `packages/core/src/memory-context.ts` — bounded read-only `project_context` retrieval and blind-review isolation
-- `packages/core/src/history-replay.ts` and `packages/kettu/host/history.py` — cross-language `decisionRepair` replay
+- `packages/core/src/history-replay.ts` — append-only `decisionRepair` replay
 
 ## Design boundaries
 
@@ -62,7 +62,7 @@ Store directory resolution: `BOTSTACK_MEMORY_DIR` if set, otherwise `<host-data>
 Bot observations and summaries never call `retain` directly:
 
 1. **Submit (`submitProposal`):** Requires an active registered project, `authorRole` (`<= 40` chars), non-negative integer `sourceRev`, `summary` (`<= 1,200` chars), and `evidenceRef` (`<= 240` chars). Rejects credentials and private paths. Stores a `pending` record (`prop_<hash>`) in `proposals.json`.
-2. **Preview & decide:** Operators review pending proposals in the Orca sidebar (**Manage**, 60-second preview/confirm ticket) or Kettu Desk (**Memory** page, modal confirmation).
+2. **Preview & decide:** Operators review pending proposals in the Orca sidebar (**Manage**, 60-second preview/confirm ticket).
    - **Approve (`approveProposal`):** Sanitizes and retains one `kind:approved_proposal` document in the project's bank, adds an `active` block to `manifest.json`, and marks the proposal `approved`.
    - **Reject (`rejectProposal`):** Marks the proposal `rejected` locally without contacting Hindsight.
 
@@ -76,7 +76,7 @@ Bot observations and summaries never call `retain` directly:
 
 ## Bounded `project_context` retrieval (`memory-context.ts`)
 
-`project_context` is a read-only MCP tool (also exposed in Orca's **Plan → Resume project** and Kettu's **Board** page) with two intents:
+`project_context` is a read-only MCP tool (also exposed in Orca's **Plan → Resume project**) with two intents:
 - `resume`: builds a bounded query from live `STATE.json` (`episode`, `currentGate`, `nextAction`).
 - `lookup`: queries confirmed memory with an explicit caller `query` (`<= 512` chars).
 
@@ -99,7 +99,7 @@ Bot observations and summaries never call `retain` directly:
 
 When migrating legacy ledgers that contain comma-joined `supersedes` arrays or reused legacy `decisionId`s, an operator may append a `kind: "checkpoint"` event with `expectedRev === index`, `rev === index + 1`, and `decisionRepair: { version: 1, operations: [...] }`.
 
-Both `packages/core/src/history-replay.ts` (`anchor`, `replayHistory`) and `packages/kettu/host/history.py` (`anchor`, `replay_history`) implement the exact same algorithm (verified by differential tests across TS and Python):
+`packages/core/src/history-replay.ts` (`anchor`, `replayHistory`) implements deterministic append-only replay:
 
 1. **Cryptographic anchor:** Each referenced event (`target` and `closedBy`) must match an earlier `kind: "decision"` event's `rev` and SHA-256 `anchor`:
    ```text

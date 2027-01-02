@@ -1,0 +1,220 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "botstack-context-guard",
+  "displayName": "BotStack · Context & Ketchup Guard",
+  "version": "1.0.0",
+  "description": "Bot context & handoff guard (poteto pstack & X)",
+  "repository": "https://github.com/Ricardo121380/botstack",
+  "license": "MIT",
+  "keywords": [
+    "botstack",
+    "poteto",
+    "pstack",
+    "context-window",
+    "handoff",
+    "ttft"
+  ],
+  "category": "bots",
+  "locales": {
+    "en": {
+      "title": "BotStack · Context & Ketchup Guard",
+      "description": "Bot context & handoff guard (poteto pstack & X)"
+    },
+    "zh-CN": {
+      "title": "BotStack · 上下文与短交接护栏",
+      "description": "基于土豆姐 poteto/pstack 与 X 提示词的上下文护栏"
+    }
+  },
+  "extensions": {
+    "sh.kettu": {
+      "format": 1,
+      "kettu": ">=0.1.99",
+      "category": "bots",
+      "tags": [
+        "botstack",
+        "poteto",
+        "pstack",
+        "context-window",
+        "handoff",
+        "ttft"
+      ],
+      "title": {
+        "en": "BotStack · Context & Ketchup Guard",
+        "zh-CN": "BotStack · 上下文与短交接护栏"
+      },
+      "description": {
+        "en": "Bot context & handoff guard (poteto pstack & X)",
+        "zh-CN": "基于土豆姐 poteto/pstack 与 X 提示词的上下文护栏"
+      },
+      "script": "./sh.kettu/main.js",
+      "api": 1,
+      "permissions": [
+        "sessions.summary",
+        "usage.read",
+        "prompt.attach",
+        "requests.check"
+      ],
+      "events": [
+        "session.turnEnded",
+        "session.beforeSend",
+        "session.beforeTool",
+        "session.permissionRequested"
+      ],
+      "settings": [
+        {
+          "key": "enabled",
+          "type": "boolean",
+          "default": true,
+          "title": {
+            "en": "Enable optimization",
+            "zh-CN": "启用 Bot 优化"
+          },
+          "description": {
+            "en": "Run this BotStack module on matching Kettu sessions.",
+            "zh-CN": "在匹配的 Kettu 会话中启用本优化模块。"
+          }
+        },
+        {
+          "key": "sessionScope",
+          "type": "select",
+          "default": "bots_and_automation",
+          "title": {
+            "en": "Target session scope",
+            "zh-CN": "生效会话范围"
+          },
+          "description": {
+            "en": "Optimize Bots and automated Tasks/Routines by default, or extend to interactive sessions.",
+            "zh-CN": "默认作用于所有 Bot 与自动化任务/定时例程，也可扩展至全部交互会话。"
+          },
+          "options": [
+            {
+              "value": "bots_only",
+              "title": {
+                "en": "Bots only",
+                "zh-CN": "仅 Bot 会话"
+              }
+            },
+            {
+              "value": "bots_and_automation",
+              "title": {
+                "en": "Bots, Tasks & Routines",
+                "zh-CN": "Bot、工作流任务与定时例程"
+              }
+            },
+            {
+              "value": "all_sessions",
+              "title": {
+                "en": "All sessions",
+                "zh-CN": "全部会话"
+              }
+            }
+          ]
+        },
+        {
+          "key": "prepareTokens",
+          "type": "number",
+          "default": 250000,
+          "min": 30000,
+          "max": 2000000,
+          "step": 10000,
+          "unit": {
+            "en": "tokens",
+            "zh-CN": "tokens"
+          },
+          "title": {
+            "en": "Checkpoint prepare threshold",
+            "zh-CN": "检查点准备阈值"
+          },
+          "description": {
+            "en": "Advise the Bot to prepare a compact checkpoint once peak context crosses this mark.",
+            "zh-CN": "峰值上下文达到此阈值时，提示 Bot 准备收束当前步骤并整理短交接。"
+          }
+        },
+        {
+          "key": "handoffTokens",
+          "type": "number",
+          "default": 350000,
+          "min": 60000,
+          "max": 2000000,
+          "step": 10000,
+          "unit": {
+            "en": "tokens",
+            "zh-CN": "tokens"
+          },
+          "title": {
+            "en": "Delta handoff threshold",
+            "zh-CN": "强制短交接阈值"
+          },
+          "description": {
+            "en": "Attach a ketchup <=1,600B delta handoff prompt before context quality degrades.",
+            "zh-CN": "峰值上下文达到此阈值时，自动挂载 ketchup <=1,600B 增量交接指引。"
+          }
+        },
+        {
+          "key": "handoffBudgetBytes",
+          "type": "number",
+          "default": 1600,
+          "min": 400,
+          "max": 8000,
+          "step": 100,
+          "unit": {
+            "en": "bytes",
+            "zh-CN": "字节"
+          },
+          "title": {
+            "en": "Delta handoff UTF-8 ceiling",
+            "zh-CN": "跨 Bot 派单字节上限"
+          },
+          "description": {
+            "en": "Maximum UTF-8 bytes for automatic Bot dispatches and inline CLI --prompt/--body/--spec payloads.",
+            "zh-CN": "跨 Bot 派单与命令行内联 --prompt/--body/--spec 的 UTF-8 字节预算上限。"
+          }
+        },
+        {
+          "key": "mediaGuard",
+          "type": "boolean",
+          "default": true,
+          "title": {
+            "en": "Guard lossless PNGs & image bursts",
+            "zh-CN": "拦截无损 PNG 与多图连发膨胀"
+          },
+          "description": {
+            "en": "Flag lossless review .png reads and >=5-image bursts that invalidate >150k prompt cache.",
+            "zh-CN": "拦截非豁免无损 .png 直读与单次 >=5 张（或 10 分钟 >=6 张）多图连发，防止 >150k 会话缓存失效。"
+          }
+        },
+        {
+          "key": "strictMode",
+          "type": "boolean",
+          "default": false,
+          "title": {
+            "en": "Strict deny mode",
+            "zh-CN": "严格拦截模式"
+          },
+          "description": {
+            "en": "Deny oversized inline dispatches and media bloat instead of asking for confirmation.",
+            "zh-CN": "开启后直接拒绝超限内联派单与多图膨胀调用（关闭时仅弹出确认提醒）。"
+          }
+        }
+      ],
+      "provides": [
+        {
+          "name": "inspectMedia",
+          "description": "Check a tool invocation for lossless PNG or image-burst context bloat."
+        },
+        {
+          "name": "inspectDispatch",
+          "description": "Check a shell command for oversized inline --prompt/--body/--spec handoff bytes."
+        },
+        {
+          "name": "sessionPressure",
+          "description": "Read tracked peak context tokens, compaction cliffs, and pressure state."
+        },
+        {
+          "name": "lineage",
+          "description": "Return poteto pstack & X prompt lineage metadata for this module."
+        }
+      ]
+    }
+  }
+}
